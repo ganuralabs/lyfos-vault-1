@@ -38,7 +38,7 @@ Out of scope:
 - Denial-of-service testing.
 - Social engineering.
 - Physical attacks.
-- Third-party services outside Nuviro Labs' control.
+- Third-party services outside Ganura Labs' control.
 - Paid Vault private service code that is not present in this repository.
 
 ## Safe Testing Rules

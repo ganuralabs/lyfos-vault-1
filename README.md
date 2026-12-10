@@ -4,9 +4,9 @@ Lyfos is a local-first, zero-knowledge family vault for the records, money notes
 
 This repository is the **Free Forever** version: open source, self-hostable, and designed to run locally without paid infrastructure. The hosted free product is limited to 11 vault entries.
 
-The **Paid Vault** is Nuviro Labs' private commercial version. Paid-only capabilities such as unlimited entries, personal balance sheet, cloud release workflow, and Circle of Trust release service launch separately.
+The **Paid Vault** is Ganura Labs' private commercial version. Paid-only capabilities such as unlimited entries, personal balance sheet, cloud release workflow, and Circle of Trust release service launch separately.
 
-Repository: https://github.com/nuvirolabs-ai/lyfos-vault
+Repository: https://github.com/ganuralabs/lyfos-vault-1
 
 ## What Is Open Source
 

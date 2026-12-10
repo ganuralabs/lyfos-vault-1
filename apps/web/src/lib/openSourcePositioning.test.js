@@ -10,12 +10,12 @@ test("Lyfos clearly presents the free version as open source", () => {
   assert.match(rootReadme, /Free Forever/i);
   assert.match(rootReadme, /open source/i);
   assert.match(rootReadme, /Paid Vault/i);
-  assert.match(rootReadme, /nuvirolabs-ai\/lyfos-vault/);
+  assert.match(rootReadme, /ganuralabs\/lyfos-vault/);
 });
 
 test("marketing top bar links to the open-source GitHub repo", () => {
   assert.match(marketingHome, /Free open source/);
-  assert.match(marketingHome, /github\.com\/nuvirolabs-ai\/lyfos-vault/);
+  assert.match(marketingHome, /github\.com\/ganuralabs\/lyfos-vault/);
   assert.match(marketingHome, /data-github-stars/);
 });
 
