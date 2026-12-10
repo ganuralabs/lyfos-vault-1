@@ -2,7 +2,7 @@
 
 This guide is for running the open-source Free Forever version of Lyfos Vault.
 
-The public repository does not include Nuviro Labs' private paid Vault service, production credentials, billing operations, or hosted release-service operations.
+The public repository does not include Ganura Labs' private paid Vault service, production credentials, billing operations, or hosted release-service operations.
 
 ## Local-Only Mode
 
@@ -115,7 +115,7 @@ Included here:
 
 Not included here:
 
-- Nuviro Labs production credentials.
+- Ganura Labs production credentials.
 - Private paid Vault operations.
 - Commercial billing operations.
 - Private infrastructure configuration.

@@ -1,4 +1,4 @@
-Contact: mailto:hello@nuvirolabs.com
+Contact: mailto:ganuralabs@gmail.com
 Contact: https://app.lyfos.in/security
 Expires: 2027-05-28T00:00:00.000Z
 Preferred-Languages: en

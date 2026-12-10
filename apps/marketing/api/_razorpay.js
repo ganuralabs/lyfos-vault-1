@@ -57,8 +57,8 @@ export function applyCors(req, res) {
     "https://app.lyfos.in",
     "https://forgeos.in",
     "https://www.forgeos.in",
-    "https://nuvirolabs.com",
-    "https://www.nuvirolabs.com"
+    "https://ganuralabs.com",
+    "https://www.ganuralabs.com"
   ]);
   const origin = req.headers.origin;
   if (allowedOrigins.has(origin)) {
