@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { completeGanuraReturn } from "./lib/ganuraAccount.js";
 import { RELEASE_POLICY } from "@os-one/vault-model";
 import { LEGACY_CATEGORIES, getCategory, migrateLegacyVault, refreshDigitalLegacyStatuses, searchLegacyRecords } from "@os-one/digital-legacy";
 import { DIGITAL_LEGACY_FEATURE_FLAGS } from "./legacy/featureFlags.js";
@@ -7349,5 +7350,9 @@ class ErrorBoundary extends React.Component {
     );
   }
 }
+
+// Finish a "Continue with Google" (Ganura Account) sign-in if we just came back with ?ga_code=.
+// The session then arrives through onAuthStateChange like any other sign-in.
+completeGanuraReturn();
 
 createRoot(document.getElementById("root")).render(<ErrorBoundary><App /><ThemeToggle /></ErrorBoundary>);
