@@ -1,103 +1,157 @@
-// Unlock an existing local vault. Biometric path first if configured;
-// passphrase otherwise. Recovery phrase as a fallback.
+// The vault door. Night ground, the Seal at centre, one field.
+// Face ID first when it is set up; passphrase always; recovery phrase
+// as the quiet fallback.
 
-import React, { useEffect, useState } from "react";
-import { ScrollView, View, KeyboardAvoidingView, Platform } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { View, Text, TextInput, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Keyboard } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { router } from "expo-router";
 
-import { Screen, Eyebrow, H1, Body, Field, Input, PrimaryButton, SecondaryButton, LinkText, Card } from "../../src/ui";
 import { useApp } from "../../src/AppContext";
 import { biometricUnlockConfigured } from "../../src/lib/biometric";
+import { LockSeal } from "../../src/components/Seal";
+import { Icon } from "../../src/icons";
+import { PrimaryButton, success, warn, tap } from "../../src/ui";
+import { colors, fonts, type } from "../../src/theme";
 
 export default function UnlockScreen() {
   const { unlockWithPassphrase, unlockWithRecovery, unlockWithBiometricIfReady, biometricEnabled, enterDemoVault } = useApp();
   const [mode, setMode] = useState<"passphrase" | "recovery">("passphrase");
   const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "working" | "open" | "error">("idle");
   const [error, setError] = useState("");
   const [bioReady, setBioReady] = useState(false);
+  const [reveal, setReveal] = useState(false);
+  const shakeX = useSharedValue(0);
+  const inputRef = useRef<TextInput>(null);
 
-  useEffect(() => {
-    biometricUnlockConfigured().then(setBioReady).catch(() => {});
-  }, []);
+  useEffect(() => { biometricUnlockConfigured().then(setBioReady).catch(() => {}); }, []);
+  useEffect(() => { if (biometricEnabled) tryBiometric(true); }, [biometricEnabled]);
 
-  // Try biometric on mount if enabled
-  useEffect(() => {
-    (async () => {
-      if (biometricEnabled) {
-        const ok = await unlockWithBiometricIfReady();
-        if (ok) return;
-      }
-    })();
-  }, [biometricEnabled]);
+  const shake = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
+
+  function fail(msg: string) {
+    warn();
+    setPhase("error");
+    setError(msg);
+    shakeX.value = withSequence(
+      withTiming(-10, { duration: 50 }), withTiming(10, { duration: 50 }),
+      withTiming(-7, { duration: 50 }), withTiming(7, { duration: 50 }), withTiming(0, { duration: 50 })
+    );
+  }
 
   async function submit() {
-    setError(""); setBusy(true);
+    if (!text.trim() || phase === "working") return;
+    Keyboard.dismiss();
+    setError(""); setPhase("working");
+    // Let the seal start its sequence before the CPU-heavy derivation.
+    await new Promise((r) => setTimeout(r, 60));
     try {
       if (mode === "passphrase") await unlockWithPassphrase(text);
-      else                       await unlockWithRecovery(text);
+      else await unlockWithRecovery(text);
+      setPhase("open"); success();
     } catch (err: any) {
-      setError(err?.message || "Couldn't unlock.");
-    } finally {
-      setBusy(false);
+      fail(mode === "passphrase" ? "That passphrase didn't open the vault." : (err?.message || "That phrase didn't match."));
     }
   }
 
-  async function tryBiometric() {
+  async function tryBiometric(silent = false) {
+    setPhase("working");
     const ok = await unlockWithBiometricIfReady();
-    if (!ok) setError("Biometric unlock failed. Type your passphrase.");
+    if (ok) { setPhase("open"); success(); return; }
+    setPhase("idle");
+    if (!silent) setError("Face ID didn't unlock. Type your passphrase.");
   }
 
+  const canSubmit = text.trim().length > 0 && phase !== "working";
+
   return (
-    <Screen>
+    <View style={{ flex: 1, backgroundColor: colors.night }}>
+      <StatusBar style="light" />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-        <SafeAreaView style={{ flex: 1 }}>
-          <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 60, flexGrow: 1 }}>
-            <Eyebrow>Lyfos</Eyebrow>
-            <H1 style={{ marginTop: 14 }}>Welcome back.</H1>
-            <Body style={{ marginTop: 12, color: "#6e6e73" }}>
-              {mode === "passphrase"
-                ? "Type your vault passphrase to unlock."
-                : "Type your 24-word recovery phrase to unlock (if you've forgotten the passphrase)."}
-            </Body>
+        <SafeAreaView style={{ flex: 1, paddingHorizontal: 28 }}>
+          <View style={st.top}>
+            <Text style={st.brand}>Lyfos</Text>
+          </View>
 
-            <View style={{ marginTop: 28 }}>
-              <Field label={mode === "passphrase" ? "Vault passphrase" : "Recovery phrase"}>
-                <Input
-                  value={text}
-                  onChangeText={setText}
-                  secureTextEntry={mode === "passphrase"}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  multiline={mode === "recovery"}
-                  numberOfLines={mode === "recovery" ? 4 : 1}
-                  style={mode === "recovery" ? { minHeight: 96, textAlignVertical: "top" } : undefined}
-                  onSubmitEditing={submit}
-                />
-              </Field>
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+            <LockSeal phase={phase} />
+            <Text style={st.title}>
+              {phase === "open" ? "Welcome back." : phase === "working" ? "Opening your vault" : "Your vault is sealed."}
+            </Text>
+            <Text style={st.sub}>
+              {phase === "working" ? "Deriving your key on this device. Nothing leaves your phone."
+                : mode === "passphrase" ? "Only your passphrase opens it. Not even Lyfos can."
+                : "Use the 24 words you wrote down when you created the vault."}
+            </Text>
+          </View>
+
+          <Animated.View style={[{ paddingBottom: 12 }, shake]}>
+            <View style={[st.field, mode === "recovery" && { minHeight: 108, alignItems: "flex-start" }, phase === "error" && { borderColor: "rgba(178,67,58,0.6)" }]}>
+              <TextInput
+                ref={inputRef}
+                value={text}
+                onChangeText={(t) => { setText(t); if (phase === "error") { setPhase("idle"); setError(""); } }}
+                placeholder={mode === "passphrase" ? "Vault passphrase" : "twenty four words separated by spaces"}
+                placeholderTextColor={colors.nightText3}
+                selectionColor={colors.greenBright}
+                keyboardAppearance="dark"
+                secureTextEntry={mode === "passphrase" && !reveal}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                textContentType="password"
+                multiline={mode === "recovery"}
+                returnKeyType="go"
+                onSubmitEditing={submit}
+                editable={phase !== "working"}
+                style={[st.input, mode === "recovery" && { paddingTop: 16, textAlignVertical: "top" }]}
+              />
+              {mode === "passphrase" && text.length > 0 ? (
+                <Pressable hitSlop={10} onPress={() => { tap(); setReveal((r) => !r); }} style={{ paddingHorizontal: 14 }}>
+                  <Icon name={reveal ? "eyeOff" : "eye"} size={20} color={colors.nightText2} />
+                </Pressable>
+              ) : null}
+            </View>
+            <Text style={st.error}>{error}</Text>
+
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <PrimaryButton tone="light" onPress={submit} disabled={!canSubmit} busy={phase === "working"} label="Unlock" style={{ flex: 1 }} />
+              {bioReady && mode === "passphrase" ? (
+                <Pressable onPress={() => { tap(); tryBiometric(); }} style={({ pressed }) => [st.bio, pressed && { opacity: 0.6 }]} accessibilityLabel="Unlock with Face ID">
+                  <Icon name="faceid" size={26} color={colors.nightText} />
+                </Pressable>
+              ) : null}
             </View>
 
-            {error ? <Card tone="danger" style={{ marginTop: 8 }}><Body style={{ color: "#b42318" }}>{error}</Body></Card> : null}
-
-            <PrimaryButton onPress={submit} busy={busy} label="Unlock" style={{ marginTop: 12 }} />
-
-            {bioReady && <SecondaryButton onPress={tryBiometric} label="Use Face ID / Touch ID" style={{ marginTop: 8 }} />}
-
-            <View style={{ alignItems: "center", marginTop: 28 }}>
-              <LinkText onPress={() => { setError(""); setText(""); setMode((m) => m === "passphrase" ? "recovery" : "passphrase"); }}>
-                {mode === "passphrase" ? "Use recovery phrase instead" : "Use passphrase instead"}
-              </LinkText>
+            <View style={st.links}>
+              <Pressable hitSlop={8} onPress={() => { tap(); setError(""); setText(""); setPhase("idle"); setMode((m) => m === "passphrase" ? "recovery" : "passphrase"); }}>
+                <Text style={st.link}>{mode === "passphrase" ? "Forgot passphrase?" : "Use passphrase"}</Text>
+              </Pressable>
+              {__DEV__ ? (
+                <Pressable hitSlop={8} onPress={() => { tap(); enterDemoVault(); router.replace("/(tabs)/home"); }}>
+                  <Text style={st.link}>Explore demo</Text>
+                </Pressable>
+              ) : null}
             </View>
-
-            <View style={{ alignItems: "center", marginTop: 24, paddingTop: 16, borderTopWidth: 1, borderTopColor: "rgba(0,0,0,0.08)" }}>
-              <LinkText onPress={() => { enterDemoVault(); router.replace("/(tabs)/home"); }}>
-                Skip — explore a demo vault →
-              </LinkText>
-            </View>
-          </ScrollView>
+          </Animated.View>
         </SafeAreaView>
       </KeyboardAvoidingView>
-    </Screen>
+    </View>
   );
 }
+
+const st = StyleSheet.create({
+  top: { height: 52, alignItems: "center", justifyContent: "center" },
+  brand: { fontFamily: fonts.serifMedium, fontSize: 21, letterSpacing: -0.2, color: colors.nightText },
+  title: { ...type.title1, color: colors.nightText, marginTop: 32, textAlign: "center" },
+  sub: { fontSize: 15, lineHeight: 21, color: colors.nightText2, marginTop: 10, textAlign: "center", maxWidth: 300, letterSpacing: -0.15 },
+  field: { flexDirection: "row", alignItems: "center", borderRadius: 16, borderWidth: 1, borderColor: colors.nightLine, backgroundColor: colors.nightField, minHeight: 56 },
+  input: { flex: 1, color: colors.nightText, fontSize: 17, paddingHorizontal: 18, paddingVertical: 14, letterSpacing: -0.2 },
+  error: { color: "#E0857C", fontSize: 13, minHeight: 18, marginTop: 8, marginBottom: 6, marginLeft: 4 },
+  bio: { width: 54, height: 54, borderRadius: 27, borderWidth: 1, borderColor: colors.nightLine, alignItems: "center", justifyContent: "center", backgroundColor: colors.nightField },
+  links: { flexDirection: "row", justifyContent: "space-between", marginTop: 18, paddingHorizontal: 4 },
+  link: { color: colors.nightText2, fontSize: 14, fontWeight: "500", letterSpacing: -0.1 }
+});

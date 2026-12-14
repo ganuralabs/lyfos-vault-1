@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#fbfbfd"
+      "backgroundColor": "#0F0E0B"
     },
     "ios": {
       "bundleIdentifier": "com.signorvale.lyfos",
@@ -27,7 +27,7 @@
       "package": "com.signorvale.lyfos",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#fbfbfd"
+        "backgroundColor": "#0F0E0B"
       },
       "permissions": [
         "USE_BIOMETRIC",
@@ -47,6 +47,7 @@
       ]
     },
     "plugins": [
+      "./plugins/withPodDeploymentTarget",
       "expo-router",
       "expo-local-authentication",
       "expo-secure-store",

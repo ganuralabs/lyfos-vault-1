@@ -7,6 +7,11 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Stack, useRouter, useSegments, useRootNavigationState } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import * as SplashScreen from "expo-splash-screen";
+import { useFonts, Newsreader_300Light, Newsreader_400Regular, Newsreader_500Medium, Newsreader_400Regular_Italic } from "@expo-google-fonts/newsreader";
+import { colors } from "../src/theme";
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 import { AppProvider, useApp } from "../src/AppContext";
 import { registerForPushNotifications, attachNotificationTapHandler } from "../src/lib/notifications";
@@ -14,6 +19,8 @@ import { isSupabaseConfigured } from "../src/lib/auth";
 import { nextRoute } from "../src/lib/routing";
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({ Newsreader_300Light, Newsreader_400Regular, Newsreader_500Medium, Newsreader_400Regular_Italic });
+  if (!fontsLoaded) return null;
   return (
     // GestureHandlerRootView is required at the app root for React Navigation /
     // expo-router touch + gesture handling to work on native. Without it,
@@ -21,7 +28,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AppProvider>
-          <StatusBar style="dark" />
+          <StatusBar style="auto" />
           <Routing />
         </AppProvider>
       </SafeAreaProvider>
@@ -30,7 +37,7 @@ export default function RootLayout() {
 }
 
 function Routing() {
-  const { session, sessionLoaded, storedRecord, unlocked } = useApp();
+  const { session, sessionLoaded, storedRecord, unlocked, localLoaded } = useApp();
   const router = useRouter();
   const segments = useSegments();
   // Becomes truthy only once the root navigator has actually mounted. Calling
@@ -46,8 +53,16 @@ function Routing() {
     return attachNotificationTapHandler();
   }, [session?.user?.id]);
 
+  // Keep the splash up until we know where to send the user, so the first
+  // frame is the right screen (never a flash of onboarding).
   useEffect(() => {
-    if (!navReady) return;
+    if (!navReady || !localLoaded) return;
+    const id = setTimeout(() => SplashScreen.hideAsync().catch(() => {}), 120);
+    return () => clearTimeout(id);
+  }, [navReady, localLoaded]);
+
+  useEffect(() => {
+    if (!navReady || !localLoaded) return;
     const target = nextRoute({
       sessionLoaded,
       supabaseConfigured: isSupabaseConfigured(),
@@ -63,14 +78,20 @@ function Routing() {
     // lands after the commit and navigates reliably.
     const id = setTimeout(() => router.replace(target as any), 0);
     return () => clearTimeout(id);
-  }, [navReady, sessionLoaded, session?.user?.id, storedRecord, unlocked, segments[0]]);
+  }, [navReady, localLoaded, sessionLoaded, session?.user?.id, storedRecord, unlocked, segments[0]]);
 
   return (
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: "#fbfbfd" }
+        animation: "default",
+        contentStyle: { backgroundColor: colors.bg }
       }}
-    />
+    >
+      <Stack.Screen name="(entry)" options={{ animation: "fade", contentStyle: { backgroundColor: colors.night } }} />
+      <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+      <Stack.Screen name="record/edit" options={{ presentation: "modal" }} />
+      <Stack.Screen name="settings" options={{ presentation: "modal" }} />
+    </Stack>
   );
 }

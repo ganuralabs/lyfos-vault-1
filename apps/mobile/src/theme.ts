@@ -1,40 +1,103 @@
-// Lyfos mobile — design tokens matched to the web app.
-// The web app uses Tailwind inline arbitrary values; here we expose
-// the same constants so a future redesign moves both surfaces together.
+// Lyfos — "Heirloom" design tokens.
+//
+// Calm, archival, modern. Warm paper ground, deep ink, one green that
+// only ever means "protected". Serif display for the moments that
+// matter (numbers, headlines); SF for everything you read and tap.
 
 export const colors = {
-  bg:         "#fbfbfd",
-  surface:    "#ffffff",
-  text:       "#1d1d1f",
-  text2:      "#6e6e73",
-  text3:      "#86868b",
-  text4:      "#a1a1a6",
-  divider:    "rgba(0,0,0,0.08)",
-  divider2:   "rgba(0,0,0,0.05)",
-  amber:      "#c88719",
-  amberSoft:  "#fff8eb",
-  amberInk:   "#7a4b00",
-  green:      "#34c759",
-  greenInk:   "#0b6b3a",
-  greenSoft:  "rgba(52,199,89,0.08)",
-  red:        "#d70015",
-  redInk:     "#b42318",
-  redSoft:    "rgba(255,69,58,0.08)",
-  inkBtn:     "#1d1d1f",
-  inkBtnHover:"#000000"
+  // Ground
+  bg:         "#F5F3EE",   // warm paper
+  bgDeep:     "#ECE9E1",   // pressed / inset paper
+  surface:    "#FFFFFF",
+  surfaceAlt: "#FBFAF7",
+
+  // Ink
+  text:       "#17150F",
+  text2:      "#5F5B52",
+  text3:      "#8C877C",
+  text4:      "#B3AEA3",
+  divider:    "rgba(23,21,15,0.08)",
+  divider2:   "rgba(23,21,15,0.05)",
+  hairline:   "rgba(23,21,15,0.10)",
+
+  // Meaning
+  green:      "#1E7A4E",   // protected — the only accent
+  greenBright:"#2E9A64",
+  greenSoft:  "rgba(30,122,78,0.09)",
+  greenInk:   "#165C3B",
+  amber:      "#B47A1E",   // review
+  amberSoft:  "rgba(180,122,30,0.10)",
+  amberInk:   "#7E5413",
+  red:        "#B2433A",   // missing / destructive
+  redSoft:    "rgba(178,67,58,0.09)",
+  redInk:     "#8F2F27",
+
+  inkBtn:     "#17150F",
+  inkBtnHover:"#000000",
+
+  // Night (lock screen)
+  night:      "#0F0E0B",
+  night2:     "#1A1813",
+  nightText:  "#F3F0E8",
+  nightText2: "rgba(243,240,232,0.56)",
+  nightText3: "rgba(243,240,232,0.34)",
+  nightLine:  "rgba(243,240,232,0.12)",
+  nightField: "rgba(243,240,232,0.06)"
 };
 
-// Apple HIG typography scale (mirrors web hero ladder)
+export const fonts = {
+  serif: "Newsreader_400Regular",
+  serifLight: "Newsreader_300Light",
+  serifMedium: "Newsreader_500Medium",
+  serifItalic: "Newsreader_400Regular_Italic"
+};
+
+// One serif scale for the whole app. Screens never invent sizes.
+export const type = {
+  numeral:    { fontFamily: "Newsreader_300Light",   fontSize: 54, lineHeight: 60, letterSpacing: -1.6 },
+  largeTitle: { fontFamily: "Newsreader_400Regular", fontSize: 38, lineHeight: 43, letterSpacing: -1.0 },
+  title1:     { fontFamily: "Newsreader_400Regular", fontSize: 32, lineHeight: 37, letterSpacing: -0.7 },
+  title2:     { fontFamily: "Newsreader_400Regular", fontSize: 26, lineHeight: 31, letterSpacing: -0.45 },
+  title3:     { fontFamily: "Newsreader_500Medium",  fontSize: 21, lineHeight: 26, letterSpacing: -0.3 },
+  italic:     { fontFamily: "Newsreader_400Regular_Italic", fontSize: 19, lineHeight: 24, letterSpacing: -0.2 }
+};
+
 export const typography = {
-  hero:    { fontSize: 64, lineHeight: 68, letterSpacing: -1.2, fontWeight: "600" as const },
-  title1:  { fontSize: 36, lineHeight: 40, letterSpacing: -0.5, fontWeight: "600" as const },
-  title2:  { fontSize: 26, lineHeight: 30, letterSpacing: -0.3, fontWeight: "600" as const },
-  title3:  { fontSize: 20, lineHeight: 26, letterSpacing: -0.2, fontWeight: "600" as const },
-  body:    { fontSize: 15, lineHeight: 22 },
-  footnote:{ fontSize: 13, lineHeight: 18, color: colors.text2 },
-  caption: { fontSize: 11, lineHeight: 14, color: colors.text3, letterSpacing: 1.4, textTransform: "uppercase" as const, fontWeight: "600" as const }
+  hero:    type.numeral,
+  display: type.largeTitle,
+  title1:  type.title1,
+  title2:  type.title2,
+  title3:  { fontSize: 17, lineHeight: 22, letterSpacing: -0.3, fontWeight: "600" as const },
+  body:    { fontSize: 15, lineHeight: 22, letterSpacing: -0.15 },
+  callout: { fontSize: 16, lineHeight: 22, letterSpacing: -0.25 },
+  footnote:{ fontSize: 13, lineHeight: 18, letterSpacing: -0.05, color: colors.text2 },
+  caption: { fontSize: 11, lineHeight: 14, color: colors.text3, letterSpacing: 1.2, textTransform: "uppercase" as const, fontWeight: "600" as const }
 };
 
-export const radii = { sm: 8, md: 14, lg: 18, xl: 22, pill: 9999 };
+export const radii = { sm: 10, md: 14, lg: 20, xl: 26, pill: 9999 };
 
 export const spacing = (n: number) => 4 * n;
+
+export const shadow = {
+  card: {
+    shadowColor: "#2A2418",
+    shadowOpacity: 0.05,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 2
+  },
+  float: {
+    shadowColor: "#1A160E",
+    shadowOpacity: 0.14,
+    shadowRadius: 26,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 8
+  }
+};
+
+export const stateTone = {
+  protected: { fg: colors.green, ink: colors.greenInk, soft: colors.greenSoft, label: "Protected" },
+  review:    { fg: colors.amber, ink: colors.amberInk, soft: colors.amberSoft, label: "Review" },
+  exposed:   { fg: colors.red,   ink: colors.redInk,   soft: colors.redSoft,   label: "Missing" }
+} as const;
+export type AreaState = keyof typeof stateTone;

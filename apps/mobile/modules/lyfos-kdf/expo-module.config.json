@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["LyfosKdfModule"] },
+  "android": { "modules": ["expo.modules.lyfoskdf.LyfosKdfModule"] }
+}
