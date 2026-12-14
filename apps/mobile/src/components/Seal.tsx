@@ -65,8 +65,8 @@ export function HealthSeal({ states, percent, size = 220, style }: { states: Are
       </Svg>
       <View style={{ alignItems: "center" }}>
         <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
-          <Text style={{ fontFamily: fonts.serif, fontSize: size * 0.3, lineHeight: size * 0.33, letterSpacing: -1.5, color: colors.text }}>{shown}</Text>
-          <Text style={{ fontFamily: fonts.serif, fontSize: size * 0.12, lineHeight: size * 0.15, color: colors.text3, marginTop: size * 0.03, marginLeft: 2 }}>%</Text>
+          <Text style={{ fontFamily: fonts.serifLight, fontSize: size * 0.27, lineHeight: size * 0.31, letterSpacing: -2, color: colors.text }}>{shown}</Text>
+          <Text style={{ fontFamily: fonts.serifLight, fontSize: size * 0.1, lineHeight: size * 0.13, color: colors.text3, marginTop: size * 0.035, marginLeft: 2 }}>%</Text>
         </View>
         <Text style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1.1, color: colors.text3, marginTop: 2 }}>PROTECTED</Text>
       </View>
@@ -80,7 +80,9 @@ export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "o
   const cx = size / 2;
   const r = cx - width;
   const breath = useSharedValue(0);
-  const [lit, setLit] = React.useState(0);
+  // t runs on the UI thread, so the arcs keep moving while the JS thread is
+  // busy deriving the key (Argon2id blocks JS for seconds).
+  const t = useSharedValue(0);
 
   useEffect(() => {
     breath.value = withRepeat(withSequence(
@@ -91,13 +93,18 @@ export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "o
 
   useEffect(() => {
     if (phase === "working") {
-      setLit(0);
-      let n = 0;
-      const id = setInterval(() => { n = Math.min(5, n + 1); setLit(n); }, 420);
-      return () => clearInterval(id);
+      t.value = 0;
+      // Fill arcs 1→6 in turn, hold, then let them fade and go again.
+      t.value = withRepeat(withSequence(
+        withTiming(6, { duration: 6 * 380, easing: Easing.linear }),
+        withTiming(6.6, { duration: 420 }),
+        withTiming(0, { duration: 0 })
+      ), -1);
+    } else if (phase === "open") {
+      t.value = withTiming(6, { duration: 520, easing: Easing.bezier(0.22, 1, 0.36, 1) });
+    } else {
+      t.value = withTiming(0, { duration: 300 });
     }
-    if (phase === "open") setLit(6);
-    if (phase === "idle" || phase === "error") setLit(0);
   }, [phase]);
 
   const haloProps = useAnimatedProps(() => ({ opacity: 0.03 + breath.value * 0.05, r: r * (0.62 + breath.value * 0.03) }));
@@ -109,15 +116,28 @@ export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "o
       <Svg width={size} height={size} style={{ position: "absolute" }}>
         <ACircle cx={cx} cy={cx} fill={colors.nightText} animatedProps={haloProps} />
         {Array.from({ length: SEGMENTS }).map((_, i) => (
-          <Arc key={i} index={i} r={r} cx={cx} width={width}
-            stroke={colors.nightLine}
-            color={tint}
-            progress={i < lit ? 1 : 0}
-            delay={0} />
+          <LockArc key={i} index={i} r={r} cx={cx} width={width} color={tint} t={t} />
         ))}
       </Svg>
       <LyfosGlyph size={size * 0.26} color={phase === "open" ? colors.greenBright : colors.nightText} open={phase === "open"} />
     </View>
+  );
+}
+
+function LockArc({ index, r, cx, width, color, t }: { index: number; r: number; cx: number; width: number; color: string; t: { value: number } }) {
+  const circ = 2 * Math.PI * r;
+  const segLen = (circ / SEGMENTS) - (circ * GAP_DEG / 360);
+  const props = useAnimatedProps(() => {
+    const raw = Math.min(1, Math.max(0, t.value - index));
+    const k = 1 - Math.pow(1 - raw, 3); // ease-out per arc
+    return { strokeDasharray: [segLen * k, circ], strokeOpacity: k > 0.02 ? 1 : 0 };
+  });
+  const rotation = -90 + (index * 360) / SEGMENTS + GAP_DEG / 2;
+  return (
+    <G rotation={rotation} origin={`${cx}, ${cx}`}>
+      <Circle cx={cx} cy={cx} r={r} stroke={colors.nightLine} strokeWidth={width} fill="none" strokeDasharray={[segLen, circ]} strokeLinecap="round" />
+      <ACircle cx={cx} cy={cx} r={r} stroke={color} strokeWidth={width} fill="none" strokeLinecap="round" animatedProps={props} />
+    </G>
   );
 }
 

@@ -54,6 +54,11 @@ export const TYPE_META: Record<string, { label: string; idLabel: string; secretL
   emergency_instruction: { label: "Instruction",    idLabel: "Who this is for",          secretLabel: "Private detail (optional)",  idPlaceholder: "For Priya, first",              titlePlaceholder: "First 72 hours" }
 };
 
+export const TYPE_ICON: Record<string, IconName> = {
+  bank_account: "bank", card: "card", password: "password", pin: "pin", email_account: "mail",
+  identity_document: "identity", insurance_policy: "insurance", important_document: "documents", emergency_instruction: "emergency"
+};
+
 export function areaById(id?: string | null): Area | null {
   if (!id) return null;
   // Accept the older mobile ids too.

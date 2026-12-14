@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { router } from "expo-router";
-import { areaForType } from "../lib/areas";
+import { areaForType, TYPE_ICON } from "../lib/areas";
 import { Icon } from "../icons";
 import { tap } from "../ui";
 import { colors } from "../theme";
@@ -11,7 +11,7 @@ export function RecordRow({ record, subtitle, last }: { record: any; subtitle?: 
   return (
     <Pressable onPress={() => { tap(); router.push(`/record/${record.id}`); }} style={({ pressed }) => [pressed && { backgroundColor: colors.bgDeep }]}>
       <View style={s.row}>
-        <View style={s.icon}><Icon name={area.icon} size={18} color={colors.text} /></View>
+        <View style={s.icon}><Icon name={TYPE_ICON[record.type] ?? area.icon} size={18} color={colors.text} /></View>
         <View style={{ flex: 1 }}>
           <Text style={s.title} numberOfLines={1}>{record.title || "Untitled"}</Text>
           {subtitle ? <Text style={s.sub} numberOfLines={1}>{subtitle}</Text> : null}

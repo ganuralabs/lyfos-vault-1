@@ -14,7 +14,7 @@ import { biometricUnlockConfigured } from "../../src/lib/biometric";
 import { LockSeal } from "../../src/components/Seal";
 import { Icon } from "../../src/icons";
 import { PrimaryButton, success, warn, tap } from "../../src/ui";
-import { colors, fonts } from "../../src/theme";
+import { colors, fonts, type } from "../../src/theme";
 
 export default function UnlockScreen() {
   const { unlockWithPassphrase, unlockWithRecovery, unlockWithBiometricIfReady, biometricEnabled, enterDemoVault } = useApp();
@@ -97,6 +97,7 @@ export default function UnlockScreen() {
                 placeholder={mode === "passphrase" ? "Vault passphrase" : "twenty four words separated by spaces"}
                 placeholderTextColor={colors.nightText3}
                 selectionColor={colors.greenBright}
+                keyboardAppearance="dark"
                 secureTextEntry={mode === "passphrase" && !reveal}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -144,8 +145,8 @@ export default function UnlockScreen() {
 
 const st = StyleSheet.create({
   top: { height: 52, alignItems: "center", justifyContent: "center" },
-  brand: { fontFamily: fonts.serif, fontSize: 22, color: colors.nightText, letterSpacing: 0.2 },
-  title: { fontFamily: fonts.serif, fontSize: 34, lineHeight: 38, color: colors.nightText, marginTop: 32, textAlign: "center", letterSpacing: -0.3 },
+  brand: { fontFamily: fonts.serifMedium, fontSize: 21, letterSpacing: -0.2, color: colors.nightText },
+  title: { ...type.title1, color: colors.nightText, marginTop: 32, textAlign: "center" },
   sub: { fontSize: 15, lineHeight: 21, color: colors.nightText2, marginTop: 10, textAlign: "center", maxWidth: 300, letterSpacing: -0.15 },
   field: { flexDirection: "row", alignItems: "center", borderRadius: 16, borderWidth: 1, borderColor: colors.nightLine, backgroundColor: colors.nightField, minHeight: 56 },
   input: { flex: 1, color: colors.nightText, fontSize: 17, paddingHorizontal: 18, paddingVertical: 14, letterSpacing: -0.2 },

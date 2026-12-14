@@ -2,15 +2,15 @@
 // fields whose labels adapt to the type. Nothing more.
 
 import React, { useMemo, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, Pressable, KeyboardAvoidingView, Platform, Alert, Switch } from "react-native";
+import { View, Text, ScrollView, StyleSheet, Pressable, KeyboardAvoidingView, Platform, Alert, Switch, LayoutAnimation } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useApp } from "../../src/AppContext";
-import { AREAS, areaForType, TYPE_META } from "../../src/lib/areas";
+import { AREAS, areaForType, TYPE_META, TYPE_ICON } from "../../src/lib/areas";
 import { Icon } from "../../src/icons";
 import { Field, Input, tap, success, thud } from "../../src/ui";
-import { colors, fonts, radii } from "../../src/theme";
+import { colors, fonts, type, radii } from "../../src/theme";
 
 export default function EditRecord() {
   const params = useLocalSearchParams<{ id?: string; type?: string; title?: string }>();
@@ -22,6 +22,7 @@ export default function EditRecord() {
     username: "", secret: "", notes: "", emergencyEligible: true, attachments: []
   });
   const [reveal, setReveal] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(() => !existing && !params.type);
   const [busy, setBusy] = useState(false);
   const meta = TYPE_META[draft.type] ?? TYPE_META.important_document;
   const set = (k: string) => (v: any) => setDraft((d: any) => ({ ...d, [k]: v }));
@@ -73,24 +74,36 @@ export default function EditRecord() {
 
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <Text style={s.q}>What is it?</Text>
-          {AREAS.map((a) => (
-            <View key={a.id} style={s.typeGroup}>
-              {a.types.map((t) => {
-                const on = draft.type === t;
-                return (
-                  <Pressable key={t} onPress={() => { tap(); set("type")(t); }} style={[s.type, on && s.typeOn]}>
-                    <Icon name={a.icon} size={16} color={on ? "#fff" : colors.text2} />
-                    <Text style={[s.typeText, on && { color: "#fff" }]}>{TYPE_META[t].label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ))}
+          {pickerOpen ? (
+            <>
+              <Text style={s.q}>What is it?</Text>
+              <View style={s.grid}>
+                {AREAS.flatMap((a) => a.types.map((t) => ({ t, a }))).map(({ t, a }) => {
+                  const on = draft.type === t;
+                  return (
+                    <Pressable key={t} onPress={() => { tap(); set("type")(t); if (existing || draft.title) setPickerOpen(false); }}
+                      style={({ pressed }) => [s.tile, on && s.tileOn, pressed && !on && { backgroundColor: colors.bgDeep }]}>
+                      <Icon name={TYPE_ICON[t] ?? a.icon} size={20} color={on ? "#fff" : colors.text} />
+                      <Text style={[s.tileText, on && { color: "#fff" }]} numberOfLines={1}>{TYPE_META[t].label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          ) : (
+            <Pressable onPress={() => { tap(); LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); setPickerOpen(true); }} style={({ pressed }) => [s.typeRow, pressed && { opacity: 0.7 }]}>
+              <View style={s.typeIcon}><Icon name={TYPE_ICON[draft.type] ?? areaForType(draft.type).icon} size={18} color={colors.text} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.typeRowKicker}>{areaForType(draft.type).label}</Text>
+                <Text style={s.typeRowLabel}>{meta.label}</Text>
+              </View>
+              <Text style={s.change}>Change</Text>
+            </Pressable>
+          )}
 
           <View style={{ height: 22 }} />
           <Field label="Name">
-            <Input value={draft.title} onChangeText={set("title")} placeholder={meta.titlePlaceholder} autoFocus={!existing && !params.title} returnKeyType="next" />
+            <Input value={draft.title} onChangeText={(v: string) => { set("title")(v); if (pickerOpen && v.length > 0) { LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); setPickerOpen(false); } }} placeholder={meta.titlePlaceholder} returnKeyType="next" />
           </Field>
           <Field label={meta.idLabel}>
             <Input value={draft.username} onChangeText={set("username")} placeholder={meta.idPlaceholder} autoCapitalize="none" autoCorrect={false} />
@@ -129,7 +142,16 @@ const s = StyleSheet.create({
   cancel: { fontSize: 16, color: colors.text2, letterSpacing: -0.3 },
   barTitle: { fontSize: 16, fontWeight: "600", color: colors.text, letterSpacing: -0.3 },
   save: { fontSize: 16, fontWeight: "700", color: colors.green, letterSpacing: -0.3 },
-  q: { fontFamily: fonts.serif, fontSize: 30, color: colors.text, marginBottom: 14, letterSpacing: -0.3 },
+  q: { ...type.title2, color: colors.text, marginBottom: 14 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  tile: { width: "31.8%", height: 78, borderRadius: 16, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 6 },
+  tileOn: { backgroundColor: colors.inkBtn, borderColor: colors.inkBtn },
+  tileText: { fontSize: 13, fontWeight: "500", color: colors.text, letterSpacing: -0.1 },
+  typeRow: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surface, borderRadius: radii.lg, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  typeIcon: { width: 38, height: 38, borderRadius: 11, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center", marginRight: 12 },
+  typeRowKicker: { fontSize: 12, fontWeight: "600", color: colors.text3, letterSpacing: 0.2 },
+  typeRowLabel: { fontSize: 16, fontWeight: "500", color: colors.text, letterSpacing: -0.3, marginTop: 1 },
+  change: { fontSize: 15, fontWeight: "600", color: colors.green, letterSpacing: -0.2 },
   typeGroup: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
   type: { flexDirection: "row", alignItems: "center", gap: 7, height: 38, paddingHorizontal: 13, borderRadius: 19, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   typeOn: { backgroundColor: colors.inkBtn, borderColor: colors.inkBtn },

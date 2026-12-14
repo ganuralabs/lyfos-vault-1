@@ -14,7 +14,7 @@ import { formatCurrency } from "../../src/lib/currency";
 import { HealthSeal } from "../../src/components/Seal";
 import { Icon } from "../../src/icons";
 import { Screen, Press, IconButton, Reveal, StateDot } from "../../src/ui";
-import { colors, fonts, radii, shadow, stateTone } from "../../src/theme";
+import { colors, fonts, type, radii, shadow, stateTone } from "../../src/theme";
 
 export default function HomeScreen() {
   const { vault, lock } = useApp();
@@ -52,7 +52,7 @@ export default function HomeScreen() {
           <Text style={s.date}>{today}</Text>
           <View style={{ flexDirection: "row", gap: 10 }}>
             <IconButton name="lock" label="Lock vault" onPress={() => lock("manual")} size={38} />
-            <IconButton name="settings" label="Settings" onPress={() => router.push("/settings")} size={38} />
+            <IconButton name="person" label="Account and settings" onPress={() => router.push("/settings")} size={38} />
           </View>
         </View>
 
@@ -66,11 +66,15 @@ export default function HomeScreen() {
           <Press onPress={() => router.push("/(tabs)/vault")} haptic scaleTo={0.985}>
             <HealthSeal states={health.areas.map((a) => a.state)} percent={health.completion} size={236} />
           </Press>
-          <View style={s.legend}>
-            <Legend state="protected" n={health.protectedCount} />
-            <Legend state="review" n={health.reviewCount} />
-            <Legend state="exposed" n={health.exposedCount} />
-          </View>
+          {health.itemCount === 0 ? (
+            <Text style={s.fresh}>Six areas to fill · start with any one</Text>
+          ) : (
+            <View style={s.legend}>
+              <Legend state="protected" n={health.protectedCount} />
+              <Legend state="review" n={health.reviewCount} />
+              <Legend state="exposed" n={health.exposedCount} />
+            </View>
+          )}
         </Reveal>
 
         {/* Next step */}
@@ -98,11 +102,11 @@ export default function HomeScreen() {
               <Press key={a.id} onPress={() => router.push(`/area/${a.id}`)} style={s.tile}>
                 <View style={s.tileTop}>
                   <View style={s.tileIcon}><Icon name={a.icon} size={19} color={colors.text} /></View>
-                  <StateDot state={a.state} />
+                  {health.itemCount > 0 ? <StateDot state={a.state} /> : null}
                 </View>
                 <Text style={s.tileLabel}>{a.label}</Text>
-                <Text style={[s.tileState, { color: stateTone[a.state].ink }]}>
-                  {a.count === 0 ? "Nothing yet" : `${a.count} · ${stateTone[a.state].label}`}
+                <Text style={[s.tileState, { color: health.itemCount === 0 ? colors.text3 : stateTone[a.state].ink }]}>
+                  {a.count === 0 ? (health.itemCount === 0 ? "Not started" : "Nothing yet") : `${a.count} · ${stateTone[a.state].label}`}
                 </Text>
               </Press>
             ))}
@@ -142,19 +146,20 @@ function Legend({ state, n }: { state: "protected" | "review" | "exposed"; n: nu
 }
 
 const s = StyleSheet.create({
+  fresh: { fontSize: 14, color: colors.text3, marginTop: 20, letterSpacing: -0.1 },
   pad: { paddingHorizontal: 20 },
   topbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, height: 48 },
   date: { fontSize: 13, fontWeight: "600", color: colors.text3, letterSpacing: -0.05 },
-  greet: { fontFamily: fonts.serif, fontSize: 22, color: colors.text3, marginTop: 14, letterSpacing: -0.2 },
-  headline: { fontFamily: fonts.serif, fontSize: 40, lineHeight: 44, color: colors.text, letterSpacing: -0.6, marginTop: 2 },
+  greet: { ...type.italic, color: colors.text3, marginTop: 14 },
+  headline: { ...type.title1, color: colors.text, marginTop: 2 },
   legend: { flexDirection: "row", gap: 18, marginTop: 20 },
   next: { flexDirection: "row", alignItems: "center", backgroundColor: colors.night, borderRadius: radii.xl, padding: 22, ...shadow.float, shadowOpacity: 0.18 },
   nextKicker: { fontSize: 11, fontWeight: "700", letterSpacing: 1.3, color: colors.nightText3 },
-  nextTitle: { fontFamily: fonts.serif, fontSize: 27, lineHeight: 31, color: colors.nightText, marginTop: 8, letterSpacing: -0.3 },
+  nextTitle: { ...type.title2, color: colors.nightText, marginTop: 8 },
   nextDetail: { fontSize: 14, lineHeight: 20, color: colors.nightText2, marginTop: 6, letterSpacing: -0.1, paddingRight: 12 },
   nextGo: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.nightText, alignItems: "center", justifyContent: "center" },
   sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: 14 },
-  section: { fontFamily: fonts.serif, fontSize: 26, color: colors.text, letterSpacing: -0.3 },
+  section: { ...type.title3, color: colors.text },
   sectionMeta: { fontSize: 13, color: colors.text3 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   tile: { width: "48%", flexGrow: 1, backgroundColor: colors.surface, borderRadius: radii.lg, padding: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },

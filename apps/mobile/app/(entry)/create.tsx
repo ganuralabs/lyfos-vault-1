@@ -4,19 +4,20 @@
 //   2 Recovery words — numbered, copyable, a paper-like card
 //   3 Confirm — tap three requested words (no 24-word retyping)
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { View, Text, TextInput, ScrollView, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Keyboard } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 import { useApp } from "../../src/AppContext";
 import { generateRecoveryPhrase } from "../../src/lib/vaultRecord";
 import { LockSeal } from "../../src/components/Seal";
 import { Icon } from "../../src/icons";
 import { PrimaryButton, Reveal, tap, success, warn } from "../../src/ui";
-import { colors, fonts } from "../../src/theme";
+import { colors, fonts, type } from "../../src/theme";
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -36,10 +37,12 @@ export default function CreateVaultScreen() {
   const [passphrase, setPassphrase] = useState("");
   const [confirmPp, setConfirmPp] = useState("");
   const [reveal, setReveal] = useState(false);
+  const confirmRef = useRef<TextInput>(null);
   const [phrase] = useState(() => generateRecoveryPhrase());
   const words = useMemo(() => phrase.split(" "), [phrase]);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [seal, setSeal] = useState<null | "working" | "open">(null);
   const [error, setError] = useState("");
 
   // Three positions to verify, plus a shuffled choice set per position.
@@ -55,6 +58,8 @@ export default function CreateVaultScreen() {
   const [picked, setPicked] = useState<Record<number, string>>({});
 
   const st8 = strength(passphrase);
+
+  const strengthColor = st8.score <= 1 ? "#E0857C" : st8.score <= 2 ? "#D9A85B" : colors.greenBright;
 
   function next() {
     setError("");
@@ -72,12 +77,17 @@ export default function CreateVaultScreen() {
     const ok = checks.every((c) => picked[c.index] === words[c.index]);
     if (!ok) { warn(); return setError("One of those words isn't right. Check your written copy."); }
     try {
+      Keyboard.dismiss();
       setBusy(true);
-      await new Promise((r) => setTimeout(r, 60));
+      setSeal("working");
+      await new Promise((r) => setTimeout(r, 420)); // let the ceremony fade in before the CPU-heavy KDF
       await createVault({ passphrase, recoveryPhrase: phrase });
+      setSeal("open");
       success();
+      await new Promise((r) => setTimeout(r, 1100));
       router.replace("/(tabs)/home");
     } catch (err: any) {
+      setSeal(null);
       warn();
       setError(err?.message || "Couldn't create the vault.");
     } finally {
@@ -137,45 +147,48 @@ export default function CreateVaultScreen() {
 
             {step === 1 && (
               <Reveal key="s1">
-                <Text style={s.kicker}>Step 1 of 3</Text>
                 <Text style={s.title}>Choose a passphrase.</Text>
                 <Text style={s.sub}>You'll type it to open Lyfos. Lyfos never sees it and can't reset it — a short sentence is easier to remember than a password.</Text>
-                <View style={[s.field, { marginTop: 28 }]}>
-                  <TextInput
-                    value={passphrase} onChangeText={setPassphrase}
-                    placeholder="e.g. mango tree behind grandma's house"
-                    placeholderTextColor={colors.nightText3}
-                    selectionColor={colors.greenBright}
-                    secureTextEntry={!reveal} autoCapitalize="none" autoCorrect={false}
-                    textContentType="newPassword" autoFocus style={s.input}
-                  />
-                  <Pressable hitSlop={10} onPress={() => { tap(); setReveal((r) => !r); }} style={{ paddingHorizontal: 14 }}>
-                    <Icon name={reveal ? "eyeOff" : "eye"} size={20} color={colors.nightText2} />
-                  </Pressable>
-                </View>
-                <View style={s.meter}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <View key={n} style={[s.meterBar, n <= st8.score && { backgroundColor: st8.score <= 1 ? "#E0857C" : st8.score <= 2 ? "#D9A85B" : colors.greenBright }]} />
-                  ))}
-                  <Text style={s.meterLabel}>{st8.label}</Text>
-                </View>
-                <View style={[s.field, { marginTop: 14 }]}>
-                  <TextInput
-                    value={confirmPp} onChangeText={setConfirmPp}
-                    placeholder="Type it once more"
-                    placeholderTextColor={colors.nightText3}
-                    selectionColor={colors.greenBright}
-                    secureTextEntry={!reveal} autoCapitalize="none" autoCorrect={false}
-                    returnKeyType="next" onSubmitEditing={next} style={s.input}
-                  />
-                  {confirmPp.length > 0 && confirmPp === passphrase ? <Icon name="check" size={20} color={colors.greenBright} style={{ marginRight: 14 }} /> : null}
+                <View style={s.group}>
+                  <View style={s.groupRow}>
+                    <TextInput
+                      value={passphrase} onChangeText={setPassphrase}
+                      placeholder="Passphrase"
+                      placeholderTextColor={colors.nightText3}
+                      selectionColor={colors.greenBright} keyboardAppearance="dark"
+                      secureTextEntry={!reveal} autoCapitalize="none" autoCorrect={false}
+                      textContentType="newPassword" autoFocus returnKeyType="next" blurOnSubmit={false}
+                      onSubmitEditing={() => confirmRef.current?.focus()} style={s.input}
+                    />
+                    {passphrase.length > 0 ? <Text style={[s.strength, { color: strengthColor }]}>{st8.label}</Text> : null}
+                    <Pressable hitSlop={10} onPress={() => { tap(); setReveal((r) => !r); }} style={{ paddingHorizontal: 14 }}>
+                      <Icon name={reveal ? "eyeOff" : "eye"} size={20} color={colors.nightText2} />
+                    </Pressable>
+                  </View>
+                  <View style={s.groupLine}>
+                    <View style={{ width: `${(passphrase ? st8.score : 0) * 20}%`, height: "100%", backgroundColor: strengthColor }} />
+                  </View>
+                  <View style={s.groupRow}>
+                    <TextInput
+                      ref={confirmRef}
+                      value={confirmPp} onChangeText={setConfirmPp}
+                      placeholder="Type it once more"
+                      placeholderTextColor={colors.nightText3}
+                      selectionColor={colors.greenBright} keyboardAppearance="dark"
+                      secureTextEntry={!reveal} autoCapitalize="none" autoCorrect={false}
+                      returnKeyType="go" onSubmitEditing={next} style={s.input}
+                    />
+                    {confirmPp.length > 0 ? (
+                      <Icon name={confirmPp === passphrase ? "check" : "close"} size={18}
+                        color={confirmPp === passphrase ? colors.greenBright : colors.nightText3} style={{ marginRight: 16 }} />
+                    ) : null}
+                  </View>
                 </View>
               </Reveal>
             )}
 
             {step === 2 && (
               <Reveal key="s2">
-                <Text style={s.kicker}>Step 2 of 3</Text>
                 <Text style={s.title}>Write down these words.</Text>
                 <Text style={s.sub}>If you ever forget your passphrase, these 24 words are the only way back in. Keep them on paper, somewhere safe.</Text>
                 <View style={s.paper}>
@@ -186,19 +199,19 @@ export default function CreateVaultScreen() {
                     </View>
                   ))}
                 </View>
-                <Pressable onPress={async () => { await Clipboard.setStringAsync(phrase); success(); setCopied(true); setTimeout(() => setCopied(false), 1800); }}
+                <Pressable onPress={async () => { await Clipboard.setStringAsync(phrase); success(); setCopied(true); setTimeout(() => setCopied(false), 1800);
+                    setTimeout(async () => { if ((await Clipboard.getStringAsync()) === phrase) await Clipboard.setStringAsync(""); }, 60000); }}
                   style={({ pressed }) => [s.copy, pressed && { opacity: 0.6 }]}>
                   <Icon name={copied ? "check" : "copy"} size={16} color={colors.nightText2} />
-                  <Text style={s.copyText}>{copied ? "Copied" : "Copy to clipboard"}</Text>
+                  <Text style={s.copyText}>{copied ? "Copied · clears in 60 seconds" : "Copy to clipboard"}</Text>
                 </Pressable>
               </Reveal>
             )}
 
             {step === 3 && (
               <Reveal key="s3">
-                <Text style={s.kicker}>Step 3 of 3</Text>
-                <Text style={s.title}>Prove you have them.</Text>
-                <Text style={s.sub}>Pick the right word for each position from your written copy.</Text>
+                <Text style={s.title}>Check your copy.</Text>
+                <Text style={s.sub}>Tap the word that matches each number on your paper.</Text>
                 <View style={{ marginTop: 24, gap: 22 }}>
                   {checks.map((c) => (
                     <View key={c.index}>
@@ -223,7 +236,6 @@ export default function CreateVaultScreen() {
 
           <View style={{ paddingHorizontal: 28, paddingBottom: 8 }}>
             <Text style={s.error}>{error}</Text>
-            {busy ? <Text style={s.working}>Sealing your vault on this device…</Text> : null}
             <PrimaryButton tone="light" busy={busy} disabled={!canNext}
               label={step === 0 ? "Create my vault" : step === 2 ? "I've written them down" : step === 3 ? "Seal the vault" : "Continue"}
               onPress={next} />
@@ -235,28 +247,46 @@ export default function CreateVaultScreen() {
           </View>
         </SafeAreaView>
       </KeyboardAvoidingView>
+      {seal ? (
+        <Animated.View entering={FadeIn.duration(380)} style={s.ceremony}>
+          <LockSeal phase={seal} size={208} />
+          <Animated.Text key={seal} entering={FadeIn.duration(300)} style={s.ceremonyTitle}>
+            {seal === "open" ? "Sealed." : "Sealing your vault"}
+          </Animated.Text>
+          <Text style={s.ceremonySub}>
+            {seal === "open" ? "Only your passphrase or your 24 words can open it." : "Your keys are being made on this phone. Nothing leaves it unencrypted."}
+          </Text>
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  ceremony: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.night, alignItems: "center", justifyContent: "center", paddingHorizontal: 40 },
+  ceremonyTitle: { ...type.title1, color: colors.nightText, marginTop: 40, textAlign: "center" },
+  ceremonySub: { fontSize: 15, lineHeight: 22, color: colors.nightText2, marginTop: 10, textAlign: "center", letterSpacing: -0.15, maxWidth: 300 },
   header: { height: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20 },
   progress: { flexDirection: "row", gap: 6 },
   progressBar: { width: 28, height: 3, borderRadius: 2, backgroundColor: colors.nightLine },
   kicker: { fontSize: 13, fontWeight: "600", color: colors.nightText3, marginTop: 20, letterSpacing: -0.05 },
-  title: { fontFamily: fonts.serif, fontSize: 38, lineHeight: 42, color: colors.nightText, marginTop: 8, letterSpacing: -0.4 },
+  title: { ...type.title1, color: colors.nightText, marginTop: 8 },
   sub: { fontSize: 16, lineHeight: 23, color: colors.nightText2, marginTop: 12, letterSpacing: -0.2 },
   promise: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 4 },
   promiseText: { color: colors.nightText, fontSize: 16, letterSpacing: -0.25 },
+  group: { marginTop: 24, borderRadius: 18, borderWidth: 1, borderColor: colors.nightLine, backgroundColor: colors.nightField, overflow: "hidden" },
+  groupRow: { flexDirection: "row", alignItems: "center", minHeight: 56 },
+  groupLine: { height: 2, backgroundColor: colors.nightLine, marginHorizontal: 18, borderRadius: 1, overflow: "hidden" },
+  strength: { fontSize: 13, fontWeight: "600", letterSpacing: -0.1 },
   field: { flexDirection: "row", alignItems: "center", borderRadius: 16, borderWidth: 1, borderColor: colors.nightLine, backgroundColor: colors.nightField, minHeight: 56 },
   input: { flex: 1, color: colors.nightText, fontSize: 17, paddingHorizontal: 18, paddingVertical: 14, letterSpacing: -0.2 },
-  meter: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 12, paddingHorizontal: 2 },
+  meter: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 14, paddingHorizontal: 2 },
   meterBar: { flex: 1, maxWidth: 34, height: 3, borderRadius: 2, backgroundColor: colors.nightLine },
   meterLabel: { color: colors.nightText2, fontSize: 13, marginLeft: 8 },
   paper: { marginTop: 26, backgroundColor: "#F3EFE4", borderRadius: 20, paddingVertical: 18, paddingHorizontal: 14, flexDirection: "row", flexWrap: "wrap" },
   word: { width: "33.33%", flexDirection: "row", alignItems: "baseline", paddingVertical: 7, paddingHorizontal: 6 },
-  wordNum: { width: 20, fontSize: 11, color: "#A39C8C", fontVariant: ["tabular-nums"] },
-  wordText: { fontSize: 15, color: colors.text, fontWeight: "500", letterSpacing: -0.2 },
+  wordNum: { width: 22, fontSize: 11, fontWeight: "500", color: "#A39C8C", fontVariant: ["tabular-nums"] },
+  wordText: { fontFamily: fonts.serif, fontSize: 18, color: colors.text, letterSpacing: -0.2 },
   copy: { flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 8, marginTop: 18, paddingVertical: 8, paddingHorizontal: 14 },
   copyText: { color: colors.nightText2, fontSize: 14, fontWeight: "500" },
   checkLabel: { color: colors.nightText2, fontSize: 13, fontWeight: "600", marginBottom: 10, letterSpacing: 0.2 },

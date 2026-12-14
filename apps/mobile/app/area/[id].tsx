@@ -12,7 +12,7 @@ import { areaById, deriveHealth, relativeTime, TYPE_META } from "../../src/lib/a
 import { Icon } from "../../src/icons";
 import { Screen, NavBar, IconButton, Press, Reveal, StatusPill } from "../../src/ui";
 import { RecordRow } from "../../src/components/RecordRow";
-import { colors, fonts, radii, shadow, stateTone } from "../../src/theme";
+import { colors, fonts, type, radii, shadow, stateTone } from "../../src/theme";
 
 export default function AreaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -81,7 +81,7 @@ export default function AreaScreen() {
 
 const s = StyleSheet.create({
   badge: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card, marginTop: 8 },
-  title: { fontFamily: fonts.serif, fontSize: 46, lineHeight: 50, color: colors.text, marginTop: 20, letterSpacing: -0.7 },
+  title: { ...type.largeTitle, color: colors.text, marginTop: 20 },
   desc: { fontSize: 16, lineHeight: 23, color: colors.text2, marginTop: 8, letterSpacing: -0.2 },
   section: { fontSize: 13, fontWeight: "600", color: colors.text3, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 10, marginLeft: 4 },
   list: { backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, overflow: "hidden" },

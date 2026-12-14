@@ -29,7 +29,8 @@ export function nextRoute(s: RouteState): string | null {
   }
   // Fresh device: create a vault. Reachable when signed in OR in local-only
   // mode (no Supabase configured), where there is never a session to wait for.
-  if (!s.hasStoredRecord && (s.hasSession || !s.supabaseConfigured)) {
+  // (The in-memory demo vault is unlocked with nothing stored — let it in.)
+  if (!s.unlocked && !s.hasStoredRecord && (s.hasSession || !s.supabaseConfigured)) {
     return s.first === "(entry)" ? null : "/(entry)/create";
   }
   // Unlocked but parked on a pre-app screen → enter the app.

@@ -13,7 +13,7 @@ import { useApp } from "../../src/AppContext";
 import { Icon } from "../../src/icons";
 import { Screen, Press, Reveal, PrimaryButton, StatusPill } from "../../src/ui";
 import { LyfosGlyph } from "../../src/components/Seal";
-import { colors, fonts, radii, shadow } from "../../src/theme";
+import { colors, fonts, type, radii, shadow } from "../../src/theme";
 
 const TOTAL = 5;
 
@@ -123,13 +123,13 @@ function Orbit({ filled, names }: { filled: number; names: string[] }) {
 const s = StyleSheet.create({
   pad: { paddingHorizontal: 20 },
   head: { paddingHorizontal: 20, paddingTop: 12 },
-  title: { fontFamily: fonts.serif, fontSize: 44, lineHeight: 48, color: colors.text, letterSpacing: -0.6 },
+  title: { ...type.largeTitle, color: colors.text },
   lede: { fontSize: 16, lineHeight: 23, color: colors.text2, marginTop: 6, letterSpacing: -0.2, maxWidth: 330 },
   core: { position: "absolute", width: 76, height: 76, borderRadius: 38, backgroundColor: colors.night, alignItems: "center", justifyContent: "center", ...shadow.float },
   node: { position: "absolute", alignItems: "center", justifyContent: "center" },
   nodeOn: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.green, ...shadow.card },
   nodeOff: { backgroundColor: colors.bg, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(23,21,15,0.2)" },
-  nodeText: { fontFamily: fonts.serif, fontSize: 22, color: colors.text },
+  nodeText: { ...type.title3, color: colors.text },
   section: { fontSize: 13, fontWeight: "600", color: colors.text3, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 10, marginLeft: 4, marginTop: 30 },
   card: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surface, borderRadius: radii.lg, padding: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },

@@ -46,15 +46,27 @@ export const colors = {
 };
 
 export const fonts = {
-  serif: "InstrumentSerif_400Regular",
-  serifItalic: "InstrumentSerif_400Regular_Italic"
+  serif: "Newsreader_400Regular",
+  serifLight: "Newsreader_300Light",
+  serifMedium: "Newsreader_500Medium",
+  serifItalic: "Newsreader_400Regular_Italic"
+};
+
+// One serif scale for the whole app. Screens never invent sizes.
+export const type = {
+  numeral:    { fontFamily: "Newsreader_300Light",   fontSize: 54, lineHeight: 60, letterSpacing: -1.6 },
+  largeTitle: { fontFamily: "Newsreader_400Regular", fontSize: 38, lineHeight: 43, letterSpacing: -1.0 },
+  title1:     { fontFamily: "Newsreader_400Regular", fontSize: 32, lineHeight: 37, letterSpacing: -0.7 },
+  title2:     { fontFamily: "Newsreader_400Regular", fontSize: 26, lineHeight: 31, letterSpacing: -0.45 },
+  title3:     { fontFamily: "Newsreader_500Medium",  fontSize: 21, lineHeight: 26, letterSpacing: -0.3 },
+  italic:     { fontFamily: "Newsreader_400Regular_Italic", fontSize: 19, lineHeight: 24, letterSpacing: -0.2 }
 };
 
 export const typography = {
-  hero:    { fontFamily: fonts.serif, fontSize: 60, lineHeight: 64, letterSpacing: -1 },
-  display: { fontFamily: fonts.serif, fontSize: 44, lineHeight: 48, letterSpacing: -0.6 },
-  title1:  { fontFamily: fonts.serif, fontSize: 36, lineHeight: 40, letterSpacing: -0.4 },
-  title2:  { fontFamily: fonts.serif, fontSize: 28, lineHeight: 32, letterSpacing: -0.2 },
+  hero:    type.numeral,
+  display: type.largeTitle,
+  title1:  type.title1,
+  title2:  type.title2,
   title3:  { fontSize: 17, lineHeight: 22, letterSpacing: -0.3, fontWeight: "600" as const },
   body:    { fontSize: 15, lineHeight: 22, letterSpacing: -0.15 },
   callout: { fontSize: 16, lineHeight: 22, letterSpacing: -0.25 },

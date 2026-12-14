@@ -9,7 +9,8 @@ export type IconName =
   | "home" | "vault" | "wealth" | "circle" | "plus" | "search" | "settings" | "lock" | "unlock"
   | "chevronLeft" | "chevronRight" | "chevronDown" | "close" | "check" | "copy" | "eye" | "eyeOff"
   | "faceid" | "key" | "identity" | "money" | "access" | "insurance" | "documents" | "emergency"
-  | "shield" | "person" | "bell" | "trash" | "edit" | "sparkle" | "arrowUp" | "arrowDown" | "cloud" | "device" | "info";
+  | "shield" | "person" | "bell" | "trash" | "edit" | "sparkle" | "arrowUp" | "arrowDown" | "cloud" | "device" | "info"
+  | "bank" | "card" | "pin" | "mail" | "password";
 
 export function Icon({ name, size = 22, color = "#17150F", style, strokeWidth = 1.6 }: { name: IconName; size?: number; color?: string; style?: ViewStyle; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
@@ -19,6 +20,11 @@ export function Icon({ name, size = 22, color = "#17150F", style, strokeWidth = 
       case "vault": return <><Rect x="3.5" y="4.5" width="17" height="15" rx="3" {...p} /><Circle cx="12" cy="12" r="3.6" {...p} /><Path d="M12 8.4V7M12 17v-1.4M15.6 12H17M7 12h1.4" {...p} /></>;
       case "wealth": return <><Path d="M4 17.5 9 12l3.5 3.2L20 7.5" {...p} /><Path d="M15 7.5h5v5" {...p} /></>;
       case "circle": return <><Circle cx="12" cy="6.5" r="2.2" {...p} /><Circle cx="5.8" cy="15.8" r="2.2" {...p} /><Circle cx="18.2" cy="15.8" r="2.2" {...p} /><Path d="M10.3 8.2 7.3 13.9M13.7 8.2l3 5.7M8 16.4h8" {...p} /></>;
+      case "bank": return <><Path d="M4 9.5 12 5l8 4.5" {...p} /><Path d="M5.5 10v7M10 10v7M14 10v7M18.5 10v7M4 19.5h16" {...p} /></>;
+      case "card": return <><Rect x="3.5" y="6" width="17" height="12" rx="2.6" {...p} /><Path d="M3.5 10h17M7 14.5h3" {...p} /></>;
+      case "pin": return <><Circle cx="7.5" cy="8" r="1" {...p} /><Circle cx="12" cy="8" r="1" {...p} /><Circle cx="16.5" cy="8" r="1" {...p} /><Circle cx="7.5" cy="12.5" r="1" {...p} /><Circle cx="12" cy="12.5" r="1" {...p} /><Circle cx="16.5" cy="12.5" r="1" {...p} /><Circle cx="12" cy="17" r="1" {...p} /></>;
+      case "mail": return <><Rect x="3.5" y="5.5" width="17" height="13" rx="2.6" {...p} /><Path d="m4.5 7.5 7.5 5.5 7.5-5.5" {...p} /></>;
+      case "password": return <><Rect x="3" y="8" width="18" height="8" rx="2.6" {...p} /><Path d="M7.5 12h.01M11 12h.01M14.5 12h.01" {...p} strokeWidth={2.4} /><Path d="M18 10.5v3" {...p} /></>;
       case "plus": return <Path d="M12 5v14M5 12h14" {...p} />;
       case "search": return <><Circle cx="11" cy="11" r="6.5" {...p} /><Path d="m16 16 4 4" {...p} /></>;
       case "settings": return <><Circle cx="12" cy="12" r="3" {...p} /><Path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6" {...p} /></>;

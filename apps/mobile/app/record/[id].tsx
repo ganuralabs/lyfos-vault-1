@@ -9,10 +9,10 @@ import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useApp } from "../../src/AppContext";
-import { areaForType, relativeTime, TYPE_META } from "../../src/lib/areas";
+import { areaForType, relativeTime, TYPE_META, TYPE_ICON } from "../../src/lib/areas";
 import { Icon } from "../../src/icons";
 import { Screen, NavBar, Reveal, success, tap, warn } from "../../src/ui";
-import { colors, fonts, radii, shadow } from "../../src/theme";
+import { colors, fonts, type, radii, shadow } from "../../src/theme";
 
 let clearTimer: any;
 async function secureCopy(value: string) {
@@ -52,7 +52,7 @@ export default function RecordScreen() {
           trailing={<Pressable hitSlop={10} onPress={() => { tap(); router.push(`/record/edit?id=${record.id}`); }}><Text style={s.edit}>Edit</Text></Pressable>} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
           <Reveal>
-            <View style={s.iconTile}><Icon name={area.icon} size={24} color={colors.text} /></View>
+            <View style={s.iconTile}><Icon name={TYPE_ICON[record.type] ?? area.icon} size={24} color={colors.text} /></View>
             <Text style={s.kicker}>{meta.label}</Text>
             <Text style={s.title}>{record.title || "Untitled"}</Text>
             <Text style={s.updated}>Updated {relativeTime(record.updatedAt).toLowerCase()}</Text>
@@ -141,7 +141,7 @@ const s = StyleSheet.create({
   edit: { fontSize: 16, fontWeight: "600", color: colors.text, letterSpacing: -0.3 },
   iconTile: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card, marginTop: 8 },
   kicker: { fontSize: 13, fontWeight: "600", color: colors.text3, marginTop: 22, letterSpacing: -0.05 },
-  title: { fontFamily: fonts.serif, fontSize: 40, lineHeight: 44, color: colors.text, marginTop: 4, letterSpacing: -0.6 },
+  title: { ...type.title1, color: colors.text, marginTop: 4 },
   updated: { fontSize: 13, color: colors.text3, marginTop: 6 },
   card: { backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, paddingHorizontal: 16, paddingVertical: 4, ...shadow.card },
   fieldRow: { flexDirection: "row", alignItems: "center", paddingVertical: 14, gap: 8 },

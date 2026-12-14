@@ -10,7 +10,7 @@
     "check": "node -e \"console.log('mobile scaffold ok')\""
   },
   "dependencies": {
-    "@expo-google-fonts/instrument-serif": "^0.4.1",
+    "@expo-google-fonts/newsreader": "^0.4.1",
     "@noble/ciphers": "^1.1.0",
     "@noble/hashes": "^1.5.0",
     "@react-native-async-storage/async-storage": "2.2.0",

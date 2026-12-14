@@ -1,199 +1,238 @@
-// Wealth — net worth, the 12-month line, and the monthly ritual.
+// Wealth — one number, the line behind it, and what it's made of.
+// Drag across the chart to read any month; the number follows your finger.
 
-import React, { useMemo } from "react";
-import { ScrollView, View, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import React, { useMemo, useState } from "react";
+import { View, Text, ScrollView, StyleSheet, LayoutChangeEvent } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import Svg, { Path, Circle, Defs, LinearGradient, Stop } from "react-native-svg";
+import Svg, { Path, Circle, Defs, LinearGradient, Stop, Line } from "react-native-svg";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { runOnJS } from "react-native-reanimated";
 import { router } from "expo-router";
 
-import { Screen, Eyebrow, H1, H2, H3, Body, Footnote, PrimaryButton, SecondaryButton, LinkText, Card, Divider, StatusPill } from "../../src/ui";
 import { useApp } from "../../src/AppContext";
-import { buildMonthlySeries, monthKey, monthLabel, shortMonthLabel, snapshotForMonth } from "../../src/lib/balanceSheet";
+import { buildMonthlySeries, monthKey, monthLabel, shortMonthLabel, snapshotForMonth, BALANCE_SHEET_CATEGORIES } from "../../src/lib/balanceSheet";
 import { formatCurrency, formatCompact } from "../../src/lib/currency";
-import { colors, radii, typography, fonts } from "../../src/theme";
+import { Icon } from "../../src/icons";
+import { Screen, Press, PrimaryButton, SecondaryButton, Reveal, tap } from "../../src/ui";
+import { colors, radii, shadow, type } from "../../src/theme";
+
+const ASSET_TINTS = ["#1E7A4E", "#4E9A72", "#8DBFA2", "#C5DDCD", "#A9B8AE", "#7F8F85", "#DCE7DF"];
 
 export default function WealthScreen() {
-  const { vault, lock, signOut, session } = useApp();
+  const { vault } = useApp();
+  const insets = useSafeAreaInsets();
+  const bs = vault?.balanceSheet ?? { accounts: [], snapshots: [] };
+  const accounts: any[] = bs.accounts ?? [];
+  const current = monthKey();
+  const series = useMemo(() => buildMonthlySeries(bs, 12).filter((p: any) => !p.empty), [bs]);
+  const [scrub, setScrub] = useState<number | null>(null);
+
   if (!vault) return null;
 
-  const bs = vault.balanceSheet ?? { accounts: [], snapshots: [] };
-  const hasAccounts = (bs.accounts ?? []).length > 0;
-  const currentKey = monthKey();
-  const currentSnap = snapshotForMonth(bs.snapshots ?? [], currentKey);
-  const needsUpdate = !currentSnap;
-  const series = useMemo(() => buildMonthlySeries(bs, 12), [bs]);
-  const last = series[series.length - 1];
-  const prev = [...series].slice(0, -1).reverse().find((s) => !s.empty);
-  const delta = prev ? last.net - prev.net : 0;
-
-  if (!hasAccounts) {
+  if (accounts.length === 0) {
     return (
       <Screen>
-        <SafeAreaView style={{ flex: 1 }}>
-          <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 140 }}>
-            <StatusBar style="dark" />
-            <H1 style={{ fontSize: 44, lineHeight: 48 }}>Wealth</H1>
-            <H1 style={{ marginTop: 28, fontSize: 34, lineHeight: 38, color: colors.text2 }}>Everything you own and owe, in one number.</H1>
-            <Body style={{ marginTop: 14, color: colors.text2 }}>
-              Add your accounts once. Update them in five minutes each month. Watch the line move.
-            </Body>
-            <PrimaryButton onPress={() => router.push("/setup")} label="Set up balance sheet" style={{ marginTop: 32 }} />
-            <View style={{ alignItems: "center", marginTop: 24 }}>
-              <Footnote style={{ color: colors.text3, textAlign: "center" }}>Encrypted with the rest of your vault.</Footnote>
-            </View>
-          </ScrollView>
-        </SafeAreaView>
+        <StatusBar style="dark" />
+        <ScrollView contentContainerStyle={{ paddingTop: insets.top + 20, paddingHorizontal: 20, paddingBottom: 140 }}>
+          <Text style={s.title}>Wealth</Text>
+          <Reveal style={s.emptyCard}>
+            <View style={s.emptyIcon}><Icon name="wealth" size={26} color={colors.green} /></View>
+            <Text style={s.emptyTitle}>Everything you own and owe, in one number.</Text>
+            <Text style={s.emptyBody}>Add your accounts once. Spend five minutes a month updating them, and watch the line move. It stays encrypted with the rest of your vault.</Text>
+            <PrimaryButton label="Set up balance sheet" icon="plus" onPress={() => router.push("/setup")} style={{ marginTop: 24, alignSelf: "stretch" }} />
+          </Reveal>
+        </ScrollView>
       </Screen>
     );
   }
 
+  const latest = series[series.length - 1];
+  const focus = scrub != null ? series[scrub] : latest;
+  const prev = series.length > 1 ? series[series.length - 2] : null;
+  const delta = prev ? latest.net - prev.net : 0;
+  const hasThisMonth = Boolean(snapshotForMonth(bs.snapshots ?? [], current));
+
+  const values = (snapshotForMonth(bs.snapshots ?? [], current) ?? [...(bs.snapshots ?? [])].sort((a: any, b: any) => b.month.localeCompare(a.month))[0])?.values ?? {};
+  const groups = BALANCE_SHEET_CATEGORIES.map((c) => ({
+    ...c,
+    total: accounts.filter((a) => a.category === c.id).reduce((sum, a) => sum + (Number(values[a.id]) || 0), 0),
+    count: accounts.filter((a) => a.category === c.id).length
+  })).filter((g) => g.count > 0);
+  const assets = groups.filter((g) => g.kind === "asset");
+  const debts = groups.filter((g) => g.kind === "liability");
+  const assetTotal = assets.reduce((x, g) => x + g.total, 0) || 1;
+
   return (
     <Screen>
-      <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 140 }}>
-          {/* Top bar */}
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-            <StatusBar style="dark" />
-            <H1 style={{ fontSize: 44, lineHeight: 48 }}>Wealth</H1>
-            <Footnote style={{ color: colors.text3 }}>{monthLabel(currentKey)}</Footnote>
-          </View>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 140 }} showsVerticalScrollIndicator={false} scrollEnabled={scrub == null}>
+        <View style={s.head}>
+          <Text style={s.title}>Wealth</Text>
+          <Text style={s.month}>{monthLabel(current)}</Text>
+        </View>
 
-          {/* Hero */}
-          <View style={{ alignItems: "center", paddingVertical: 20 }}>
-            <H1 style={{ ...typography.hero, fontSize: 58, lineHeight: 62, color: colors.text }} adjustsFontSizeToFit numberOfLines={1}>
-              {formatCurrency(last.net)}
-            </H1>
-            <Footnote style={{ marginTop: 6, color: colors.text2 }}>Net worth</Footnote>
-            {prev && delta !== 0 && (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 }}>
-                <StatusPill label={`${delta >= 0 ? "▲" : "▼"} ${formatCompact(Math.abs(delta))} this month`} tone={delta >= 0 ? "green" : "red"} />
+        <Reveal style={{ paddingHorizontal: 20, marginTop: 18 }}>
+          <Text style={s.kicker}>{scrub != null ? `Net worth · ${monthLabel(focus.month)}` : "Net worth"}</Text>
+          <Text style={s.numeral} adjustsFontSizeToFit numberOfLines={1}>{formatCurrency(focus.net)}</Text>
+          <View style={s.deltaRow}>
+            {scrub == null && prev ? (
+              <>
+                <Icon name={delta >= 0 ? "arrowUp" : "arrowDown"} size={14} color={delta >= 0 ? colors.green : colors.red} strokeWidth={2} />
+                <Text style={[s.delta, { color: delta >= 0 ? colors.green : colors.red }]}>{formatCompact(Math.abs(delta))}</Text>
+                <Text style={s.deltaMeta}>since {shortMonthLabel(prev.month)}</Text>
+              </>
+            ) : scrub != null ? (
+              <Text style={s.deltaMeta}>Assets {formatCompact(focus.assets)} · Owed {formatCompact(focus.liabilities)}</Text>
+            ) : <Text style={s.deltaMeta}>Your line appears after a second monthly update.</Text>}
+          </View>
+        </Reveal>
+
+        <Reveal delay={80} style={{ marginTop: 22 }}>
+          <Chart series={series} active={scrub} onScrub={setScrub} />
+        </Reveal>
+
+        <View style={{ paddingHorizontal: 20, marginTop: 22 }}>
+          {hasThisMonth
+            ? <SecondaryButton label={`Revise ${shortMonthLabel(current)} values`} icon="edit" onPress={() => router.push("/update?mode=revise")} />
+            : <PrimaryButton label={`Update ${shortMonthLabel(current)} values`} icon="edit" onPress={() => router.push("/update")} />}
+        </View>
+
+        {assets.length > 0 ? (
+          <Reveal delay={140} style={{ paddingHorizontal: 20 }}>
+            <Text style={s.section}>What you own</Text>
+            <View style={s.card}>
+              <View style={s.bar}>
+                {assets.map((g, i) => (
+                  <View key={g.id} style={{ flex: Math.max(0.02, g.total / assetTotal), backgroundColor: ASSET_TINTS[i % ASSET_TINTS.length], marginRight: i < assets.length - 1 ? 2 : 0 }} />
+                ))}
               </View>
-            )}
-          </View>
+              {assets.map((g, i) => (
+                <View key={g.id} style={s.line}>
+                  <View style={[s.swatch, { backgroundColor: ASSET_TINTS[i % ASSET_TINTS.length] }]} />
+                  <Text style={s.lineLabel}>{g.label}</Text>
+                  <Text style={s.linePct}>{Math.round((g.total / assetTotal) * 100)}%</Text>
+                  <Text style={s.lineValue}>{formatCompact(g.total)}</Text>
+                </View>
+              ))}
+            </View>
+          </Reveal>
+        ) : null}
 
-          {/* Sparkline */}
-          <View style={{ marginTop: 12 }}>
-            <NetWorthSparkline series={series} />
-          </View>
+        {debts.length > 0 ? (
+          <Reveal delay={180} style={{ paddingHorizontal: 20 }}>
+            <Text style={s.section}>What you owe</Text>
+            <View style={s.card}>
+              {debts.map((g) => (
+                <View key={g.id} style={s.line}>
+                  <View style={[s.swatch, { backgroundColor: colors.red, opacity: 0.7 }]} />
+                  <Text style={s.lineLabel}>{g.label}</Text>
+                  <Text style={[s.lineValue, { color: colors.redInk }]}>{formatCompact(g.total)}</Text>
+                </View>
+              ))}
+            </View>
+          </Reveal>
+        ) : null}
 
-          <Divider space={28} />
-
-          <BreakdownRow label="Assets" value={last.assets} />
-          <BreakdownRow label="Liabilities" value={-last.liabilities} muted />
-
-          <View style={{ marginTop: 32, alignItems: "center" }}>
-            <PrimaryButton
-              onPress={() => router.push(needsUpdate ? "/update" : "/update?mode=revise")}
-              label={needsUpdate ? `Update ${shortMonthLabel(currentKey)} numbers` : `Revise ${shortMonthLabel(currentKey)} numbers`}
-              style={{ minWidth: 220 }}
-            />
-            {needsUpdate && (
-              <Footnote style={{ marginTop: 12, color: colors.text4 }}>
-                Five minutes once a month. Your sparkline keeps moving.
-              </Footnote>
-            )}
-          </View>
-
-          <Divider space={36} />
-
-          <H1 style={{ fontSize: 26, lineHeight: 30 }}>Breakdown</H1>
-          <CategoryBreakdown bs={bs} values={(currentSnap ?? (prev ? snapshotForMonth(bs.snapshots, prev.month) : null))?.values ?? {}} />
-
-          <View style={{ marginTop: 12, alignItems: "center" }}>
-            <LinkText onPress={() => router.push("/setup")}>Manage accounts</LinkText>
-          </View>
-
-          <Divider space={36} />
-
-          
-        </ScrollView>
-      </SafeAreaView>
+        <Press onPress={() => router.push("/setup")} style={s.manage}>
+          <Text style={s.manageText}>Manage accounts</Text>
+          <Icon name="chevronRight" size={14} color={colors.text3} />
+        </Press>
+      </ScrollView>
     </Screen>
   );
 }
 
-function BreakdownRow({ label, value, muted }: { label: string; value: number; muted?: boolean }) {
-  return (
-    <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.divider }}>
-      <Footnote style={{ ...typography.caption, color: colors.text3 }}>{label.toUpperCase()}</Footnote>
-      <Body style={{ fontVariant: ["tabular-nums"], fontWeight: "600", color: muted ? colors.text2 : colors.text }}>{formatCurrency(value)}</Body>
-    </View>
-  );
-}
+function Chart({ series, active, onScrub }: { series: any[]; active: number | null; onScrub: (i: number | null) => void }) {
+  const [w, setW] = useState(0);
+  const H = 150, PX = 20, PT = 12, PB = 26;
+  const n = series.length;
+  const vals = series.map((p) => p.net);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const pad = (max - min) * 0.15 || Math.abs(max) * 0.05 || 1;
+  const lo = min - pad, hi = max + pad;
+  const x = (i: number) => (n <= 1 ? w / 2 : PX + (i * (w - PX * 2)) / (n - 1));
+  const y = (v: number) => PT + (H - PT - PB) * (1 - (v - lo) / (hi - lo));
+  const pts = series.map((p, i) => ({ x: x(i), y: y(p.net) }));
 
-function CategoryBreakdown({ bs, values }: { bs: any; values: Record<string, number> }) {
-  const grouped = useMemo(() => {
-    const byCat = new Map<string, { label: string; kind: string; total: number; count: number }>();
-    for (const a of bs.accounts ?? []) {
-      const v = Number(values?.[a.id] ?? 0) || 0;
-      const slot = byCat.get(a.category) ?? { label: a.category, kind: a.kind, total: 0, count: 0 };
-      slot.total += v; slot.count += 1; slot.label = a.category; slot.kind = a.kind;
-      byCat.set(a.category, slot);
-    }
-    return [...byCat.entries()].filter(([_, g]) => g.count > 0);
-  }, [bs, values]);
-
-  if (grouped.length === 0) return null;
-  return (
-    <View style={{ marginTop: 12 }}>
-      {grouped.map(([id, g]) => (
-        <View key={id} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.divider2 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: g.kind === "liability" ? colors.redInk : colors.text }} />
-            <Body>{labelForCategory(id)}</Body>
-            <Footnote style={{ color: colors.text4 }}>{g.count}</Footnote>
-          </View>
-          <Body style={{ fontVariant: ["tabular-nums"], fontWeight: "600", color: g.kind === "liability" ? colors.redInk : colors.text }}>
-            {g.kind === "liability" ? "−" : ""}{formatCurrency(g.total).replace("−","")}
-          </Body>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-const CATEGORY_LABELS: Record<string, string> = {
-  cash: "Cash & bank", investments: "Investments", real_estate: "Real estate",
-  gold: "Gold & jewellery", vehicles: "Vehicles", crypto: "Crypto",
-  other_asset: "Other assets", home_loan: "Home loan", personal_loan: "Personal loan",
-  car_loan: "Vehicle loan", credit_card: "Credit card", other_debt: "Other debt"
-};
-function labelForCategory(id: string) { return CATEGORY_LABELS[id] ?? id; }
-
-// ============================================================
-// Sparkline — SVG, no external chart lib
-// ============================================================
-function NetWorthSparkline({ series }: { series: any[] }) {
-  const nonEmpty = series.filter((s) => !s.empty);
-  if (nonEmpty.length < 2) {
-    return <Footnote style={{ textAlign: "center" }}>A line will appear after your second monthly update.</Footnote>;
-  }
-  const W = 320, H = 80, P = 6;
-  const values = series.map((s) => s.net);
-  const min = Math.min(...values), max = Math.max(...values);
-  const range = max - min || 1;
-  const step = (W - P * 2) / (series.length - 1);
-  const points = series.map((s, i) => {
-    const x = P + i * step;
-    const y = P + (H - P * 2) * (1 - (s.net - min) / range);
-    return { x, y, ...s };
+  // Smooth curve (Catmull-Rom → cubic Bézier).
+  let d = "";
+  pts.forEach((p, i) => {
+    if (i === 0) { d = `M ${p.x} ${p.y}`; return; }
+    const p0 = pts[i - 2] ?? pts[i - 1], p1 = pts[i - 1], p2 = p, p3 = pts[i + 1] ?? p;
+    const c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
   });
-  const path = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
-  const area = `${path} L ${points[points.length - 1].x.toFixed(1)} ${H - P} L ${P} ${H - P} Z`;
+  const area = pts.length ? `${d} L ${pts[pts.length - 1].x} ${H - PB} L ${pts[0].x} ${H - PB} Z` : "";
+  const idx = active ?? n - 1;
+  const focus = pts[idx];
+
+  const pick = (px: number) => {
+    if (n < 2 || !w) return;
+    const i = Math.round(((px - PX) / (w - PX * 2)) * (n - 1));
+    const c = Math.max(0, Math.min(n - 1, i));
+    if (c !== active) { tap(); onScrub(c); }
+  };
+  const gesture = Gesture.Pan()
+    .activateAfterLongPress(0)
+    .minDistance(0)
+    .onBegin((e) => runOnJS(pick)(e.x))
+    .onUpdate((e) => runOnJS(pick)(e.x))
+    .onFinalize(() => runOnJS(onScrub)(null));
+
   return (
-    <Svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none">
-      <Defs>
-        <LinearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0%" stopColor={colors.green} stopOpacity="0.16" />
-          <Stop offset="100%" stopColor={colors.text} stopOpacity="0" />
-        </LinearGradient>
-      </Defs>
-      <Path d={area} fill="url(#g)" />
-      <Path d={path} stroke={colors.green} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      {points.map((p, i) => (
-        <Circle key={i} cx={p.x} cy={p.y} r={i === points.length - 1 ? 3 : (p.carried ? 1.2 : 1.6)} fill={p.carried ? colors.text4 : colors.green} />
-      ))}
-    </Svg>
+    <GestureDetector gesture={gesture}>
+      <View onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)} style={{ height: H }}>
+        {w > 0 && n > 0 ? (
+          <Svg width={w} height={H}>
+            <Defs>
+              <LinearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0%" stopColor={colors.green} stopOpacity="0.16" />
+                <Stop offset="100%" stopColor={colors.green} stopOpacity="0" />
+              </LinearGradient>
+            </Defs>
+            {n > 1 ? <Path d={area} fill="url(#fill)" /> : null}
+            {n > 1 ? <Path d={d} stroke={colors.green} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" /> : null}
+            {active != null && focus ? <Line x1={focus.x} y1={PT} x2={focus.x} y2={H - PB} stroke={colors.hairline} strokeWidth={1} /> : null}
+            {focus ? <Circle cx={focus.x} cy={focus.y} r={9} fill={colors.green} opacity={0.14} /> : null}
+            {focus ? <Circle cx={focus.x} cy={focus.y} r={4.5} fill={colors.surface} stroke={colors.green} strokeWidth={2.2} /> : null}
+          </Svg>
+        ) : null}
+        {w > 0 && n > 1 ? (
+          <View style={[StyleSheet.absoluteFill, { top: H - 18 }]} pointerEvents="none">
+            {series.map((p, i) => (i === 0 || i === n - 1 || i === idx) ? (
+              <Text key={p.month} style={[s.axis, { left: x(i) - 20, color: i === idx ? colors.text : colors.text4 }]}>{shortMonthLabel(p.month)}</Text>
+            ) : null)}
+          </View>
+        ) : null}
+      </View>
+    </GestureDetector>
   );
 }
+
+const s = StyleSheet.create({
+  head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 12 },
+  title: { ...type.largeTitle, color: colors.text },
+  month: { fontSize: 14, color: colors.text3, letterSpacing: -0.1 },
+  kicker: { fontSize: 13, fontWeight: "600", color: colors.text3, letterSpacing: -0.05 },
+  numeral: { ...type.numeral, color: colors.text, marginTop: 4, fontVariant: ["lining-nums", "tabular-nums"] },
+  deltaRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 6, minHeight: 20 },
+  delta: { fontSize: 15, fontWeight: "600", letterSpacing: -0.2 },
+  deltaMeta: { fontSize: 14, color: colors.text3, letterSpacing: -0.1 },
+  axis: { position: "absolute", width: 40, textAlign: "center", fontSize: 11, fontWeight: "500" },
+  section: { fontSize: 13, fontWeight: "600", color: colors.text3, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 10, marginLeft: 4, marginTop: 30 },
+  card: { backgroundColor: colors.surface, borderRadius: radii.lg, padding: 16, paddingBottom: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
+  bar: { flexDirection: "row", height: 10, borderRadius: 5, overflow: "hidden", marginBottom: 8 },
+  line: { flexDirection: "row", alignItems: "center", paddingVertical: 10 },
+  swatch: { width: 8, height: 8, borderRadius: 4, marginRight: 12 },
+  lineLabel: { flex: 1, fontSize: 16, color: colors.text, letterSpacing: -0.3 },
+  linePct: { width: 48, textAlign: "right", fontSize: 14, color: colors.text3, fontVariant: ["tabular-nums"] },
+  lineValue: { width: 92, textAlign: "right", fontSize: 16, fontWeight: "500", color: colors.text, letterSpacing: -0.3, fontVariant: ["tabular-nums"] },
+  manage: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginTop: 22, height: 44 },
+  manageText: { fontSize: 15, fontWeight: "500", color: colors.text2, letterSpacing: -0.2 },
+  emptyCard: { marginTop: 28, backgroundColor: colors.surface, borderRadius: radii.xl, padding: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
+  emptyIcon: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.greenSoft, alignItems: "center", justifyContent: "center" },
+  emptyTitle: { ...type.title2, color: colors.text, marginTop: 20 },
+  emptyBody: { fontSize: 15, lineHeight: 22, color: colors.text2, marginTop: 10, letterSpacing: -0.15 }
+});

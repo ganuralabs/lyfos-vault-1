@@ -11,7 +11,7 @@ import { AREAS, areaForType, relativeTime, TYPE_META } from "../../src/lib/areas
 import { Icon } from "../../src/icons";
 import { Screen, IconButton, tap, Reveal } from "../../src/ui";
 import { RecordRow } from "../../src/components/RecordRow";
-import { colors, fonts, radii } from "../../src/theme";
+import { colors, fonts, type, radii } from "../../src/theme";
 
 export default function VaultTab() {
   const { vault, entitlements } = useApp();
@@ -97,8 +97,8 @@ export default function VaultTab() {
 }
 
 const s = StyleSheet.create({
-  head: { flexDirection: "row", alignItems: "flex-end", paddingHorizontal: 20, paddingTop: 12, paddingBottom: 18 },
-  title: { fontFamily: fonts.serif, fontSize: 44, lineHeight: 48, color: colors.text, letterSpacing: -0.6 },
+  head: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingTop: 12, paddingBottom: 18 },
+  title: { ...type.largeTitle, color: colors.text },
   meta: { fontSize: 14, color: colors.text3, marginTop: 2, letterSpacing: -0.1 },
   search: { flexDirection: "row", alignItems: "center", marginHorizontal: 20, height: 46, borderRadius: radii.md, backgroundColor: colors.bgDeep, paddingHorizontal: 14, gap: 8 },
   searchInput: { flex: 1, fontSize: 16, color: colors.text, letterSpacing: -0.2 },
@@ -111,7 +111,7 @@ const s = StyleSheet.create({
   list: { backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, overflow: "hidden" },
   empty: { alignItems: "center", paddingHorizontal: 36, marginTop: 60 },
   emptyIcon: { width: 72, height: 72, borderRadius: 24, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
-  emptyTitle: { fontFamily: fonts.serif, fontSize: 30, color: colors.text, marginTop: 24, letterSpacing: -0.3 },
+  emptyTitle: { ...type.title2, color: colors.text, marginTop: 24 },
   emptyBody: { fontSize: 15, lineHeight: 22, color: colors.text2, textAlign: "center", marginTop: 10 },
   emptyBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.inkBtn, height: 50, paddingHorizontal: 22, borderRadius: 25, marginTop: 28 },
   emptyBtnText: { color: "#fff", fontSize: 16, fontWeight: "600", letterSpacing: -0.3 }
