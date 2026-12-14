@@ -19,6 +19,7 @@ import { argon2idAsync } from "@noble/hashes/argon2";
 import { gcm }        from "@noble/ciphers/aes";
 import nacl           from "tweetnacl";
 import { sha256 }     from "@noble/hashes/sha256";
+import { hasNativeKdf, nativeArgon2id } from "../../modules/lyfos-kdf";
 
 export interface Argon2Params { m: number; t: number; p: number; dkLen: number; }
 
@@ -31,17 +32,16 @@ export const ARGON2_PARAMS: Argon2Params = {
   dkLen: 32      // 256-bit output
 };
 
-// Lighter parameters for NEW mobile-created vaults. Pure-JS Argon2id at 64 MiB
-// is impractical on Hermes (tens of seconds / OOM); 19 MiB + t=2 is an
-// OWASP-recommended config that derives in a fraction of the time. The chosen
-// params are written into each envelope's kdf.params, and both mobile and web
-// read them back on unlock — so vaults stay fully cross-compatible.
-export const ARGON2_PARAMS_MOBILE: Argon2Params = {
-  m: 8192,       // 8 MiB — tuned so pure-JS Argon2id on Hermes derives in a
-  t: 2,          // couple of seconds (vault create runs it twice) while staying
-  p: 1,          // memory-hard. Production should use a native Argon2id (dev
-  dkLen: 32      // build) and raise this back up.
-};
+// Parameters for NEW mobile-created vaults. With the native Argon2id module
+// (compiled C, off the JS thread) we use the same 64 MiB / t=3 as the web,
+// which derives in well under a second on a phone. Without it (Expo Go,
+// tests) pure-JS Argon2id at 64 MiB is impractical on Hermes, so we fall back
+// to a lighter OWASP-style config. The chosen params are written into each
+// envelope's kdf.params and read back on unlock, so vaults stay
+// cross-compatible either way.
+export const ARGON2_PARAMS_MOBILE: Argon2Params = hasNativeKdf
+  ? ARGON2_PARAMS
+  : { m: 8192, t: 2, p: 1, dkLen: 32 };
 
 // ============================================================
 // AES-GCM (vault payload + envelope wrap)
@@ -69,6 +69,15 @@ export async function deriveArgon2idKey(secret: string, salt: Uint8Array, params
   // Argon2id freezes the entire UI (buttons unresponsive, spinner stuck) for the
   // whole computation; argon2idAsync keeps the app responsive and produces the
   // identical key. asyncTick = max ms of work between yields.
+  // Native first: compiled Argon2id on a background queue, byte-identical output.
+  if (hasNativeKdf) {
+    try {
+      const key = await nativeArgon2id(secret, salt, params);
+      if (key) return key;
+    } catch (e) {
+      if (__DEV__) console.warn("[lyfos:kdf] native argon2id failed, using JS:", e);
+    }
+  }
   return argon2idAsync(secret, salt, { ...params, asyncTick: 16 });
 }
 
@@ -164,4 +173,45 @@ export function fromBase64(s: string): Uint8Array {
 export function sha256Hex(bytes: Uint8Array): string {
   const out = sha256(bytes);
   return Array.from(out).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Dev-only KDF self-test, logged to Metro once per launch:
+//  1. Official known-answer vectors from phc-winner-argon2 src/test.c
+//     (Argon2id v1.3, "password" / "somesalt"), native and JS.
+//  2. Native vs JS byte comparison at the old mobile params (8 MiB, t=2),
+//     so vaults created before the native module still open.
+//  3. Native vs JS at the web/new params (64 MiB, t=3).
+// 2 and 3 run the slow JS implementation (9 s and ~100 s on Hermes, blocking
+// taps), so they only run with FULL_KDF_SELFTEST = true. Verified 2026-12-14
+// on iPhone 17 Pro simulator: both byte-identical.
+const FULL_KDF_SELFTEST = false;
+if (__DEV__ && hasNativeKdf) {
+  setTimeout(async () => {
+    const enc = (x: string) => new TextEncoder().encode(x);
+    const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+    const log = (m: string) => console.log("[lyfos:kdf] " + m);
+    const ms = async <T,>(f: () => Promise<T>): Promise<[T, number]> => { const t = Date.now(); const r = await f(); return [r, Date.now() - t]; };
+    try {
+      const salt = enc("somesalt");
+      const kats: [number, string][] = [
+        [256,   "9dfeb910e80bad0311fee20f9c0e2b12c17987b4cac90c2ef54d5b3021c68bfe"],
+        [65536, "09316115d5cf24ed5a15a31a3ba326e5cf32edc24702987c02b6566f61913cf7"]
+      ];
+      for (const [m, want] of kats) {
+        const p = { m, t: 2, p: 1, dkLen: 32 };
+        const [n, tn] = await ms(() => nativeArgon2id("password", salt, p));
+        log(`KAT m=${m} t=2 native ${hex(n!) === want ? "PASS" : "FAIL " + hex(n!)} (${tn} ms)`);
+        if (m === 256) { const j = await argon2idAsync("password", salt, p); log(`KAT m=256 t=2 JS ${hex(j) === want ? "PASS" : "FAIL"}`); }
+      }
+      const s16 = Uint8Array.from({ length: 16 }, (_, i) => (i * 17 + 3) & 255);
+      const cases: [string, Argon2Params][] = FULL_KDF_SELFTEST
+        ? [["old mobile 8 MiB/t=2", { m: 8192, t: 2, p: 1, dkLen: 32 }], ["web 64 MiB/t=3", ARGON2_PARAMS]]
+        : [];
+      for (const [label, p] of cases) {
+        const [n, tn] = await ms(() => nativeArgon2id("heirloom-test-42", s16, p));
+        const [j, tj] = await ms(() => argon2idAsync("heirloom-test-42", s16, { ...p, asyncTick: 16 }));
+        log(`${label}: native ${hex(n!) === hex(j) ? "== JS" : "!= JS  MISMATCH"} · native ${tn} ms vs JS ${tj} ms`);
+      }
+    } catch (e) { console.warn("[lyfos:kdf] self-test failed:", e); }
+  }, 1500);
 }

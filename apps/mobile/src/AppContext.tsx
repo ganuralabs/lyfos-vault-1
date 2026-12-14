@@ -219,7 +219,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const unlockWithPassphrase = useCallback(async (passphrase: string) => {
     if (!storedRecord) throw new Error("No vault to unlock on this device.");
+    const t0 = Date.now();
     const result = await decryptWithPassphrase(storedRecord, passphrase);
+    if (__DEV__) console.log(`[lyfos:unlock] key derived + vault decrypted in ${Date.now() - t0} ms`);
     vaultKeyRef.current = result.vaultKey;
     // Append unlock audit + drain pending events from background-locked sessions
     const pending = await drainPendingAuditEvents();

@@ -1,0 +1,20 @@
+apply plugin: 'com.android.library'
+
+group = 'expo.modules.lyfoskdf'
+version = '1.0.0'
+
+def expoModulesCorePlugin = new File(project(":expo-modules-core").projectDir.absolutePath, "ExpoModulesCorePlugin.gradle")
+apply from: expoModulesCorePlugin
+applyKotlinExpoModulesCorePlugin()
+useCoreDependencies()
+useExpoPublishing()
+
+android {
+  namespace "expo.modules.lyfoskdf"
+  defaultConfig { versionCode 1; versionName "1.0.0" }
+}
+
+dependencies {
+  // Native (JNI) Argon2 reference implementation.
+  implementation 'com.lambdapioneer.argon2kt:argon2kt:1.6.0'
+}

@@ -1,0 +1,7 @@
+{
+  "name": "lyfos-kdf",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Native Argon2id + PBKDF2 for Lyfos (key derivation off the JS thread).",
+  "main": "index.ts"
+}
