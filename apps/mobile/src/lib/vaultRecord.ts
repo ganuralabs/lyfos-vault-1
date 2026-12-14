@@ -131,6 +131,12 @@ async function unwrapVaultKey(envelope: KeyEnvelope, secret: string): Promise<Ui
 
 // PBKDF2 fallback for legacy vaults — pure JS via @noble/hashes
 async function derivePbkdf2Key(secret: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
+  // Legacy envelopes: 600k PBKDF2 rounds are seconds in JS, milliseconds natively.
+  try {
+    const { nativePbkdf2Sha256 } = await import("../../modules/lyfos-kdf");
+    const key = await nativePbkdf2Sha256(secret, salt, iterations, 32);
+    if (key) return key;
+  } catch { /* fall through to JS */ }
   const { pbkdf2Async } = await import("@noble/hashes/pbkdf2");
   const { sha256 } = await import("@noble/hashes/sha256");
   return pbkdf2Async(sha256, utf8(secret), salt, { c: iterations, dkLen: 32 });
