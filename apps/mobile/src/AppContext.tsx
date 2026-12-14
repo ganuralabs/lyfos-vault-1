@@ -49,6 +49,7 @@ interface AppContextValue {
 
   // Vault state
   storedRecord: VaultRecord | null;
+  localLoaded: boolean;   // true once the on-device record has been read
   vault: any | null;
   unlocked: boolean;
 
@@ -82,10 +83,24 @@ export function useApp() {
   return ctx;
 }
 
+// The Keychain can refuse reads for a moment right after install or device
+// unlock. A failed read must never look like "no vault" (that would route an
+// existing user into onboarding), so retry before giving up.
+async function loadVaultRecordWithRetry(): Promise<any | null> {
+  for (let attempt = 0; ; attempt++) {
+    try { return await loadVaultRecord(); }
+    catch (e: any) {
+      if (attempt >= 5) { console.warn("[lyfos:boot] vault record unreadable:", e?.message ?? e); throw e; }
+      await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+    }
+  }
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(!isSupabaseConfigured());
   const [storedRecord, setStoredRecord] = useState<VaultRecord | null>(null);
+  const [localLoaded, setLocalLoaded] = useState(false);
   const [vault, setVault] = useState<any | null>(null);
   const vaultKeyRef = useRef<Uint8Array | null>(null);
   const isDemoRef = useRef(false);
@@ -97,15 +112,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Boot: load local state
   useEffect(() => {
     (async () => {
-      await ensureDeviceToken();
-      const [rec, lockMs, bioOn] = await Promise.all([
-        loadVaultRecord(),
-        loadAutoLockMs(),
-        loadBiometricEnabled()
-      ]);
-      setStoredRecord(rec);
-      setAutoLockMsState(typeof lockMs === "number" ? lockMs : 300_000);
-      setBiometricEnabledState(Boolean(bioOn));
+      try {
+        await ensureDeviceToken().catch(() => {});
+        const [rec, lockMs, bioOn] = await Promise.all([
+          loadVaultRecordWithRetry(),
+          loadAutoLockMs(),
+          loadBiometricEnabled()
+        ]);
+        setStoredRecord(rec);
+        setAutoLockMsState(typeof lockMs === "number" ? lockMs : 300_000);
+        setBiometricEnabledState(Boolean(bioOn));
+        setLocalLoaded(true);
+      } catch {
+        // Keychain stayed unreadable: hold on the splash rather than route a
+        // possibly-existing vault owner into onboarding.
+      }
     })();
   }, []);
 
@@ -343,7 +364,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<AppContextValue>(() => ({
     session, sessionLoaded, signOut, getRawVaultKey,
-    storedRecord, vault, unlocked: Boolean(vault),
+    storedRecord, localLoaded, vault, unlocked: Boolean(vault),
     autoLockMs, setAutoLockMs,
     biometricEnabled, setBiometricEnabled,
     subscription, entitlements, refreshSubscription,
@@ -351,7 +372,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     lock, save, deleteLocalVault
   }), [
     session, sessionLoaded, signOut,
-    storedRecord, vault,
+    storedRecord, localLoaded, vault,
     autoLockMs, setAutoLockMs,
     biometricEnabled, setBiometricEnabled,
     subscription, entitlements, refreshSubscription,

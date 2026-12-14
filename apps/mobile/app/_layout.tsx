@@ -20,7 +20,6 @@ import { nextRoute } from "../src/lib/routing";
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Newsreader_300Light, Newsreader_400Regular, Newsreader_500Medium, Newsreader_400Regular_Italic });
-  useEffect(() => { if (fontsLoaded) SplashScreen.hideAsync().catch(() => {}); }, [fontsLoaded]);
   if (!fontsLoaded) return null;
   return (
     // GestureHandlerRootView is required at the app root for React Navigation /
@@ -38,7 +37,7 @@ export default function RootLayout() {
 }
 
 function Routing() {
-  const { session, sessionLoaded, storedRecord, unlocked } = useApp();
+  const { session, sessionLoaded, storedRecord, unlocked, localLoaded } = useApp();
   const router = useRouter();
   const segments = useSegments();
   // Becomes truthy only once the root navigator has actually mounted. Calling
@@ -54,8 +53,16 @@ function Routing() {
     return attachNotificationTapHandler();
   }, [session?.user?.id]);
 
+  // Keep the splash up until we know where to send the user, so the first
+  // frame is the right screen (never a flash of onboarding).
   useEffect(() => {
-    if (!navReady) return;
+    if (!navReady || !localLoaded) return;
+    const id = setTimeout(() => SplashScreen.hideAsync().catch(() => {}), 120);
+    return () => clearTimeout(id);
+  }, [navReady, localLoaded]);
+
+  useEffect(() => {
+    if (!navReady || !localLoaded) return;
     const target = nextRoute({
       sessionLoaded,
       supabaseConfigured: isSupabaseConfigured(),
@@ -71,7 +78,7 @@ function Routing() {
     // lands after the commit and navigates reliably.
     const id = setTimeout(() => router.replace(target as any), 0);
     return () => clearTimeout(id);
-  }, [navReady, sessionLoaded, session?.user?.id, storedRecord, unlocked, segments[0]]);
+  }, [navReady, localLoaded, sessionLoaded, session?.user?.id, storedRecord, unlocked, segments[0]]);
 
   return (
     <Stack
