@@ -13,7 +13,8 @@ public class LyfosKdfModule: Module {
     // Argon2id, byte-identical to @noble/hashes and the web's hash-wasm.
     AsyncFunction("argon2id") { (password: String, saltB64: String, t: Int, mKiB: Int, p: Int, dkLen: Int) throws -> String in
       guard let salt = Data(base64Encoded: saltB64) else { throw KdfError(description: "bad salt") }
-      guard t >= 1, mKiB >= 8 * p, p >= 1, dkLen >= 4, dkLen <= 1024 else { throw KdfError(description: "bad params") }
+      // Upper bounds stop a tampered envelope from requesting gigabytes and crashing the app.
+      guard t >= 1, t <= 16, p >= 1, p <= 4, mKiB >= 8 * p, mKiB <= 262_144, dkLen >= 4, dkLen <= 1024 else { throw KdfError(description: "bad params") }
       var pwd = Array(password.utf8)
       defer { for i in pwd.indices { pwd[i] = 0 } }
       var out = [UInt8](repeating: 0, count: dkLen)

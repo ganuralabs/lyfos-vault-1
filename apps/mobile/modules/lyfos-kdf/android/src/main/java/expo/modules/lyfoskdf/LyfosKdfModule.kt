@@ -14,6 +14,7 @@ class LyfosKdfModule : Module() {
 
     // Coroutine-backed AsyncFunction: runs off the JS and UI threads.
     AsyncFunction("argon2id") { password: String, saltB64: String, t: Int, mKiB: Int, p: Int, dkLen: Int ->
+      require(t in 1..16 && p in 1..4 && mKiB in (8 * p)..262_144 && dkLen in 4..1024) { "bad params" }
       val salt = Base64.decode(saltB64, Base64.NO_WRAP)
       val pwd = password.toByteArray(Charsets.UTF_8)
       try {
