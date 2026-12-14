@@ -203,12 +203,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const enterDemoVault = useCallback(() => {
     const now = new Date().toISOString();
     const mkId = () => (globalThis as any).crypto?.randomUUID?.() ?? `demo_${Math.random().toString(36).slice(2)}`;
+    const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
+    const item = (type: string, title: string, username: string, secret: string, notes: string, age = 3, emergencyEligible = true) =>
+      ({ id: mkId(), type, title, username, secret, notes, emergencyEligible, createdAt: daysAgo(age + 20), updatedAt: daysAgo(age), attachments: [] });
+    const months = Array.from({ length: 8 }).map((_, i) => {
+      const d = new Date(); d.setMonth(d.getMonth() - (7 - i));
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    });
+    const accounts = [
+      { id: "a1", name: "HDFC savings", category: "cash", kind: "asset" },
+      { id: "a2", name: "Zerodha portfolio", category: "investments", kind: "asset" },
+      { id: "a3", name: "Flat, Indiranagar", category: "real_estate", kind: "asset" },
+      { id: "a4", name: "Gold", category: "gold", kind: "asset" },
+      { id: "l1", name: "Home loan · SBI", category: "home_loan", kind: "liability" }
+    ];
+    const snapshots = months.map((m, i) => ({
+      month: m, createdAt: now,
+      values: { a1: 640000 + i * 38000, a2: 2150000 + i * 61000 + (i % 3) * 22000, a3: 9800000, a4: 420000 + i * 6000, l1: 4200000 - i * 41000 }
+    }));
     const demo = {
       ...createEmptyVault(),
+      balanceSheet: { accounts, snapshots },
+      releaseSettings: { mainNominee: "Priya Sharma", nomineeEmail: "priya@example.com", keyHolders: ["Anil Sharma", "Meera Iyer", "Dev Kapoor"] },
       items: [
-        { id: mkId(), type: "bank_account", title: "HDFC salary account", username: "rahul.sharma", secret: "IFSC HDFC0001234 · A/C 50100123456789", notes: "Primary salary account.", emergencyEligible: true, createdAt: now, updatedAt: now },
-        { id: mkId(), type: "password", title: "Apple ID", username: "rahul@example.com", secret: "correct-horse-battery", notes: "", emergencyEligible: true, createdAt: now, updatedAt: now },
-        { id: mkId(), type: "identity_document", title: "Passport", username: "M1234567", secret: "", notes: "Expires 2031.", emergencyEligible: true, createdAt: now, updatedAt: now }
+        item("bank_account", "HDFC salary account", "A/C 50100123456789 · IFSC HDFC0001234", "NetBanking ID rahul.s · PIN 4471", "Primary salary account. Branch: Indiranagar, 100 Ft Road.", 2),
+        item("card", "ICICI Amazon Pay card", "Visa •••• 4821", "PIN 0912", "Auto-pays electricity and phone bills.", 12),
+        item("password", "Apple ID", "rahul@example.com", "correct-horse-battery", "Family Sharing organiser. Photos are in iCloud.", 6),
+        item("email_account", "Primary Gmail", "rahul.sharma@gmail.com", "mango-tree-1987!", "Recovery phone is Priya's number.", 30),
+        item("identity_document", "Passport", "M1234567", "", "Expires March 2031. Original in the blue folder, bedroom cupboard.", 4),
+        item("insurance_policy", "Term insurance · LIC", "Policy 0042-118-907", "Agent: Suresh, 98450 12345", "Cover ₹1 Cr. Nominee: Priya. Claim form inside the policy folder.", 140),
+        item("emergency_instruction", "First 72 hours", "For Priya, first", "", "1. Call Anil (brother) — he knows the CA.\n2. Don't sell the flat in the first year.\n3. Inform HDFC branch with the death certificate.", 9)
       ]
     };
     isDemoRef.current = true;

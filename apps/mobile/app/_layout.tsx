@@ -7,6 +7,11 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Stack, useRouter, useSegments, useRootNavigationState } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import * as SplashScreen from "expo-splash-screen";
+import { useFonts, InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from "@expo-google-fonts/instrument-serif";
+import { colors } from "../src/theme";
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 import { AppProvider, useApp } from "../src/AppContext";
 import { registerForPushNotifications, attachNotificationTapHandler } from "../src/lib/notifications";
@@ -14,6 +19,9 @@ import { isSupabaseConfigured } from "../src/lib/auth";
 import { nextRoute } from "../src/lib/routing";
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({ InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic });
+  useEffect(() => { if (fontsLoaded) SplashScreen.hideAsync().catch(() => {}); }, [fontsLoaded]);
+  if (!fontsLoaded) return null;
   return (
     // GestureHandlerRootView is required at the app root for React Navigation /
     // expo-router touch + gesture handling to work on native. Without it,
@@ -21,7 +29,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AppProvider>
-          <StatusBar style="dark" />
+          <StatusBar style="auto" />
           <Routing />
         </AppProvider>
       </SafeAreaProvider>
@@ -69,8 +77,14 @@ function Routing() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: "#fbfbfd" }
+        animation: "default",
+        contentStyle: { backgroundColor: colors.bg }
       }}
-    />
+    >
+      <Stack.Screen name="(entry)" options={{ animation: "fade", contentStyle: { backgroundColor: colors.night } }} />
+      <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+      <Stack.Screen name="record/edit" options={{ presentation: "modal" }} />
+      <Stack.Screen name="settings" options={{ presentation: "modal" }} />
+    </Stack>
   );
 }
