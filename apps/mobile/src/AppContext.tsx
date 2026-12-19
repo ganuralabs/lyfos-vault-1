@@ -36,6 +36,7 @@ import {
 import { getSession, onAuthStateChange, signOut as authSignOut, appendServerAuditEvent, isSupabaseConfigured } from "./lib/auth";
 import { fetchMySubscription } from "./lib/billing";
 import { entitlementsFor } from "./lib/plans";
+import { useEntitlementRefresh } from "./lib/entitlementRefresh";
 import { createEmptyVault, appendAuditEvent } from "./lib/balanceSheet";
 import { unlockWithBiometric, biometricUnlockConfigured } from "./lib/biometric";
 
@@ -345,6 +346,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const fresh = await fetchMySubscription().catch(() => null);
     setSubscription(fresh);
   }, []);
+
+  // A purchase or refund on another channel (web, other device, store webhook) shows up here.
+  useEntitlementRefresh(session?.user?.id, refreshSubscription);
 
   const signOut = useCallback(async () => {
     await appendServerAuditEvent("sign_out", {}).catch(() => {});
