@@ -5,8 +5,6 @@
   "outputDirectory": "apps/web/dist",
   "framework": null,
   "rewrites": [
-    { "source": "/api/create-order", "destination": "/api/create-order" },
-    { "source": "/api/verify-payment", "destination": "/api/verify-payment" },
     { "source": "/api/ganura-login", "destination": "/api/ganura-login" },
     { "source": "/contact", "destination": "/contact/index.html" },
     { "source": "/refund-policy", "destination": "/refund-cancellation/index.html" },
