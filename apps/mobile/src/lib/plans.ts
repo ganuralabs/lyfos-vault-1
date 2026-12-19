@@ -1,66 +1,116 @@
-// Plans + entitlements — mirror of apps/web/src/lib/plans.js.
+// Plans + entitlements — mirror of apps/web/src/lib/plans.js (kept identical on purpose:
+// Vault is a ONE-TIME purchase, free tier is 11 entries). Re-copy from web when it changes.
 
-export const PLANS = {
+// Lyfos plans + entitlements.
+//
+// Single source of truth for what each plan can do. Both the client
+// (for showing/hiding UI) and the server (via current_plan_for() +
+// the key_shares trigger) read from this shape.
+//
+// Pricing is INR primary. amountUsd is for the Stripe path that
+// activates only when STRIPE secrets are configured.
+
+export const PLANS: Record<string, any> = {
   free: {
-    id: "free", label: "Free", amountInr: 0, amountUsd: 0, interval: "year",
-    vaultItemLimit: 10, keyHolderLimit: 0, releaseEnabled: false,
-    summary: "Balance sheet + up to 10 vault records.",
+    id: "free",
+    label: "Free Forever",
+    amountInr: 0,
+    amountUsd: 0,
+    interval: "year",
+    vaultItemLimit: 11,
+    keyHolderLimit: 0,
+    balanceSheetEnabled: false,
+    releaseEnabled: false,
+    summary: "A private starter vault for 11 important entries.",
     bullets: [
-      "Net worth + balance sheet, every feature",
-      "Up to 10 vault records",
+      "Up to 11 vault entries",
       "Encrypted backup + multi-device sync",
-      "No release service — for that, upgrade"
+      "Recovery phrase",
+      "No personal balance sheet",
+      "No Circle of Trust release service"
     ]
   },
   vault: {
-    id: "vault", label: "Vault", amountInr: 99900, amountUsd: 1500, interval: "year",
-    vaultItemLimit: Infinity, keyHolderLimit: 5, releaseEnabled: true,
-    summary: "Unlimited vault + real release service.",
+    id: "vault",
+    label: "Vault",
+    amountInr: 99900,    // 999 INR in paise — one-time, not recurring
+    amountUsd: 900,       // $9 USD in cents — one-time, not recurring
+    interval: "once",
+    checkoutEnabled: true,
+    vaultItemLimit: Infinity,
+    keyHolderLimit: 5,
+    balanceSheetEnabled: true,
+    releaseEnabled: true,
+    summary: "Unlimited family vault with balance sheet and release — one-time payment, yours for life.",
     bullets: [
-      "Unlimited vault records",
-      "5 verified key holders",
-      "Real release engine with 14-day owner hold",
-      "Multi-channel alerts (email + SMS + WhatsApp + push)",
-      "Annual death-drill reminder"
-    ]
-  },
-  family: {
-    id: "family", label: "Family", amountInr: 249900, amountUsd: 4500, interval: "year",
-    vaultItemLimit: Infinity, keyHolderLimit: 5, releaseEnabled: true,
-    summary: "Up to 4 vaults under one account.",
-    bullets: [
-      "Up to 4 vaults (you, spouse, parents)",
-      "Each vault: unlimited records + full release",
-      "Shared key holders across vaults if you want",
-      "Annual coordinated review with all members"
+      "Unlimited vault entries",
+      "Personal balance sheet",
+      "Circle of Trust with 5 nominees/key holders",
+      "Primary or backup recipient + 2 supporting nominees",
+      "Invite emails and release alerts",
+      "One-time payment — no subscription, no renewal"
     ]
   }
-} as const;
+};
 
-export type PlanId = keyof typeof PLANS;
-
-export function planFor(id: string): typeof PLANS.free {
-  return (PLANS as any)[id] ?? PLANS.free;
+export function planFor(planId: string): any {
+  return PLANS[planId] ?? PLANS.free;
 }
 
-export function isPaid(id: string): boolean { return id === "vault" || id === "family"; }
+export function isPaid(planId: string): boolean {
+  return planId === "vault";
+}
 
-export function entitlementsFor(sub: any) {
-  if (!sub) return { ...planFor("free"), effective: "free", source: "no_subscription" };
-  const plan = planFor(sub.plan ?? "free");
-  const status = sub.status ?? "active";
-  if (status === "active" || status === "trialing") return { ...plan, effective: sub.plan, source: status };
-  if (status === "past_due") {
-    const gracePassed = sub.grace_until ? new Date(sub.grace_until).getTime() < Date.now() : false;
-    if (gracePassed) return { ...planFor("free"), effective: "free", source: "grace_expired" };
-    return { ...plan, effective: sub.plan, source: "past_due_in_grace" };
+export function paidPlans() {
+  return [PLANS.vault];
+}
+
+/**
+ * Read the entitlements for a user's current subscription row.
+ * Treats past_due as still-entitled until grace_until passes (defaults
+ * to 7 days from subscription's current_period_end).
+ */
+export function entitlementsFor(subscription: any): any {
+  if (!subscription) return { ...planFor("free"), effective: "free", source: "no_subscription" };
+
+  const requestedPlanId = subscription.plan ?? "free";
+  const planId = isPaid(requestedPlanId) ? requestedPlanId : "free";
+  const status = subscription.status ?? "active";
+  const plan   = planFor(planId);
+
+  // Active → full plan entitlements
+  if (status === "active") {
+    return { ...plan, effective: planId, source: status };
   }
+
+  // Trialing → full plan entitlements until current_period_end passes
+  if (status === "trialing") {
+    const trialExpired = subscription.current_period_end
+      ? new Date(subscription.current_period_end).getTime() < Date.now()
+      : false;
+    if (trialExpired) return { ...planFor("free"), effective: "free", source: "trial_expired" };
+    return { ...plan, effective: planId, source: status };
+  }
+
+  // Past due → still entitled until grace_until
+  if (status === "past_due") {
+    const gracePassed = subscription.grace_until
+      ? new Date(subscription.grace_until).getTime() < Date.now()
+      : false;
+    if (gracePassed) return { ...planFor("free"), effective: "free", source: "grace_expired" };
+    return { ...plan, effective: planId, source: "past_due_in_grace" };
+  }
+
+  // Cancelled / expired → free
   return { ...planFor("free"), effective: "free", source: status };
 }
 
-export function daysLeftFor(sub: any): number | null {
-  if (!sub) return null;
-  const target = sub.status === "past_due" ? sub.grace_until : sub.current_period_end;
+/** Number of days left in current period (or in grace if past_due). */
+export function daysLeftFor(subscription: any): number | null {
+  if (!subscription) return null;
+  const target = subscription.status === "past_due"
+    ? subscription.grace_until
+    : subscription.current_period_end;
   if (!target) return null;
   return Math.max(0, Math.ceil((new Date(target).getTime() - Date.now()) / 86_400_000));
 }

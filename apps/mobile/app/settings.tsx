@@ -10,10 +10,10 @@ import * as Linking from "expo-linking";
 
 import { Screen, Eyebrow, H1, H3, Body, Footnote, Field, Input, PrimaryButton, SecondaryButton, LinkText, Card, Divider, DangerButton, StatusPill } from "../src/ui";
 import { useApp } from "../src/AppContext";
+import { fetchMyBillingEvents, fetchInvoiceUrl } from "../src/lib/billing";
 import {
-  fetchMyBillingEvents, fetchInvoiceUrl,
-  startUpgrade, openCheckoutInBrowser, cancelSubscriptionAtPeriodEnd, resumeSubscription
-} from "../src/lib/billing";
+  storePurchasesAvailable, loadVaultPrice, buyVault, restorePurchases, listenForPurchases
+} from "../src/lib/storePurchase";
 import { listDevices, renameDevice, revokeDevice } from "../src/lib/vaultSync";
 import { planFor, daysLeftFor } from "../src/lib/plans";
 import {
@@ -103,92 +103,92 @@ function AccountSection({ email, onSignOut }: { email: string; onSignOut: () => 
 // Billing
 // ============================================================
 function BillingSection({ subscription, entitlements, onChanged }: { subscription: any; entitlements: any; onChanged: () => Promise<void> }) {
+  const { session } = useApp();
   const [events, setEvents] = useState<any[]>([]);
-  const [showPlans, setShowPlans] = useState(false);
+  const [price, setPrice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
 
   useEffect(() => { fetchMyBillingEvents().then(setEvents).catch(() => {}); }, []);
-  const days = daysLeftFor(subscription);
 
-  async function upgrade(plan: "vault" | "family") {
-    setBusy(true); setError("");
+  const isVault = entitlements.effective === "vault";
+  const onTrial = subscription?.status === "trialing" && isVault;
+  const days = daysLeftFor(subscription);
+  const vault = planFor("vault");
+
+  // Store price + purchase results (verified on our server before anything unlocks).
+  useEffect(() => {
+    if (!storePurchasesAvailable || isVault && !onTrial) return;
+    let off: (() => void) | undefined; let alive = true;
+    loadVaultPrice().then((p) => alive && setPrice(p)).catch(() => {});
+    listenForPurchases(
+      async (r) => {
+        setBusy(false);
+        if (r.ok) { setNote("Lyfos Vault is unlocked. Thank you."); setError(""); await onChanged(); }
+        else setError(r.error || "We couldn't confirm that purchase. You have not been charged twice; try Restore purchases.");
+      },
+      (message, cancelled) => { setBusy(false); if (!cancelled) setError(message); },
+    ).then((u) => { off = u; }).catch(() => {});
+    return () => { alive = false; off?.(); };
+  }, [isVault, onTrial]);
+
+  async function buy() {
+    if (!session?.user?.id) { setError("Sign in to unlock Lyfos Vault."); return; }
+    setBusy(true); setError(""); setNote("");
+    try { await buyVault(session.user.id); }   // result arrives through the listener above
+    catch (e: any) { setBusy(false); setError(e?.message || "Purchase could not start."); }
+  }
+  async function restore() {
+    setBusy(true); setError(""); setNote("");
     try {
-      const result = await startUpgrade({ plan });
-      if (result?.checkoutUrl) await openCheckoutInBrowser(result.checkoutUrl);
-      else setError("Upgrade started but no checkout URL was returned.");
-    } catch (e: any) { setError(e?.message || "Upgrade failed."); }
+      const r = await restorePurchases();
+      if (r.restored > 0) { setNote("Purchase restored."); await onChanged(); }
+      else if (r.failed > 0) setError("We found a purchase but couldn't confirm it yet. Try again in a minute.");
+      else setNote("No earlier purchase found for this store account.");
+    } catch (e: any) { setError(e?.message || "Restore failed."); }
     finally { setBusy(false); }
-  }
-  async function cancel() {
-    Alert.alert("Cancel at period end?", "You'll keep access until then.", [
-      { text: "Keep", style: "cancel" },
-      { text: "Cancel subscription", style: "destructive", onPress: async () => {
-        try { await cancelSubscriptionAtPeriodEnd(); await onChanged(); }
-        catch (e: any) { setError(e?.message); }
-      }}
-    ]);
-  }
-  async function resume() {
-    try { await resumeSubscription(); await onChanged(); }
-    catch (e: any) { setError(e?.message); }
   }
   async function openInvoice(path: string) {
     try { const url = await fetchInvoiceUrl(path); if (url) await Linking.openURL(url); }
     catch (e: any) { setError(e?.message); }
   }
 
+  const status = isVault && !onTrial
+    ? `Yours for life${subscription?.provider === "apple" ? " · bought on the App Store" : subscription?.provider === "google" ? " · bought on Google Play" : ""}`
+    : onTrial ? `Free trial${days !== null ? ` · ${days} day${days === 1 ? "" : "s"} left` : ""}`
+    : "Free · 11 entries";
+
   return (
     <View style={{ marginTop: 24 }}>
-      <Eyebrow>Billing</Eyebrow>
+      <Eyebrow>Lyfos Vault</Eyebrow>
       <Card style={{ marginTop: 10 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <View>
-            <Body style={{ fontWeight: "600" }}>Lyfos {entitlements.label}</Body>
-            <Footnote style={{ marginTop: 2 }}>
-              {(!subscription || subscription.plan === "free")
-                ? "Free tier · upgrade to enable the release service"
-                : subscription.status === "active"     ? `Active${days !== null ? ` · renews in ${days} day${days === 1 ? "" : "s"}` : ""}`
-                : subscription.status === "past_due"   ? `Past due · ${days ?? "?"} days of grace remain`
-                : subscription.status === "trialing"   ? `Trialing${days !== null ? ` · ${days} day${days === 1 ? "" : "s"} left` : ""}`
-                : subscription.status === "cancelled"  ? `Cancelled · access until ${days} day${days === 1 ? "" : "s"}`
-                : `Status · ${subscription.status}`}
-            </Footnote>
-            {subscription?.cancel_at_period_end && (
-              <View style={{ flexDirection: "row", alignItems: "center", marginTop: 6, gap: 8 }}>
-                <Footnote style={{ color: colors.redInk, fontWeight: "500" }}>Will not renew.</Footnote>
-                <LinkText onPress={resume}>Resume</LinkText>
-              </View>
+        <Body style={{ fontWeight: "600" }}>{isVault && !onTrial ? "Lyfos Vault" : "Lyfos Free"}</Body>
+        <Footnote style={{ marginTop: 2 }}>{status}</Footnote>
+
+        {(!isVault || onTrial) && (
+          <View style={{ marginTop: 12, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 12 }}>
+            <Footnote>{vault.summary}</Footnote>
+            <View style={{ marginTop: 8 }}>
+              {vault.bullets.map((b: string) => <Footnote key={b}>• {b}</Footnote>)}
+            </View>
+            {storePurchasesAvailable && (
+              <>
+                <PrimaryButton
+                  onPress={buy} busy={busy}
+                  label={price ? `Unlock Lyfos Vault · ${price}` : "Unlock Lyfos Vault"}
+                  style={{ marginTop: 12 }}
+                />
+                <View style={{ alignItems: "center", marginTop: 10 }}>
+                  <LinkText onPress={restore}>Restore purchases</LinkText>
+                </View>
+              </>
             )}
           </View>
-          {(!subscription || subscription.plan === "free")
-            ? <PrimaryButton onPress={() => setShowPlans((v) => !v)} busy={busy} label="Upgrade" style={{ paddingVertical: 10, paddingHorizontal: 18 }} />
-            : <SecondaryButton onPress={cancel} disabled={busy || subscription?.cancel_at_period_end} label="Cancel" />
-          }
-        </View>
-
-        {error ? <Footnote style={{ marginTop: 6, color: colors.redInk }}>{error}</Footnote> : null}
-
-        {showPlans && (
-          <View style={{ marginTop: 12, gap: 12, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 12 }}>
-            {(["vault", "family"] as const).map((pid) => {
-              const p = planFor(pid);
-              return (
-                <Card key={pid} style={{ backgroundColor: colors.bg }}>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-                    <Body style={{ fontWeight: "600" }}>Lyfos {p.label}</Body>
-                    <Body style={{ fontWeight: "600" }}>{formatCurrency(p.amountInr / 100, "INR")}<Footnote> / year</Footnote></Body>
-                  </View>
-                  <Footnote style={{ marginTop: 2 }}>{p.summary}</Footnote>
-                  <View style={{ marginTop: 8 }}>
-                    {p.bullets.map((b) => <Footnote key={b}>• {b}</Footnote>)}
-                  </View>
-                  <PrimaryButton onPress={() => upgrade(pid)} busy={busy} label={`Choose ${p.label}`} style={{ marginTop: 10 }} />
-                </Card>
-              );
-            })}
-          </View>
         )}
+
+        {note ? <Footnote style={{ marginTop: 8 }}>{note}</Footnote> : null}
+        {error ? <Footnote style={{ marginTop: 8, color: colors.redInk }}>{error}</Footnote> : null}
       </Card>
 
       <Eyebrow style={{ marginTop: 16 }}>Invoices</Eyebrow>
