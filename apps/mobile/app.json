@@ -13,7 +13,7 @@
       "backgroundColor": "#0F0E0B"
     },
     "ios": {
-      "bundleIdentifier": "com.signorvale.lyfos",
+      "bundleIdentifier": "in.ganura.lyfos",
       "supportsTablet": true,
       "infoPlist": {
         "NSFaceIDUsageDescription": "Unlock your Lyfos vault with Face ID.",
@@ -24,7 +24,7 @@
       "associatedDomains": ["applinks:app.lyfos.in"]
     },
     "android": {
-      "package": "com.signorvale.lyfos",
+      "package": "in.ganura.lyfos",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0F0E0B"
