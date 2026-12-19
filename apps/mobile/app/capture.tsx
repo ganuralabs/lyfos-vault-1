@@ -105,7 +105,7 @@ export default function CaptureScreen() {
               <Row label="Sensitive" value={draft.secret ? "(stored)" : "—"} />
               <Row label="Bank details" value={draft.bankDetails || "—"} />
               <PrimaryButton onPress={saveDraft} busy={busy} label="Save as protected record" style={{ marginTop: 14 }} />
-              <Footnote style={{ marginTop: 8, textAlign: "center", color: colors.text4 }}>
+              <Footnote style={{ marginTop: 8, textAlign: "center", color: colors.text3 }}>
                 Lyfos never saves AI output without confirmation.
               </Footnote>
             </Card>

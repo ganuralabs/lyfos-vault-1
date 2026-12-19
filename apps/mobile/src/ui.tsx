@@ -1,16 +1,37 @@
 // Shared UI primitives — Heirloom design system.
 // Every screen composes these, so restyling here restyles the app.
 
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   Pressable, PressableProps, Text, TextInput, TextProps, View, ViewStyle, TextStyle,
   StyleSheet, ActivityIndicator, Switch, Platform
 } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { colors, radii, typography, shadow, stateTone, AreaState } from "./theme";
 import { Icon, IconName } from "./icons";
+
+// Dynamic Type: let text grow with the user's setting, but cap it so fixed
+// chrome (tab bar, chips, buttons) doesn't break. Callers can override.
+export const FONT_CAP = 1.3;
+export const TITLE_CAP = 1.15;
+
+/** hitSlop that grows a w x h control to at least 44 x 44 pt. */
+export function hitSlop44(w: number, h: number) {
+  const x = Math.max(0, Math.ceil((44 - w) / 2));
+  const y = Math.max(0, Math.ceil((44 - h) / 2));
+  return { top: y, bottom: y, left: x, right: x };
+}
+
+export { useReducedMotion };
+
+/** True while this screen is the focused one (stops loops on background screens). */
+export function useScreenFocused() {
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
+  return focused;
+}
 
 type TextComponentProps = TextProps & { style?: TextStyle | TextStyle[] | any };
 
@@ -29,25 +50,25 @@ export function Screen({ children, style }: { children: React.ReactNode; style?:
 
 export function Eyebrow({ children, style, ...rest }: TextComponentProps) {
   const text = React.Children.toArray(children).join("").toUpperCase();
-  return <Text style={[s.eyebrow, style]} {...rest}>{text}</Text>;
+  return <Text maxFontSizeMultiplier={FONT_CAP} style={[s.eyebrow, style]} {...rest}>{text}</Text>;
 }
 export function Display({ children, style, ...rest }: TextComponentProps) {
-  return <Text style={[s.display, style]} {...rest}>{children}</Text>;
+  return <Text maxFontSizeMultiplier={TITLE_CAP} style={[s.display, style]} {...rest}>{children}</Text>;
 }
 export function H1({ children, style, ...rest }: TextComponentProps) {
-  return <Text style={[s.h1, style]} {...rest}>{children}</Text>;
+  return <Text maxFontSizeMultiplier={TITLE_CAP} style={[s.h1, style]} {...rest}>{children}</Text>;
 }
 export function H2({ children, style, ...rest }: TextComponentProps) {
-  return <Text style={[s.h2, style]} {...rest}>{children}</Text>;
+  return <Text maxFontSizeMultiplier={TITLE_CAP} style={[s.h2, style]} {...rest}>{children}</Text>;
 }
 export function H3({ children, style, ...rest }: TextComponentProps) {
-  return <Text style={[s.h3, style]} {...rest}>{children}</Text>;
+  return <Text maxFontSizeMultiplier={FONT_CAP} style={[s.h3, style]} {...rest}>{children}</Text>;
 }
 export function Body({ children, style, ...rest }: TextComponentProps) {
-  return <Text style={[s.body, style]} {...rest}>{children}</Text>;
+  return <Text maxFontSizeMultiplier={FONT_CAP} style={[s.body, style]} {...rest}>{children}</Text>;
 }
 export function Footnote({ children, style, ...rest }: TextComponentProps) {
-  return <Text style={[s.foot, style]} {...rest}>{children}</Text>;
+  return <Text maxFontSizeMultiplier={FONT_CAP} style={[s.foot, style]} {...rest}>{children}</Text>;
 }
 
 // ── Press feedback ────────────────────────────────────────────────
@@ -75,12 +96,15 @@ export function Press({ children, style, scaleTo = 0.975, haptic = true, onPress
 
 export function PrimaryButton({ onPress, disabled, busy, label, style, icon, tone = "ink" }: { onPress: () => void; disabled?: boolean; busy?: boolean; label: string; style?: ViewStyle; icon?: IconName; tone?: "ink" | "light" }) {
   const light = tone === "light";
+  // Disabled = a quiet field-coloured button, never a faded one. Busy keeps its full fill.
+  const off = !!disabled && !busy;
+  const offText = light ? colors.nightText3 : colors.text3;
   return (
-    <Press onPress={onPress} disabled={disabled || busy} style={[s.btnPrimary, light && { backgroundColor: colors.nightText }, (disabled || busy) && s.btnDisabled, style]}>
+    <Press onPress={onPress} disabled={disabled || busy} style={[s.btnPrimary, light && { backgroundColor: colors.nightText }, off && (light ? s.btnOffNight : s.btnOffPaper), style]}>
       {busy ? <ActivityIndicator color={light ? colors.night : "#fff"} /> : (
         <View style={s.row}>
-          {icon ? <Icon name={icon} size={18} color={light ? colors.night : "#fff"} style={{ marginRight: 8 }} /> : null}
-          <Text style={[s.btnPrimaryText, light && { color: colors.night }]}>{label}</Text>
+          {icon ? <Icon name={icon} size={18} color={off ? offText : light ? colors.night : "#fff"} style={{ marginRight: 8 }} /> : null}
+          <Text maxFontSizeMultiplier={FONT_CAP} style={[s.btnPrimaryText, light && { color: colors.night }, off && { color: offText }]}>{label}</Text>
         </View>
       )}
     </Press>
@@ -92,7 +116,7 @@ export function SecondaryButton({ onPress, disabled, label, style, icon }: { onP
     <Press onPress={onPress} disabled={disabled} style={[s.btnSecondary, disabled && s.btnDisabled, style]}>
       <View style={s.row}>
         {icon ? <Icon name={icon} size={17} color={colors.text} style={{ marginRight: 8 }} /> : null}
-        <Text style={s.btnSecondaryText}>{label}</Text>
+        <Text maxFontSizeMultiplier={FONT_CAP} style={s.btnSecondaryText}>{label}</Text>
       </View>
     </Press>
   );
@@ -101,15 +125,15 @@ export function SecondaryButton({ onPress, disabled, label, style, icon }: { onP
 export function DangerButton({ onPress, busy, label }: { onPress: () => void; busy?: boolean; label: string }) {
   return (
     <Press onPress={onPress} disabled={busy} style={[s.btnDanger, busy && s.btnDisabled]}>
-      {busy ? <ActivityIndicator color={colors.red} /> : <Text style={[s.btnPrimaryText, { color: colors.red }]}>{label}</Text>}
+      {busy ? <ActivityIndicator color={colors.red} /> : <Text maxFontSizeMultiplier={FONT_CAP} style={[s.btnPrimaryText, { color: colors.red }]}>{label}</Text>}
     </Press>
   );
 }
 
 export function LinkText({ onPress, children, style }: { onPress: () => void; children: React.ReactNode; style?: TextStyle }) {
   return (
-    <Pressable onPress={() => { tap(); onPress(); }} hitSlop={10}>
-      {({ pressed }) => <Text style={[s.link, pressed && { opacity: 0.5 }, style]}>{children}</Text>}
+    <Pressable onPress={() => { tap(); onPress(); }} hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }} accessibilityRole="link">
+      {({ pressed }) => <Text maxFontSizeMultiplier={FONT_CAP} style={[s.link, pressed && { opacity: 0.5 }, style]}>{children}</Text>}
     </Pressable>
   );
 }
@@ -135,13 +159,13 @@ export function NavBar({ title, back = true, onBack, trailing, backLabel }: { ti
     <View style={s.navbar}>
       <View style={{ width: 88, alignItems: "flex-start" }}>
         {back ? (
-          <Pressable hitSlop={12} onPress={() => { tap(); onBack ? onBack() : router.back(); }} style={({ pressed }) => [s.row, pressed && { opacity: 0.45 }]}>
+          <Pressable hitSlop={{ top: 12, bottom: 12, left: 12, right: 16 }} accessibilityRole="button" accessibilityLabel={backLabel ? `Back, ${backLabel}` : "Back"} onPress={() => { tap(); onBack ? onBack() : router.back(); }} style={({ pressed }) => [s.row, { minHeight: 44, minWidth: 44 }, pressed && { opacity: 0.45 }]}>
             <Icon name="chevronLeft" size={22} color={colors.text} />
-            {backLabel ? <Text style={{ fontSize: 16, color: colors.text, marginLeft: 2, letterSpacing: -0.3 }}>{backLabel}</Text> : null}
+            {backLabel ? <Text maxFontSizeMultiplier={FONT_CAP} style={{ fontSize: 16, color: colors.text, marginLeft: 2, letterSpacing: -0.3 }}>{backLabel}</Text> : null}
           </Pressable>
         ) : null}
       </View>
-      <Text style={s.navTitle} numberOfLines={1}>{title}</Text>
+      <Text maxFontSizeMultiplier={FONT_CAP} style={s.navTitle} numberOfLines={1}>{title}</Text>
       <View style={{ width: 88, alignItems: "flex-end" }}>{trailing}</View>
     </View>
   );
@@ -152,9 +176,9 @@ export function NavBar({ title, back = true, onBack, trailing, backLabel }: { ti
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <View style={{ marginBottom: 16 }}>
-      <Text style={s.fieldLabel}>{label}</Text>
+      <Text maxFontSizeMultiplier={FONT_CAP} style={s.fieldLabel}>{label}</Text>
       {children}
-      {hint ? <Text style={s.fieldHint}>{hint}</Text> : null}
+      {hint ? <Text maxFontSizeMultiplier={FONT_CAP} style={s.fieldHint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -163,7 +187,8 @@ export function Input(props: React.ComponentProps<typeof TextInput>) {
   const [focus, setFocus] = useState(false);
   return (
     <TextInput
-      placeholderTextColor={colors.text4}
+      maxFontSizeMultiplier={FONT_CAP}
+      placeholderTextColor={colors.text3}
       selectionColor={colors.green}
       {...props}
       onFocus={(e) => { setFocus(true); props.onFocus?.(e); }}
@@ -201,7 +226,7 @@ export function Group({ children, style }: { children: React.ReactNode; style?: 
 }
 
 export function GroupLabel({ children, style }: { children: React.ReactNode; style?: TextStyle }) {
-  return <Text style={[s.groupLabel, style]}>{String(children).toUpperCase()}</Text>;
+  return <Text maxFontSizeMultiplier={FONT_CAP} style={[s.groupLabel, style]}>{String(children).toUpperCase()}</Text>;
 }
 
 export function Row({ icon, iconTint, title, subtitle, value, onPress, chevron = true, trailing, destructive }: {
@@ -215,10 +240,10 @@ export function Row({ icon, iconTint, title, subtitle, value, onPress, chevron =
         </View>
       ) : null}
       <View style={{ flex: 1 }}>
-        <Text style={[s.rowTitle, destructive && { color: colors.red }]} numberOfLines={1}>{title}</Text>
-        {subtitle ? <Text style={s.rowSub} numberOfLines={2}>{subtitle}</Text> : null}
+        <Text maxFontSizeMultiplier={FONT_CAP} style={[s.rowTitle, destructive && { color: colors.red }]} numberOfLines={1}>{title}</Text>
+        {subtitle ? <Text maxFontSizeMultiplier={FONT_CAP} style={s.rowSub} numberOfLines={2}>{subtitle}</Text> : null}
       </View>
-      {value ? <Text style={s.rowValue} numberOfLines={1}>{value}</Text> : null}
+      {value ? <Text maxFontSizeMultiplier={FONT_CAP} style={s.rowValue} numberOfLines={1}>{value}</Text> : null}
       {trailing}
       {onPress && chevron ? <Icon name="chevronRight" size={16} color={colors.text4} style={{ marginLeft: 6 }} /> : null}
     </View>
@@ -252,7 +277,7 @@ export function StatusPill({ label, tone }: { label: string; tone: "amber" | "gr
   return (
     <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", paddingHorizontal: 9, paddingVertical: 3, borderRadius: radii.pill, backgroundColor: palette.bg }}>
       <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: palette.fg, marginRight: 6 }} />
-      <Text style={{ fontSize: 12, fontWeight: "600", letterSpacing: -0.1, color: palette.fg }}>{label}</Text>
+      <Text maxFontSizeMultiplier={FONT_CAP} style={{ fontSize: 12, fontWeight: "600", letterSpacing: -0.1, color: palette.fg }}>{label}</Text>
     </View>
   );
 }
@@ -263,15 +288,17 @@ export function StateDot({ state, size = 8 }: { state: AreaState; size?: number 
 
 /** Fades content in once — used for staged screen reveals. */
 export function Reveal({ children, delay = 0, style }: { children: React.ReactNode; delay?: number; style?: any }) {
-  const o = useSharedValue(0);
-  const y = useSharedValue(10);
+  const reduced = useReducedMotion();
+  const o = useSharedValue(reduced ? 1 : 0);
+  const y = useSharedValue(reduced ? 0 : 10);
   React.useEffect(() => {
+    if (reduced) { o.value = 1; y.value = 0; return; }
     const t = setTimeout(() => {
       o.value = withTiming(1, { duration: 420 });
       y.value = withSpring(0, { damping: 18, stiffness: 140 });
     }, delay);
     return () => clearTimeout(t);
-  }, []);
+  }, [reduced]);
   const a = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: y.value }] }));
   return <Animated.View style={[style, a]}>{children}</Animated.View>;
 }
@@ -288,24 +315,26 @@ const s = StyleSheet.create({
   foot: { ...typography.footnote, color: colors.text2 },
 
   btnPrimary: {
-    backgroundColor: colors.inkBtn, paddingHorizontal: 24, height: 54,
+    backgroundColor: colors.inkBtn, paddingHorizontal: 24, paddingVertical: 14, minHeight: 54,
     borderRadius: radii.pill, alignItems: "center", justifyContent: "center"
   },
   btnPrimaryText: { color: "#fff", fontSize: 16, fontWeight: "600", letterSpacing: -0.3 },
   btnSecondary: {
-    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, paddingHorizontal: 20, height: 48,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, paddingHorizontal: 20, paddingVertical: 12, minHeight: 48,
     borderRadius: radii.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface
   },
   btnSecondaryText: { color: colors.text, fontSize: 15, fontWeight: "600", letterSpacing: -0.25 },
   btnDanger: {
-    backgroundColor: colors.redSoft, paddingHorizontal: 24, height: 52,
+    backgroundColor: colors.redSoft, paddingHorizontal: 24, paddingVertical: 14, minHeight: 52,
     borderRadius: radii.pill, alignItems: "center", justifyContent: "center"
   },
   btnDisabled: { opacity: 0.35 },
+  btnOffNight: { backgroundColor: colors.nightField, borderWidth: 1, borderColor: colors.nightLine },
+  btnOffPaper: { backgroundColor: colors.bgDeep },
 
   link: { color: colors.text2, fontSize: 14, fontWeight: "500", letterSpacing: -0.15 },
 
-  navbar: { height: 48, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
+  navbar: { minHeight: 48, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
   navTitle: { flex: 1, textAlign: "center", fontSize: 16, fontWeight: "600", letterSpacing: -0.3, color: colors.text },
 
   fieldLabel: { fontSize: 13, fontWeight: "500", color: colors.text2, marginBottom: 8, letterSpacing: -0.1 },

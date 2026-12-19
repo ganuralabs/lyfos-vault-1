@@ -11,7 +11,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useApp } from "../../src/AppContext";
 import { areaForType, relativeTime, TYPE_META, TYPE_ICON } from "../../src/lib/areas";
 import { Icon } from "../../src/icons";
-import { Screen, NavBar, Reveal, success, tap, warn } from "../../src/ui";
+import { Screen, NavBar, Reveal, PrimaryButton, success, tap, warn, FONT_CAP, hitSlop44 } from "../../src/ui";
 import { colors, fonts, type, radii, shadow } from "../../src/theme";
 
 let clearTimer: any;
@@ -27,15 +27,33 @@ async function secureCopy(value: string) {
 
 export default function RecordScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { vault, save } = useApp();
+  const { vault, save, session } = useApp();
   const record = (vault?.items ?? []).find((i: any) => i.id === id);
-  if (!vault || !record) return null;
+  if (!vault) return null;
+  if (!record) {
+    return (
+      <Screen>
+        <StatusBar style="dark" />
+        <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+          <NavBar />
+          <View style={s.missing}>
+            <View style={s.missingIcon}><Icon name="search" size={26} color={colors.text2} /></View>
+            <Text maxFontSizeMultiplier={FONT_CAP} style={s.missingTitle}>We can't find that record.</Text>
+            <Text maxFontSizeMultiplier={FONT_CAP} style={s.missingBody}>It may have been deleted, or moved to another vault. Nothing is wrong with your other records.</Text>
+            <PrimaryButton label="Back to your vault" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/vault"))} style={{ marginTop: 28, alignSelf: "stretch" }} />
+          </View>
+        </SafeAreaView>
+      </Screen>
+    );
+  }
   const area = areaForType(record.type);
   const meta = TYPE_META[record.type] ?? TYPE_META.important_document;
 
   function remove() {
     warn();
-    Alert.alert(`Delete “${record.title}”?`, "It will be removed from this vault on every device. This can't be undone.", [
+    Alert.alert(`Delete “${record.title}”?`, session
+      ? "It will be removed from this vault on every device where you're signed in. This can't be undone."
+      : "It will be removed from this vault on this phone. This can't be undone.", [
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: async () => {
         await save((v) => ({ ...v, items: (v.items ?? []).filter((i: any) => i.id !== record.id) }), "Record deleted");
@@ -49,33 +67,33 @@ export default function RecordScreen() {
       <StatusBar style="dark" />
       <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
         <NavBar backLabel={area.label}
-          trailing={<Pressable hitSlop={10} onPress={() => { tap(); router.push(`/record/edit?id=${record.id}`); }}><Text style={s.edit}>Edit</Text></Pressable>} />
+          trailing={<Pressable hitSlop={hitSlop44(32, 24)} accessibilityRole="button" onPress={() => { tap(); router.push(`/record/edit?id=${record.id}`); }}><Text maxFontSizeMultiplier={FONT_CAP} style={s.edit}>Edit</Text></Pressable>} />
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
           <Reveal>
             <View style={s.iconTile}><Icon name={TYPE_ICON[record.type] ?? area.icon} size={24} color={colors.text} /></View>
-            <Text style={s.kicker}>{meta.label}</Text>
-            <Text style={s.title}>{record.title || "Untitled"}</Text>
-            <Text style={s.updated}>Updated {relativeTime(record.updatedAt).toLowerCase()}</Text>
+            <Text maxFontSizeMultiplier={FONT_CAP} style={s.kicker}>{meta.label}</Text>
+            <Text maxFontSizeMultiplier={FONT_CAP} style={s.title}>{record.title || "Untitled"}</Text>
+            <Text maxFontSizeMultiplier={FONT_CAP} style={s.updated}>Updated {relativeTime(record.updatedAt).toLowerCase()}</Text>
           </Reveal>
 
           <Reveal delay={70} style={[s.card, { marginTop: 26 }]}>
             {record.username ? <FieldRow label={meta.idLabel} value={record.username} /> : null}
             {record.secret ? <SecretRow label={meta.secretLabel} value={record.secret} divider={!!record.username} /> : null}
-            {!record.username && !record.secret ? <Text style={s.emptyField}>No details yet. Tap Edit to add them.</Text> : null}
+            {!record.username && !record.secret ? <Text maxFontSizeMultiplier={FONT_CAP} style={s.emptyField}>No details yet. Tap Edit to add them.</Text> : null}
           </Reveal>
 
           {record.notes ? (
             <Reveal delay={120} style={[s.card, { marginTop: 14 }]}>
-              <Text style={s.label}>Notes</Text>
-              <Text style={s.notes} selectable>{record.notes}</Text>
+              <Text maxFontSizeMultiplier={FONT_CAP} style={s.label}>Notes</Text>
+              <Text maxFontSizeMultiplier={FONT_CAP} style={s.notes} selectable>{record.notes}</Text>
             </Reveal>
           ) : null}
 
           <Reveal delay={160} style={[s.release, record.emergencyEligible ? s.releaseOn : null]}>
             <Icon name={record.emergencyEligible ? "shield" : "lock"} size={20} color={record.emergencyEligible ? colors.green : colors.text3} />
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={s.releaseTitle}>{record.emergencyEligible ? "Included in emergency release" : "Kept private to you"}</Text>
-              <Text style={s.releaseBody}>
+              <Text maxFontSizeMultiplier={FONT_CAP} style={s.releaseTitle}>{record.emergencyEligible ? "Included in emergency release" : "Kept private to you"}</Text>
+              <Text maxFontSizeMultiplier={FONT_CAP} style={s.releaseBody}>
                 {record.emergencyEligible
                   ? "If your circle ever releases the vault, your nominee will see this record."
                   : "This record stays sealed even if the vault is released."}
@@ -85,7 +103,7 @@ export default function RecordScreen() {
 
           <Pressable onPress={remove} style={({ pressed }) => [s.delete, pressed && { opacity: 0.55 }]}>
             <Icon name="trash" size={17} color={colors.red} />
-            <Text style={s.deleteText}>Delete record</Text>
+            <Text maxFontSizeMultiplier={FONT_CAP} style={s.deleteText}>Delete record</Text>
           </Pressable>
         </ScrollView>
       </SafeAreaView>
@@ -97,8 +115,8 @@ function FieldRow({ label, value }: { label: string; value: string }) {
   return (
     <Pressable onLongPress={() => secureCopy(value)} style={s.fieldRow}>
       <View style={{ flex: 1 }}>
-        <Text style={s.label}>{label}</Text>
-        <Text style={s.value} selectable>{value}</Text>
+        <Text maxFontSizeMultiplier={FONT_CAP} style={s.label}>{label}</Text>
+        <Text maxFontSizeMultiplier={FONT_CAP} style={s.value} selectable>{value}</Text>
       </View>
       <CopyButton value={value} />
     </Pressable>
@@ -115,12 +133,12 @@ function SecretRow({ label, value, divider }: { label: string; value: string; di
   return (
     <View style={[s.fieldRow, divider && s.fieldDivider]}>
       <View style={{ flex: 1 }}>
-        <Text style={s.label}>{label}</Text>
-        <Text style={[s.value, !shown && s.mask]} selectable={shown}>
+        <Text maxFontSizeMultiplier={FONT_CAP} style={s.label}>{label}</Text>
+        <Text maxFontSizeMultiplier={FONT_CAP} style={[s.value, !shown && s.mask]} selectable={shown}>
           {shown ? value : "•".repeat(Math.min(14, Math.max(8, value.length)))}
         </Text>
       </View>
-      <Pressable hitSlop={8} onPress={() => { tap(); setShown((x) => !x); }} style={s.miniBtn} accessibilityLabel={shown ? "Hide" : "Reveal"}>
+      <Pressable hitSlop={hitSlop44(36, 36)} accessibilityRole="button" onPress={() => { tap(); setShown((x) => !x); }} style={s.miniBtn} accessibilityLabel={shown ? "Hide" : "Reveal"}>
         <Icon name={shown ? "eyeOff" : "eye"} size={18} color={colors.text2} />
       </Pressable>
       <CopyButton value={value} />
@@ -131,7 +149,7 @@ function SecretRow({ label, value, divider }: { label: string; value: string; di
 function CopyButton({ value }: { value: string }) {
   const [done, setDone] = useState(false);
   return (
-    <Pressable hitSlop={8} accessibilityLabel="Copy" onPress={async () => { await secureCopy(value); setDone(true); setTimeout(() => setDone(false), 1400); }} style={[s.miniBtn, done && { backgroundColor: colors.greenSoft }]}>
+    <Pressable hitSlop={hitSlop44(36, 36)} accessibilityRole="button" accessibilityLabel="Copy" onPress={async () => { await secureCopy(value); setDone(true); setTimeout(() => setDone(false), 1400); }} style={[s.miniBtn, done && { backgroundColor: colors.greenSoft }]}>
       <Icon name={done ? "check" : "copy"} size={17} color={done ? colors.green : colors.text2} />
     </Pressable>
   );
@@ -156,6 +174,10 @@ const s = StyleSheet.create({
   releaseOn: { backgroundColor: "#EAF2EC" },
   releaseTitle: { fontSize: 15, fontWeight: "600", color: colors.text, letterSpacing: -0.25 },
   releaseBody: { fontSize: 13, lineHeight: 18, color: colors.text2, marginTop: 3 },
-  delete: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 36, height: 48 },
+  missing: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 36, paddingBottom: 80 },
+  missingIcon: { width: 64, height: 64, borderRadius: 22, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  missingTitle: { ...type.title2, color: colors.text, marginTop: 22, textAlign: "center" },
+  missingBody: { fontSize: 15, lineHeight: 22, color: colors.text2, textAlign: "center", marginTop: 10 },
+  delete: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 36, minHeight: 48 },
   deleteText: { fontSize: 15, fontWeight: "500", color: colors.red, letterSpacing: -0.2 }
 });

@@ -202,7 +202,7 @@ function Chart({ series, active, onScrub }: { series: any[]; active: number | nu
         {w > 0 && n > 1 ? (
           <View style={[StyleSheet.absoluteFill, { top: H - 18 }]} pointerEvents="none">
             {series.map((p, i) => (i === 0 || i === n - 1 || i === idx) ? (
-              <Text key={p.month} style={[s.axis, { left: x(i) - 20, color: i === idx ? colors.text : colors.text4 }]}>{shortMonthLabel(p.month)}</Text>
+              <Text key={p.month} style={[s.axis, { left: x(i) - 20, color: i === idx ? colors.text : colors.text3 }]}>{shortMonthLabel(p.month)}</Text>
             ) : null)}
           </View>
         ) : null}

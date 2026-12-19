@@ -110,7 +110,7 @@ export default function SetupScreen() {
                       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: cat.kind === "liability" ? colors.redInk : colors.text }} />
                       <View>
                         <Body style={{ fontWeight: "600" }}>{cat.label}</Body>
-                        <Footnote style={{ color: colors.text4 }}>{cat.hint}</Footnote>
+                        <Footnote style={{ color: colors.text3 }}>{cat.hint}</Footnote>
                       </View>
                     </View>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

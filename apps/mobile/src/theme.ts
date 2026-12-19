@@ -14,8 +14,8 @@ export const colors = {
   // Ink
   text:       "#17150F",
   text2:      "#5F5B52",
-  text3:      "#8C877C",
-  text4:      "#B3AEA3",
+  text3:      "#6A655A",   // 4.78:1 on inset paper, 5.23:1 on paper, 5.80:1 on white
+  text4:      "#8A8478",   // icons, chevrons, decoration only (3.35:1). Never body text.
   divider:    "rgba(23,21,15,0.08)",
   divider2:   "rgba(23,21,15,0.05)",
   hairline:   "rgba(23,21,15,0.10)",
@@ -40,7 +40,7 @@ export const colors = {
   night2:     "#1A1813",
   nightText:  "#F3F0E8",
   nightText2: "rgba(243,240,232,0.56)",
-  nightText3: "rgba(243,240,232,0.34)",
+  nightText3: "rgba(243,240,232,0.52)",
   nightLine:  "rgba(243,240,232,0.12)",
   nightField: "rgba(243,240,232,0.06)"
 };

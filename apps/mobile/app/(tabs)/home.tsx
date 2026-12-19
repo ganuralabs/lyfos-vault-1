@@ -105,9 +105,17 @@ export default function HomeScreen() {
                   {health.itemCount > 0 ? <StateDot state={a.state} /> : null}
                 </View>
                 <Text style={s.tileLabel}>{a.label}</Text>
-                <Text style={[s.tileState, { color: health.itemCount === 0 ? colors.text3 : stateTone[a.state].ink }]}>
-                  {a.count === 0 ? (health.itemCount === 0 ? "Not started" : "Nothing yet") : `${a.count} · ${stateTone[a.state].label}`}
-                </Text>
+                {a.count === 0 && health.itemCount > 0 ? (
+                  // Never colour alone: an icon and the words carry the "empty" meaning.
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                    <Icon name="plus" size={13} color={stateTone[a.state].ink} />
+                    <Text maxFontSizeMultiplier={1.3} style={[s.tileState, { color: stateTone[a.state].ink }]}>Nothing yet · add one</Text>
+                  </View>
+                ) : (
+                  <Text maxFontSizeMultiplier={1.3} style={[s.tileState, { color: health.itemCount === 0 ? colors.text3 : stateTone[a.state].ink }]}>
+                    {a.count === 0 ? "Not started" : `${a.count} · ${stateTone[a.state].label}`}
+                  </Text>
+                )}
               </Press>
             ))}
           </View>
@@ -127,7 +135,7 @@ export default function HomeScreen() {
 
         <View style={[s.pad, { marginTop: 28, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }]}>
           <Icon name="lock" size={13} color={colors.text4} />
-          <Text style={{ fontSize: 12, color: colors.text4, letterSpacing: -0.05 }}>End-to-end encrypted · Only you hold the key</Text>
+          <Text style={{ fontSize: 12, color: colors.text3, letterSpacing: -0.05 }}>End-to-end encrypted · Only you hold the key</Text>
         </View>
       </ScrollView>
     </Screen>

@@ -136,7 +136,7 @@ export default function UpdateScreen() {
                           <View style={{ flex: 1 }}>
                             <Body numberOfLines={1} style={{ fontWeight: "500" }}>{acc.name}</Body>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 }}>
-                              {prev > 0 ? <Footnote>Last · {formatCurrency(prev)}</Footnote> : <Footnote style={{ color: colors.text4 }}>First entry</Footnote>}
+                              {prev > 0 ? <Footnote>Last · {formatCurrency(prev)}</Footnote> : <Footnote style={{ color: colors.text3 }}>First entry</Footnote>}
                               {prev > 0 && (
                                 <Pressable onPress={() => setCurrent(acc.id, String(prev))}>
                                   <Footnote style={{ color: colors.text2, textDecorationLine: "underline" }}>same</Footnote>
@@ -150,13 +150,13 @@ export default function UpdateScreen() {
                             </View>
                           </View>
                           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
-                            <Body style={{ color: colors.text4 }}>₹</Body>
+                            <Body style={{ color: colors.text3 }}>₹</Body>
                             <TextInput
                               value={values[acc.id] ?? ""}
                               onChangeText={(t) => setCurrent(acc.id, t)}
                               keyboardType="number-pad"
                               placeholder="0"
-                              placeholderTextColor={colors.text4}
+                              placeholderTextColor={colors.text3}
                               style={{
                                 minWidth: 100, textAlign: "right",
                                 color: acc.kind === "liability" ? colors.redInk : colors.text,

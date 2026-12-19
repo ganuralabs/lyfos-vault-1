@@ -9,9 +9,10 @@ import React, { useEffect } from "react";
 import { View, Text, ViewStyle } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
 import Animated, {
-  Easing, useAnimatedProps, useSharedValue, withDelay, withRepeat, withSequence, withTiming, withSpring
+  Easing, cancelAnimation, useAnimatedProps, useSharedValue, withDelay, withRepeat, withSequence, withTiming, withSpring
 } from "react-native-reanimated";
 import { colors, fonts, stateTone, AreaState } from "../theme";
+import { useReducedMotion, useScreenFocused } from "../ui";
 
 const ACircle = Animated.createAnimatedComponent(Circle);
 
@@ -23,10 +24,12 @@ function Arc({ index, r, cx, stroke, width, color, progress, delay }: {
 }) {
   const circ = 2 * Math.PI * r;
   const segLen = (circ / SEGMENTS) - (circ * GAP_DEG / 360);
+  const reduced = useReducedMotion();
   const p = useSharedValue(0);
   useEffect(() => {
+    if (reduced) { p.value = progress; return; }
     p.value = withDelay(delay, withTiming(progress, { duration: 900, easing: Easing.bezier(0.22, 1, 0.36, 1) }));
-  }, [progress]);
+  }, [progress, reduced]);
   // Round caps draw a dot even for a zero-length dash, so hide unlit arcs.
   const props = useAnimatedProps(() => ({
     strokeDasharray: [segLen * p.value, circ],
@@ -65,10 +68,10 @@ export function HealthSeal({ states, percent, size = 220, style }: { states: Are
       </Svg>
       <View style={{ alignItems: "center" }}>
         <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
-          <Text style={{ fontFamily: fonts.serifLight, fontSize: size * 0.27, lineHeight: size * 0.31, letterSpacing: -2, color: colors.text }}>{shown}</Text>
-          <Text style={{ fontFamily: fonts.serifLight, fontSize: size * 0.1, lineHeight: size * 0.13, color: colors.text3, marginTop: size * 0.035, marginLeft: 2 }}>%</Text>
+          <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: fonts.serifLight, fontSize: size * 0.27, lineHeight: size * 0.31, letterSpacing: -2, color: colors.text }}>{shown}</Text>
+          <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: fonts.serifLight, fontSize: size * 0.1, lineHeight: size * 0.13, color: colors.text3, marginTop: size * 0.035, marginLeft: 2 }}>%</Text>
         </View>
-        <Text style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1.1, color: colors.text3, marginTop: 2 }}>PROTECTED</Text>
+        <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1.1, color: colors.text3, marginTop: 2 }}>PROTECTED</Text>
       </View>
     </View>
   );
@@ -83,15 +86,27 @@ export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "o
   // t runs on the UI thread, so the arcs keep moving while the JS thread is
   // busy deriving the key (Argon2id blocks JS for seconds).
   const t = useSharedValue(0);
+  const reduced = useReducedMotion();
+  const focused = useScreenFocused();
+  // Infinite loops only run while the screen is focused and motion is allowed,
+  // so the app can go idle in the background.
+  const loops = focused && !reduced;
 
   useEffect(() => {
+    if (!loops) { cancelAnimation(breath); breath.value = 0.5; return; }
     breath.value = withRepeat(withSequence(
       withTiming(1, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
       withTiming(0, { duration: 2200, easing: Easing.inOut(Easing.sin) })
     ), -1);
-  }, []);
+    return () => cancelAnimation(breath);
+  }, [loops]);
 
   useEffect(() => {
+    if (reduced || !focused) {
+      cancelAnimation(t);
+      t.value = phase === "open" ? 6 : phase === "working" ? 3 : 0;
+      return;
+    }
     if (phase === "working") {
       t.value = 0;
       // Fill arcs 1→6 in turn, hold, then let them fade and go again.
@@ -105,7 +120,8 @@ export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "o
     } else {
       t.value = withTiming(0, { duration: 300 });
     }
-  }, [phase]);
+    return () => cancelAnimation(t);
+  }, [phase, reduced, focused]);
 
   const haloProps = useAnimatedProps(() => ({ opacity: 0.03 + breath.value * 0.05, r: r * (0.62 + breath.value * 0.03) }));
 
@@ -144,7 +160,8 @@ function LockArc({ index, r, cx, width, color, t }: { index: number; r: number; 
 /** Small keyhole glyph — the brand's lock, simplified. */
 export function LyfosGlyph({ size = 40, color = colors.text, open }: { size?: number; color?: string; open?: boolean }) {
   const y = useSharedValue(0);
-  useEffect(() => { y.value = withSpring(open ? -size * 0.12 : 0, { damping: 12 }); }, [open]);
+  const reduced = useReducedMotion();
+  useEffect(() => { const to = open ? -size * 0.12 : 0; y.value = reduced ? to : withSpring(to, { damping: 12 }); }, [open, reduced]);
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 40 40">
@@ -160,8 +177,10 @@ export function LyfosGlyph({ size = 40, color = colors.text, open }: { size?: nu
 }
 
 function useCountUp(target: number, ms = 1100) {
-  const [v, setV] = React.useState(0);
+  const reduced = useReducedMotion();
+  const [v, setV] = React.useState(reduced ? target : 0);
   useEffect(() => {
+    if (reduced) { setV(target); return; }
     const start = Date.now();
     const from = 0;
     let raf: any;
@@ -173,6 +192,6 @@ function useCountUp(target: number, ms = 1100) {
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [target]);
+  }, [target, reduced]);
   return v;
 }

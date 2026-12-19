@@ -48,14 +48,14 @@ export default function VaultTab() {
         <View style={{ backgroundColor: colors.bg, paddingBottom: 10 }}>
           <View style={s.search}>
             <Icon name="search" size={18} color={colors.text3} />
-            <TextInput value={q} onChangeText={setQ} placeholder="Search records" placeholderTextColor={colors.text4}
+            <TextInput maxFontSizeMultiplier={1.3} value={q} onChangeText={setQ} placeholder="Search records" placeholderTextColor={colors.text3}
               selectionColor={colors.green} style={s.searchInput} autoCorrect={false} clearButtonMode="while-editing" returnKeyType="search" />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingTop: 12 }}>
             {[{ id: "all", label: "All" }, ...AREAS].map((a) => {
               const on = filter === a.id;
               return (
-                <Pressable key={a.id} onPress={() => { tap(); setFilter(a.id); }} style={[s.chip, on && s.chipOn]}>
+                <Pressable key={a.id} hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { tap(); setFilter(a.id); }} style={[s.chip, on && s.chipOn]}>
                   <Text style={[s.chipText, on && { color: "#fff" }]}>{a.label}</Text>
                 </Pressable>
               );
@@ -100,9 +100,9 @@ const s = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingTop: 12, paddingBottom: 18 },
   title: { ...type.largeTitle, color: colors.text },
   meta: { fontSize: 14, color: colors.text3, marginTop: 2, letterSpacing: -0.1 },
-  search: { flexDirection: "row", alignItems: "center", marginHorizontal: 20, height: 46, borderRadius: radii.md, backgroundColor: colors.bgDeep, paddingHorizontal: 14, gap: 8 },
+  search: { flexDirection: "row", alignItems: "center", marginHorizontal: 20, minHeight: 46, borderRadius: radii.md, backgroundColor: colors.bgDeep, paddingHorizontal: 14, gap: 8 },
   searchInput: { flex: 1, fontSize: 16, color: colors.text, letterSpacing: -0.2 },
-  chip: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  chip: { minHeight: 34, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
   chipOn: { backgroundColor: colors.inkBtn, borderColor: colors.inkBtn },
   chipText: { fontSize: 14, fontWeight: "500", color: colors.text, letterSpacing: -0.15 },
   groupHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10, paddingHorizontal: 4 },
