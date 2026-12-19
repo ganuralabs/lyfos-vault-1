@@ -76,7 +76,8 @@ export default function RecordScreen() {
   const shared = !!record.emergencyEligible;
 
   const photo: string | undefined = (record.attachments ?? []).find((x: any) => /\.(jpe?g|png|heic|webp)$/i.test(x?.uri ?? x?.name ?? ""))?.uri ?? (record.attachments ?? [])[0]?.uri;
-  const nomineeName: string = ((vault as any).releaseSettings?.mainNominee?.name ?? "").split(" ")[0];
+  const mn: any = (vault as any).releaseSettings?.mainNominee;
+  const nomineeName: string = (typeof mn === "string" ? mn : mn?.name ?? "").split(" ")[0];
 
   function rename() {
     tap();

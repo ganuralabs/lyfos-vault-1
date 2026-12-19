@@ -1,10 +1,11 @@
 // My documents. One list, one big action, one line about the nominee.
 // Everything else (areas, wealth, orbit) is out of v1.
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { ScrollView, View, Pressable, Image, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { BlurView } from "expo-blur";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Glass } from "../../src/components/Glass";
@@ -32,6 +33,8 @@ export default function DocumentsHome() {
   const { width } = useWindowDimensions();
   const { c, statusBar, isDark } = useTheme();
   const gutter = gutterFor(width);
+  const [y, setY] = useState(0);
+  const collapse = Math.min(1, Math.max(0, (y - 36) / 40));
   const gap = 14;
   const cardW = (width - gutter * 2 - gap) / 2;
 
@@ -42,16 +45,8 @@ export default function DocumentsHome() {
   return (
     <Screen>
       <StatusBar style={statusBar} />
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 170, paddingHorizontal: gutter }} showsVerticalScrollIndicator={false}>
-        <View style={st.top}>
-          <View />
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Pressable accessibilityLabel="Lock" hitSlop={6} onPress={() => { tap(); lock("manual"); }}><Glass style={st.glassBtn}><Icon name="lock" size={19} color={c.text} /></Glass></Pressable>
-            <Pressable accessibilityLabel="Settings" hitSlop={6} onPress={() => { tap(); router.push("/settings"); }}><Glass style={st.glassBtn}><Icon name="settings" size={19} color={c.text} /></Glass></Pressable>
-          </View>
-        </View>
-
-        <Reveal style={{ marginTop: 18 }}>
+      <ScrollView onScroll={(e) => setY(e.nativeEvent.contentOffset.y)} scrollEventThrottle={16} contentContainerStyle={{ paddingTop: insets.top + 64, paddingBottom: 170, paddingHorizontal: gutter }} showsVerticalScrollIndicator={false}>
+        <Reveal style={{ marginTop: 4 }}>
           <Txt variant="title1" accessibilityRole="header">Documents</Txt>
           <Txt variant="body" style={{ marginTop: 2, color: c.text2, fontSize: 15 }}>
             {items.length === 0 ? "Keep what matters safe. We'll pass it on." : `${items.length} protected. Only you can open them.`}
@@ -113,6 +108,18 @@ export default function DocumentsHome() {
           </View>
         )}
       </ScrollView>
+      {/* Collapsing large title: a blur bar fades in with the small title once the big one scrolls away. */}
+      <View pointerEvents="box-none" style={[st.bar, { paddingTop: insets.top }]}>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: collapse }]}>
+          <BlurView intensity={60} tint={isDark ? "systemChromeMaterialDark" : "systemChromeMaterialLight"} style={StyleSheet.absoluteFill} />
+          <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.hairline }} />
+        </View>
+        <View style={[st.barRow, { paddingHorizontal: gutter }]} pointerEvents="box-none">
+          <Pressable accessibilityLabel="Lock" hitSlop={6} onPress={() => { tap(); lock("manual"); }}><Glass style={st.glassBtn}><Icon name="lock" size={19} color={c.text} /></Glass></Pressable>
+          <Text pointerEvents="none" style={[st.barTitle, { color: c.text, opacity: collapse }]}>Documents</Text>
+          <Pressable accessibilityLabel="Settings" hitSlop={6} onPress={() => { tap(); router.push("/settings"); }}><Glass style={st.glassBtn}><Icon name="settings" size={19} color={c.text} /></Glass></Pressable>
+        </View>
+      </View>
 
       <TopScrim />
 
@@ -133,6 +140,9 @@ export default function DocumentsHome() {
 }
 
 const st = StyleSheet.create({
+  bar: { position: "absolute", top: 0, left: 0, right: 0 },
+  barRow: { height: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  barTitle: { position: "absolute", left: 0, right: 0, textAlign: "center", fontSize: 17, fontWeight: "600", letterSpacing: -0.4 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   nominee: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16, minHeight: 68 },
