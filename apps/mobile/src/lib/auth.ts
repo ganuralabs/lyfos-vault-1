@@ -74,3 +74,19 @@ function requireSupabase() {
 }
 
 export { ensureDeviceToken, getDeviceToken, isSupabaseConfigured };
+
+// Mobile number + OTP. Needs an SMS provider configured in Supabase
+// (Auth > Providers > Phone). Until then these calls return an error that
+// the sign-in screen shows in plain words.
+export async function requestPhoneOtp(phone: string) {
+  const sb = requireSupabase();
+  const { error } = await sb.auth.signInWithOtp({ phone, options: { shouldCreateUser: true, channel: "sms" } });
+  if (error) throw error;
+}
+
+export async function verifyPhoneOtp(phone: string, token: string) {
+  const sb = requireSupabase();
+  const { data, error } = await sb.auth.verifyOtp({ phone, token, type: "sms" });
+  if (error) throw error;
+  return data;
+}

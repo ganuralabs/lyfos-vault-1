@@ -26,11 +26,12 @@ export default function TabsLayout() {
   const { c } = useTheme();
   if (!unlocked) return null;
   return (
-    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }} tabBar={(p) => <FloatingTabBar {...p} />}>
+    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }} tabBar={() => null}>
+      {/* v1 is documents + nominee only. The other tabs stay in the code, unreachable. */}
       <Tabs.Screen name="home" />
-      <Tabs.Screen name="vault" />
-      <Tabs.Screen name="wealth" />
-      <Tabs.Screen name="circle" />
+      <Tabs.Screen name="vault" options={{ href: null }} />
+      <Tabs.Screen name="wealth" options={{ href: null }} />
+      <Tabs.Screen name="circle" options={{ href: null }} />
     </Tabs>
   );
 }
