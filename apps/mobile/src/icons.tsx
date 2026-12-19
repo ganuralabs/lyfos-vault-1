@@ -9,7 +9,7 @@ export type IconName =
   | "home" | "vault" | "wealth" | "circle" | "plus" | "search" | "settings" | "lock" | "unlock"
   | "chevronLeft" | "chevronRight" | "chevronDown" | "close" | "check" | "copy" | "eye" | "eyeOff"
   | "faceid" | "key" | "identity" | "money" | "access" | "insurance" | "documents" | "emergency"
-  | "shield" | "person" | "bell" | "trash" | "edit" | "sparkle" | "arrowUp" | "arrowDown" | "cloud" | "device" | "info"
+  | "shield" | "person" | "bell" | "trash" | "edit" | "sparkle" | "arrowUp" | "arrowRight" | "arrowDown" | "cloud" | "device" | "info"
   | "bank" | "card" | "pin" | "mail" | "password";
 
 export function Icon({ name, size = 22, color = "#17150F", style, strokeWidth = 1.6 }: { name: IconName; size?: number; color?: string; style?: ViewStyle; strokeWidth?: number }) {
@@ -52,6 +52,7 @@ export function Icon({ name, size = 22, color = "#17150F", style, strokeWidth = 
       case "trash": return <><Path d="M4.5 7h15M9.5 7V5h5v2M6.5 7l.8 12a1.6 1.6 0 0 0 1.6 1.5h6.2a1.6 1.6 0 0 0 1.6-1.5l.8-12" {...p} /></>;
       case "edit": return <><Path d="M14.5 5.5 18.5 9.5 9 19H5v-4l9.5-9.5Z" {...p} /></>;
       case "sparkle": return <Path d="M12 3.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5Z" {...p} />;
+      case "arrowRight": return <Path d="M5 12h14M13 6l6 6-6 6" {...p} />;
       case "arrowUp": return <Path d="M12 19V5M6 11l6-6 6 6" {...p} />;
       case "arrowDown": return <Path d="M12 5v14M6 13l6 6 6-6" {...p} />;
       case "cloud": return <Path d="M7.5 18.5a4 4 0 0 1-.4-8 5.5 5.5 0 0 1 10.6 1.5 3.3 3.3 0 0 1-.7 6.5H7.5Z" {...p} />;

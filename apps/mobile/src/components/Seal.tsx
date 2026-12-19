@@ -7,7 +7,7 @@
 
 import React, { useEffect } from "react";
 import { View, Text, ViewStyle } from "react-native";
-import Svg, { Circle, G } from "react-native-svg";
+import Svg, { Circle, G, Defs, RadialGradient, Stop } from "react-native-svg";
 import Animated, {
   Easing, cancelAnimation, useAnimatedProps, useSharedValue, withDelay, withRepeat, withSequence, withTiming, withSpring
 } from "react-native-reanimated";
@@ -89,6 +89,8 @@ export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "o
   // t runs on the UI thread, so the arcs keep moving while the JS thread is
   // busy deriving the key (Argon2id blocks JS for seconds).
   const t = useSharedValue(0);
+  // Idle sweep: one bright arc travels the ring slowly, so the door feels alive.
+  const sweep = useSharedValue(-10);
   const reduced = useReducedMotion();
   const focused = useScreenFocused();
   // Infinite loops only run while the screen is focused and motion is allowed,
@@ -103,6 +105,14 @@ export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "o
     ), -1);
     return () => cancelAnimation(breath);
   }, [loops]);
+
+  useEffect(() => {
+    if (phase !== "idle" || !focused) { cancelAnimation(sweep); sweep.value = reduced && phase === "idle" ? 0.5 : -10; return; }
+    if (reduced) { sweep.value = 0.5; return; }
+    sweep.value = 0;
+    sweep.value = withRepeat(withTiming(6, { duration: 9000, easing: Easing.linear }), -1);
+    return () => cancelAnimation(sweep);
+  }, [phase, reduced, focused]);
 
   useEffect(() => {
     if (reduced || !focused) {
@@ -126,24 +136,36 @@ export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "o
     return () => cancelAnimation(t);
   }, [phase, reduced, focused]);
 
-  const haloProps = useAnimatedProps(() => ({ opacity: 0.03 + breath.value * 0.05, r: r * (0.62 + breath.value * 0.03) }));
+  const haloProps = useAnimatedProps(() => ({ opacity: 0.02 + breath.value * 0.04, r: r * (0.5 + breath.value * 0.04) }));
 
   const tint = phase === "error" ? c.nightRed : phase === "open" ? c.greenBright : c.nightText;
 
+  const glow = size * 2.2;
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={glow} height={glow} style={{ position: "absolute" }} pointerEvents="none">
+        <Defs>
+          <RadialGradient id="lockGlow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={phase === "open" ? c.greenBright : "#F3E6C8"} stopOpacity={phase === "open" ? 0.22 : 0.13} />
+            <Stop offset="0.55" stopColor={phase === "open" ? c.greenBright : "#F3E6C8"} stopOpacity={0.04} />
+            <Stop offset="1" stopColor="#F3E6C8" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx={glow / 2} cy={glow / 2} r={glow / 2} fill="url(#lockGlow)" />
+      </Svg>
       <Svg width={size} height={size} style={{ position: "absolute" }}>
+        <Circle cx={cx} cy={cx} r={r - width * 3.2} stroke={c.nightLine} strokeWidth={1} fill="none" />
         <ACircle cx={cx} cy={cx} fill={c.nightText} animatedProps={haloProps} />
         {Array.from({ length: SEGMENTS }).map((_, i) => (
-          <LockArc key={i} index={i} r={r} cx={cx} width={width} color={tint} t={t} />
+          <LockArc key={i} index={i} r={r} cx={cx} width={width} color={tint} t={t} sweep={sweep} />
         ))}
       </Svg>
-      <LyfosGlyph size={size * 0.26} color={phase === "open" ? c.greenBright : c.nightText} open={phase === "open"} />
+      <LyfosGlyph size={size * 0.32} color={phase === "open" ? c.greenBright : c.nightText} open={phase === "open"} />
     </View>
   );
 }
 
-function LockArc({ index, r, cx, width, color, t }: { index: number; r: number; cx: number; width: number; color: string; t: { value: number } }) {
+function LockArc({ index, r, cx, width, color, t, sweep }: { index: number; r: number; cx: number; width: number; color: string; t: { value: number }; sweep: { value: number } }) {
   const { c } = useTheme();
   const circ = 2 * Math.PI * r;
   const segLen = (circ / SEGMENTS) - (circ * GAP_DEG / 360);
@@ -152,10 +174,17 @@ function LockArc({ index, r, cx, width, color, t }: { index: number; r: number; 
     const k = 1 - Math.pow(1 - raw, 3); // ease-out per arc
     return { strokeDasharray: [segLen * k, circ], strokeOpacity: k > 0.02 ? 1 : 0 };
   });
+  const idleProps = useAnimatedProps(() => {
+    const x = (((sweep.value - index) % SEGMENTS) + SEGMENTS) % SEGMENTS;
+    const d = Math.min(x, SEGMENTS - x); // circular distance
+    const k = Math.max(0, 1 - d / 1.7);
+    return { strokeOpacity: sweep.value < -5 ? 0 : k * k * 0.9 };
+  });
   const rotation = -90 + (index * 360) / SEGMENTS + GAP_DEG / 2;
   return (
     <G rotation={rotation} origin={`${cx}, ${cx}`}>
-      <Circle cx={cx} cy={cx} r={r} stroke={c.nightLine} strokeWidth={width} fill="none" strokeDasharray={[segLen, circ]} strokeLinecap="round" />
+      <Circle cx={cx} cy={cx} r={r} stroke={c.nightText} strokeOpacity={0.2} strokeWidth={width} fill="none" strokeDasharray={[segLen, circ]} strokeLinecap="round" />
+      <ACircle cx={cx} cy={cx} r={r} stroke={c.nightText} strokeWidth={width} fill="none" strokeDasharray={[segLen, circ]} strokeLinecap="round" animatedProps={idleProps} />
       <ACircle cx={cx} cy={cx} r={r} stroke={color} strokeWidth={width} fill="none" strokeLinecap="round" animatedProps={props} />
     </G>
   );
