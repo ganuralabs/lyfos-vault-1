@@ -1,17 +1,17 @@
-apply plugin: 'com.android.library'
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
 
 group = 'expo.modules.lyfoskdf'
 version = '1.0.0'
 
-def expoModulesCorePlugin = new File(project(":expo-modules-core").projectDir.absolutePath, "ExpoModulesCorePlugin.gradle")
-apply from: expoModulesCorePlugin
-applyKotlinExpoModulesCorePlugin()
-useCoreDependencies()
-useExpoPublishing()
-
 android {
   namespace "expo.modules.lyfoskdf"
-  defaultConfig { versionCode 1; versionName "1.0.0" }
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
 }
 
 dependencies {
