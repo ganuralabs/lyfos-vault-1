@@ -122,6 +122,8 @@ Add to the Play declaration notes: vault content is end-to-end encrypted on the 
 
 The old draft said `ITSAppUsesNonExemptEncryption = NO`. That answer is probably wrong. The app implements its own encryption of user data (AES-256-GCM, X25519, Argon2id, SHA-256, Shamir secret sharing) beyond what the operating system and HTTPS provide. Apple's questions treat that as encryption that is not exempt.
 
+Draft answer (Ramalingam, 2026-12-19): the app **uses encryption**, and **only standard, published algorithms** (no proprietary or custom ciphers). Algorithms found in the code (apps/mobile/src/lib/crypto.ts and the web equivalents): AES-256-GCM (@noble/ciphers), X25519 + XSalsa20-Poly1305 NaCl box (tweetnacl), Argon2id (@noble/hashes and the native lyfos-kdf module), PBKDF2-SHA256 (iOS native), SHA-256, BIP39 recovery phrases (@scure/bip39) and Shamir secret sharing (secrets.js-grempe); transport is HTTPS/TLS from the OS. The "standard algorithms in addition to the operating system's" option applies. Whether that counts as exempt or needs the annual self-classification report depends on Apple's current questionnaire wording and US/French rules; a human confirms it in App Store Connect when the account exists. Until then `app.json` keeps `ITSAppUsesNonExemptEncryption: false` as a placeholder that must NOT be uploaded as is.
+
 Recommended answers (to be confirmed by a human):
 - "Does your app use encryption?" Yes.
 - "Exempt?": the standard-algorithms question leads to "No, not exempt" because of the app's own crypto. Expect to set `ITSAppUsesNonExemptEncryption` = true and answer the follow-ups, not false.
