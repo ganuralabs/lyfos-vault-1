@@ -63,7 +63,7 @@ export default function SignIn() {
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
             <LockSeal phase={busy ? "working" : "idle"} size={kb ? 96 : 176} />
             <Text style={[st.title, kb && { fontSize: 30, lineHeight: 34, marginTop: 18 }]} maxFontSizeMultiplier={1.2}>
-              {step === "phone" ? (kb ? "Your mobile number" : "Keep what matters.\nPass it on.") : "Enter the code"}
+              {step === "phone" ? (kb ? "Your Mobile Number" : "Keep What Matters.\nPass It On.") : "Enter the Code"}
             </Text>
             {!kb || step === "code" ? (
               <Text style={st.sub} maxFontSizeMultiplier={1.2}>
@@ -115,9 +115,9 @@ export default function SignIn() {
 const st = StyleSheet.create({
   top: { height: 52, alignItems: "center", justifyContent: "center" },
   back: { position: "absolute", left: -10, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  brand: { fontFamily: fonts.serifMedium, fontSize: 20, letterSpacing: 0.2, color: colors.nightText2 },
-  title: { fontFamily: fonts.serifLight, fontSize: 40, lineHeight: 44, letterSpacing: -0.8, color: colors.nightText, marginTop: 34, textAlign: "center" },
-  sub: { fontFamily: fonts.serifItalic, fontSize: 18, lineHeight: 25, color: colors.nightText2, marginTop: 14, textAlign: "center", maxWidth: 300 },
+  brand: { fontSize: 17, fontWeight: "600", letterSpacing: -0.4, color: colors.nightText2 },
+  title: { fontSize: 34, lineHeight: 41, fontWeight: "700", letterSpacing: 0.37, color: colors.nightText, marginTop: 34, textAlign: "center" },
+  sub: { fontSize: 17, lineHeight: 22, letterSpacing: -0.4, color: colors.nightText2, marginTop: 14, textAlign: "center", maxWidth: 300 },
   field: { flexDirection: "row", alignItems: "center", borderRadius: 32, borderWidth: 1, borderColor: colors.nightLine, backgroundColor: colors.nightField, minHeight: 64, paddingRight: 8 },
   cc: { color: colors.nightText, fontSize: 18, paddingLeft: 24, letterSpacing: -0.2 },
   sep: { width: StyleSheet.hairlineWidth, height: 26, backgroundColor: colors.nightLine, marginLeft: 14 },
@@ -127,7 +127,7 @@ const st = StyleSheet.create({
   cells: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   cell: { flex: 1, height: 64, borderRadius: 16, borderWidth: 1, borderColor: colors.nightLine, backgroundColor: colors.nightField, alignItems: "center", justifyContent: "center" },
   cellOn: { borderColor: colors.nightText2 },
-  cellT: { fontFamily: fonts.serifMedium, fontSize: 28, color: colors.nightText },
+  cellT: { fontSize: 28, fontWeight: "600", color: colors.nightText },
   hidden: { position: "absolute", opacity: 0, width: 1, height: 1 },
   error: { color: "#E0857C", fontSize: 14, minHeight: 20, marginTop: 10, marginLeft: 8 },
   links: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 8, minHeight: 44, alignItems: "center" },

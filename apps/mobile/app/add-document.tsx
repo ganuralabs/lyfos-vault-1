@@ -15,6 +15,7 @@ import { Txt, PrimaryButton, tap, thud, success } from "../src/ui";
 import { fonts, gutterFor } from "../src/theme";
 import { useTheme } from "../src/ThemeContext";
 import { LockSeal } from "../src/components/Seal";
+import { Glass } from "../src/components/Glass";
 
 type Picked = { uri: string; name: string; isImage: boolean };
 const KINDS: { id: string; label: string }[] = [
@@ -102,7 +103,7 @@ export default function AddDocument() {
           <LockSeal phase={phase} size={228} />
           {picked?.isImage ? <Image source={{ uri: picked.uri }} style={st.sealThumb} /> : null}
         </View>
-        <Text style={[st.sealTitle, { color: c.nightText }]}>{phase === "open" ? "Sealed." : "Sealing"}</Text>
+        <Text style={[st.sealTitle, { color: c.nightText }]}>{phase === "open" ? "Sealed." : "Sealing…"}</Text>
         <Text style={[st.sealSub, { color: c.nightText2 }]}>
           {phase === "open" ? `Only you${share && first ? ` and ${first}, when the time comes,` : ""} can open it.` : "Locking it on this phone."}
         </Text>
@@ -123,12 +124,12 @@ export default function AddDocument() {
 
           {step === "choose" ? (
             <>
-              <Txt variant="title1" style={{ marginTop: 10 }} accessibilityRole="header">Add a document</Txt>
-              <Txt variant="italic" style={{ color: c.text2, marginTop: 8 }}>Choose how to bring it in.</Txt>
+              <Txt variant="title1" style={{ marginTop: 6 }} accessibilityRole="header">Add Document</Txt>
+              <Txt variant="body" style={{ color: c.text2, marginTop: 2, fontSize: 15 }}>Choose how to bring it in.</Txt>
               <View style={{ gap: 12, marginTop: 36 }}>
-                <Way icon="documents" title="Scan with camera" sub="The clearest way for paper" onPress={camera} big />
-                <Way icon="sparkle" title="Choose a photo" sub="From your library" onPress={photo} />
-                <Way icon="cloud" title="Choose a file" sub="PDF or image from Files" onPress={file} />
+                <Way icon="documents" title="Scan with Camera" sub="The clearest way for paper" onPress={camera} big />
+                <Way icon="sparkle" title="Choose a Photo" sub="From your library" onPress={photo} />
+                <Way icon="cloud" title="Choose a File" sub="PDF or image from Files" onPress={file} />
               </View>
               {error ? <Text style={[st.err, { color: c.redInk }]} accessibilityLiveRegion="polite">{error}</Text> : null}
               <View style={st.note}>
@@ -138,11 +139,11 @@ export default function AddDocument() {
             </>
           ) : (
             <>
-              <Txt variant="title1" style={{ marginTop: 10 }} accessibilityRole="header">Name it</Txt>
+              <Txt variant="title1" style={{ marginTop: 6 }} accessibilityRole="header">Name It</Txt>
               <View style={[st.preview, { backgroundColor: c.surface, borderColor: c.hairline }]}>
                 {picked?.isImage ? <Image source={{ uri: picked.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Icon name="documents" size={40} color={c.text3} />}
               </View>
-              <TextInput value={title} onChangeText={setTitle} placeholder="Passport" placeholderTextColor={c.placeholder} autoFocus={false}
+              <TextInput value={title} onChangeText={setTitle} placeholder="Document name" placeholderTextColor={c.placeholder} autoFocus={false}
                 style={[st.name, { color: c.text, borderColor: c.hairline }]} returnKeyType="done" accessibilityLabel="Document name" />
               <View style={st.kinds}>
                 {KINDS.map((k) => (
@@ -161,7 +162,7 @@ export default function AddDocument() {
                 <View style={[st.sw, { backgroundColor: share ? c.green : c.bgDeep }]}><View style={[st.knob, share && { alignSelf: "flex-end" }]} /></View>
               </Pressable>
               {error ? <Text style={[st.err, { color: c.redInk }]}>{error}</Text> : null}
-              <PrimaryButton label="Seal it" icon="lock" onPress={seal} disabled={!title.trim()} style={{ marginTop: 28 }} />
+              <PrimaryButton label="Seal It" icon="lock" onPress={seal} disabled={!title.trim()} style={{ marginTop: 28 }} />
             </>
           )}
         </ScrollView>
@@ -177,7 +178,7 @@ function Way({ icon, title, sub, onPress, big }: { icon: IconName; title: string
       style={({ pressed }) => [st.way, { backgroundColor: big ? c.inkBtn : c.surface, borderColor: c.hairline, minHeight: big ? 108 : 76 }, pressed && { transform: [{ scale: 0.98 }] }]}>
       <View style={[st.wayIcon, { backgroundColor: big ? "rgba(255,255,255,0.12)" : c.bgDeep }]}><Icon name={icon} size={24} color={big ? c.onInk : c.text} /></View>
       <View style={{ flex: 1 }}>
-        <Text style={[st.wayT, { color: big ? c.onInk : c.text, fontSize: big ? 22 : 19 }]}>{title}</Text>
+        <Text style={[st.wayT, { color: big ? c.onInk : c.text, fontSize: big ? 20 : 17 }]}>{title}</Text>
         <Text style={[st.wayS, { color: big ? "rgba(255,255,255,0.6)" : c.text2 }]}>{sub}</Text>
       </View>
       <Icon name="chevronRight" size={18} color={big ? "rgba(255,255,255,0.5)" : c.textFaint} />
@@ -189,14 +190,14 @@ const st = StyleSheet.create({
   fill: { flex: 1 },
   bar: { height: 48, justifyContent: "center" },
   barBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -10 },
-  way: { flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 20 },
+  way: { flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 22, borderWidth: 0, paddingHorizontal: 18 },
   wayIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  wayT: { fontFamily: fonts.serifMedium, letterSpacing: -0.3 },
+  wayT: { fontWeight: "600", letterSpacing: -0.4 },
   wayS: { fontSize: 14, marginTop: 2 },
   note: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 28 },
   err: { fontSize: 14, marginTop: 16 },
   preview: { height: 200, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, marginTop: 20, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  name: { fontFamily: fonts.serifMedium, fontSize: 28, letterSpacing: -0.5, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 14, marginTop: 20 },
+  name: { fontSize: 22, fontWeight: "600", letterSpacing: 0.35, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 14, marginTop: 20 },
   kinds: { flexDirection: "row", gap: 8, marginTop: 20, flexWrap: "wrap" },
   kind: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   kindT: { fontSize: 15, fontWeight: "500" },
@@ -204,6 +205,6 @@ const st = StyleSheet.create({
   sw: { width: 52, height: 32, borderRadius: 16, padding: 3, justifyContent: "center" },
   knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: "#fff" },
   sealThumb: { position: "absolute", left: 114 - 22, top: 114 - 22 + 0, width: 0, height: 0 },
-  sealTitle: { fontFamily: fonts.serifLight, fontSize: 44, letterSpacing: -1, marginTop: 40 },
-  sealSub: { fontFamily: fonts.serifItalic, fontSize: 18, marginTop: 12, textAlign: "center", maxWidth: 280, lineHeight: 25 }
+  sealTitle: { fontSize: 34, fontWeight: "700", letterSpacing: 0.37, marginTop: 40 },
+  sealSub: { fontSize: 17, marginTop: 10, textAlign: "center", maxWidth: 290, lineHeight: 22, letterSpacing: -0.4 }
 });

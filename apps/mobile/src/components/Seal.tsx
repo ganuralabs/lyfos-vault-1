@@ -146,9 +146,9 @@ export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "o
       <Svg width={glow} height={glow} style={{ position: "absolute" }} pointerEvents="none">
         <Defs>
           <RadialGradient id="lockGlow" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={phase === "open" ? c.greenBright : "#F3E6C8"} stopOpacity={phase === "open" ? 0.22 : 0.13} />
-            <Stop offset="0.55" stopColor={phase === "open" ? c.greenBright : "#F3E6C8"} stopOpacity={0.04} />
-            <Stop offset="1" stopColor="#F3E6C8" stopOpacity={0} />
+            <Stop offset="0" stopColor={phase === "open" ? c.greenBright : "#9FE8D6"} stopOpacity={phase === "open" ? 0.22 : 0.13} />
+            <Stop offset="0.55" stopColor={phase === "open" ? c.greenBright : "#9FE8D6"} stopOpacity={0.04} />
+            <Stop offset="1" stopColor="#9FE8D6" stopOpacity={0} />
           </RadialGradient>
         </Defs>
         <Circle cx={glow / 2} cy={glow / 2} r={glow / 2} fill="url(#lockGlow)" />

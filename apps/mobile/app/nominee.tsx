@@ -55,7 +55,7 @@ export default function NomineeScreen() {
             <Pressable hitSlop={12} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" style={st.barBtn}><Icon name="close" size={22} color={c.text} /></Pressable>
           </View>
 
-          <Txt variant="title1" style={{ marginTop: 6 }} accessibilityRole="header">{list.length ? "Your nominee" : "Choose a nominee"}</Txt>
+          <Txt variant="title1" style={{ marginTop: 6 }} accessibilityRole="header">{list.length ? "Nominee" : "Choose a Nominee"}</Txt>
           <Text style={[st.promise, { color: c.text }]}>
             If something happens to you, {first ? first : "your nominee"} receives {docs === 1 ? "this document" : `these ${docs} documents`}.
           </Text>
@@ -86,16 +86,16 @@ export default function NomineeScreen() {
                   </Pressable>
                 ))}
               </View>
-              <PrimaryButton label="Add nominee" onPress={add} disabled={!ok} />
+              <PrimaryButton label="Add Nominee" onPress={add} disabled={!ok} />
               <Txt variant="footnote" style={{ color: c.text3 }}>We'll text them an invite to install Lyfos. Nothing is shared until you choose documents.</Txt>
             </View>
           ) : (
             <Pressable onPress={() => { tap(); setAdding(true); }} accessibilityRole="button" style={[st.addRow, { borderColor: c.hairline }]}>
-              <Icon name="plus" size={18} color={c.text} /><Text style={[st.addT, { color: c.text }]}>Add another nominee</Text>
+              <Icon name="plus" size={18} color={c.text} /><Text style={[st.addT, { color: c.text }]}>Add Another Nominee</Text>
             </Pressable>
           )}
 
-          <Txt variant="caption" style={{ marginTop: 44, marginBottom: 6 }}>How it works</Txt>
+          <Txt variant="caption" style={{ marginTop: 40, marginBottom: 6 }}>How It Works</Txt>
           {[
             ["We check in with you.", "A gentle reminder now and then, so we know you're well."],
             ["If you stop answering.", "After a long silence and many reminders, we begin. You can stop it by opening the app."],
@@ -122,10 +122,10 @@ export default function NomineeScreen() {
 const st = StyleSheet.create({
   bar: { height: 48, justifyContent: "center" },
   barBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -10 },
-  promise: { fontFamily: fonts.serifItalic, fontSize: 22, lineHeight: 30, marginTop: 14, letterSpacing: -0.2 },
-  person: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, padding: 14, marginTop: 28, minHeight: 72 },
+  promise: { fontSize: 20, lineHeight: 26, fontWeight: "500", marginTop: 10, letterSpacing: -0.45 },
+  person: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 22, borderWidth: 0, padding: 14, marginTop: 24, minHeight: 72 },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  avatarT: { fontFamily: fonts.serifMedium, fontSize: 21 },
+  avatarT: { fontSize: 20, fontWeight: "600" },
   chip: { paddingHorizontal: 10, minHeight: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   chipT: { fontSize: 12, fontWeight: "600" },
   input: { minHeight: 56, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 18, fontSize: 17 },

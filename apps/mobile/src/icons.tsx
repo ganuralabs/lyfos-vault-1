@@ -3,7 +3,8 @@
 
 import React from "react";
 import Svg, { Path, Circle, Rect } from "react-native-svg";
-import { ViewStyle } from "react-native";
+import { ViewStyle, Platform } from "react-native";
+import { SymbolView } from "expo-symbols";
 
 export type IconName =
   | "home" | "vault" | "wealth" | "circle" | "plus" | "search" | "settings" | "lock" | "unlock"
@@ -12,7 +13,20 @@ export type IconName =
   | "shield" | "person" | "bell" | "trash" | "edit" | "sparkle" | "arrowUp" | "arrowRight" | "arrowDown" | "cloud" | "device" | "info"
   | "bank" | "card" | "pin" | "mail" | "password";
 
+const SF: Partial<Record<IconName, string>> = {
+  home: "house", vault: "lock.rectangle.stack", lock: "lock.fill", unlock: "lock.open.fill", plus: "plus", close: "xmark",
+  chevronLeft: "chevron.left", chevronRight: "chevron.right", chevronDown: "chevron.down", settings: "gearshape",
+  person: "person.fill", documents: "doc.text", key: "key.fill", faceid: "faceid", eye: "eye", eyeOff: "eye.slash",
+  check: "checkmark", copy: "doc.on.doc", shield: "checkmark.shield.fill", trash: "trash", edit: "pencil", cloud: "icloud",
+  arrowRight: "arrow.right", arrowUp: "arrow.up", arrowDown: "arrow.down", identity: "person.text.rectangle", bank: "building.columns",
+  card: "creditcard", insurance: "umbrella", info: "info.circle", mail: "envelope", bell: "bell", sparkle: "photo",
+  search: "magnifyingglass", emergency: "exclamationmark.circle", money: "banknote", access: "lock.shield", password: "key", pin: "number.square", device: "iphone", wealth: "chart.line.uptrend.xyaxis", circle: "person.3"
+};
+
 export function Icon({ name, size = 22, color = "#17150F", style, strokeWidth = 1.6 }: { name: IconName; size?: number; color?: string; style?: ViewStyle; strokeWidth?: number }) {
+  if (Platform.OS === "ios" && SF[name]) {
+    return <SymbolView name={SF[name] as any} size={size} tintColor={color} weight={strokeWidth > 1.7 ? "semibold" : "medium"} resizeMode="scaleAspectFit" style={[{ width: size, height: size }, style as any]} />;
+  }
   const p = { stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
   const body = (() => {
     switch (name) {

@@ -15,41 +15,41 @@ export type Scheme = "light" | "dark";
 // handoff). `nightText3` keeps its current 0.52 alpha (more legible than the
 // spec's 0.50); `nightFaint` is a dimmer value for non-text only.
 const night = {
-  night:      "#0F0E0B",
-  night2:     "#1A1813",
-  nightText:  "#F3F0E8",
-  nightText2: "rgba(243,240,232,0.56)",
-  nightText3: "rgba(243,240,232,0.52)",
+  night:      "#000000",
+  night2:     "#1C1C1E",
+  nightText:  "#FFFFFF",
+  nightText2: "rgba(235,235,245,0.62)",
+  nightText3: "rgba(235,235,245,0.55)",
   nightFaint: "rgba(243,240,232,0.40)",
-  nightLine:  "rgba(243,240,232,0.12)",
-  nightField: "rgba(243,240,232,0.06)",
+  nightLine:  "rgba(235,235,245,0.16)",
+  nightField: "rgba(120,120,128,0.24)",
   nightRed:   "#E0857C"
 };
 
 const light = {
   // Ground
-  bg:         "#F5F3EE",   // warm paper
-  bgDeep:     "#ECE9E1",   // pressed / inset paper
+  bg:         "#F2F2F7",   // warm paper
+  bgDeep:     "#E5E5EA",   // pressed / inset paper
   surface:    "#FFFFFF",
-  surfaceAlt: "#FBFAF7",
+  surfaceAlt: "#F9F9FB",
   surfaceHi:  "#FFFFFF",   // raised slip, sheets
 
   // Ink
-  text:       "#17150F",
-  text2:      "#5F5B52",
-  text3:      "#6A655A",   // lowest colour allowed for readable text
-  textFaint:  "#8A8478",   // NON-TEXT only: chevrons, handles, unlit icons
-  placeholder:"#6A655A",
-  divider:    "rgba(23,21,15,0.08)",
-  divider2:   "rgba(23,21,15,0.05)",
-  hairline:   "rgba(23,21,15,0.10)",
-  track:      "#ECE9E1",   // unlit arc, empty orbit (decorative)
+  text:       "#000000",
+  text2:      "#4A4A50",
+  text3:      "#626266",   // lowest colour allowed for readable text
+  textFaint:  "#807F85",   // NON-TEXT only: chevrons, handles, unlit icons
+  placeholder:"#626266",
+  divider:    "rgba(60,60,67,0.18)",
+  divider2:   "rgba(60,60,67,0.10)",
+  hairline:   "rgba(60,60,67,0.16)",
+  track:      "#E5E5EA",   // unlit arc, empty orbit (decorative)
 
   // Meaning
-  green:      "#1E7A4E",   // protected — the only accent
-  greenBright:"#2E9A64",
-  greenSoft:  "rgba(30,122,78,0.09)",
-  greenInk:   "#165C3B",
+  green:      "#0A6B5B",   // protected — the only accent
+  greenBright:"#16856F",
+  greenSoft:  "rgba(10,107,91,0.10)",
+  greenInk:   "#07503F",
   amber:      "#B47A1E",   // review (shape / dot only in light)
   amberSoft:  "rgba(180,122,30,0.10)",
   amberInk:   "#7E5413",
@@ -61,49 +61,49 @@ const light = {
   // Tinted card washes (Card tone="amber" | "danger" | "success")
   washAmber:  "#FBF5EA",
   washRed:    "#FAEFED",
-  washGreen:  "#EEF5F0",
+  washGreen:  "#E7F3F0",
   borderAmber:"rgba(180,122,30,0.25)",
   borderRed:  "rgba(178,67,58,0.22)",
   borderGreen:"rgba(30,122,78,0.22)",
 
   // Primary button + the Next-step slip
-  inkBtn:     "#17150F",
-  inkBtnHover:"#000000",
-  inkOff:     "#ECE9E1",   // disabled ink button fill (text = text3)
+  inkBtn:     "#075A4B",
+  inkBtnHover:"#07503F",
+  inkOff:     "#E5E5EA",   // disabled ink button fill (text = text3)
   onInk:      "#FFFFFF",
-  slip:       "#0F0E0B",
-  onSlip:     "#F3F0E8",
-  onSlip2:    "rgba(243,240,232,0.56)",
+  slip:       "#0A3D35",
+  onSlip:     "#FFFFFF",
+  onSlip2:    "rgba(255,255,255,0.65)",
 
   // Chrome (tab bar, top scrim) over BlurView
-  chrome:     "rgba(251,250,247,0.72)",
-  scrimTop:   "rgba(245,243,238,0.94)",
-  scrimClear: "rgba(245,243,238,0)",
+  chrome:     "rgba(249,249,251,0.72)",
+  scrimTop:   "rgba(242,242,247,0.94)",
+  scrimClear: "rgba(242,242,247,0)",
 
   ...night
 };
 
 const dark: typeof light = {
-  bg:         "#0F0E0B",
-  bgDeep:     "#080806",
-  surface:    "#1A1813",
-  surfaceAlt: "#14130F",
-  surfaceHi:  "#24211A",
+  bg:         "#000000",
+  bgDeep:     "#000000",
+  surface:    "#1C1C1E",
+  surfaceAlt: "#161618",
+  surfaceHi:  "#2C2C2E",
 
-  text:       "#F3F0E8",
-  text2:      "#A9A69E",
-  text3:      "#928D82",
-  textFaint:  "#6F6A5F",
-  placeholder:"#928D82",
-  divider:    "rgba(243,240,232,0.08)",
-  divider2:   "rgba(243,240,232,0.05)",
-  hairline:   "rgba(243,240,232,0.12)",
-  track:      "#26231C",
+  text:       "#FFFFFF",
+  text2:      "#B4B4BA",
+  text3:      "#98989F",
+  textFaint:  "#707076",
+  placeholder:"#98989F",
+  divider:    "rgba(84,84,88,0.55)",
+  divider2:   "rgba(84,84,88,0.35)",
+  hairline:   "rgba(84,84,88,0.5)",
+  track:      "#2C2C2E",
 
-  green:      "#3DAE76",
-  greenBright:"#4CC48A",
-  greenSoft:  "rgba(61,174,118,0.14)",
-  greenInk:   "#7FD3A5",
+  green:      "#2FB89C",
+  greenBright:"#3FD1B2",
+  greenSoft:  "rgba(47,184,156,0.16)",
+  greenInk:   "#7FE3CC",
   amber:      "#D69A3E",
   amberSoft:  "rgba(214,154,62,0.14)",
   amberInk:   "#E8B560",
@@ -114,22 +114,22 @@ const dark: typeof light = {
 
   washAmber:  "#241D10",
   washRed:    "#271613",
-  washGreen:  "#12201A",
+  washGreen:  "#0F2622",
   borderAmber:"rgba(214,154,62,0.30)",
   borderRed:  "rgba(224,133,124,0.30)",
   borderGreen:"rgba(61,174,118,0.30)",
 
-  inkBtn:     "#F3F0E8",
-  inkBtnHover:"#FFFFFF",
-  inkOff:     "#24211A",
-  onInk:      "#0F0E0B",
-  slip:       "#F3F0E8",   // dark theme's one bright object
-  onSlip:     "#17150F",
-  onSlip2:    "#5F5B52",
+  inkBtn:     "#52D3B8",
+  inkBtnHover:"#3FD1B2",
+  inkOff:     "#2C2C2E",
+  onInk:      "#00241D",
+  slip:       "#12332D",   // dark theme's one bright object
+  onSlip:     "#FFFFFF",
+  onSlip2:    "rgba(255,255,255,0.65)",
 
-  chrome:     "rgba(26,24,19,0.78)",
-  scrimTop:   "rgba(15,14,11,0.94)",
-  scrimClear: "rgba(15,14,11,0)",
+  chrome:     "rgba(28,28,30,0.78)",
+  scrimTop:   "rgba(0,0,0,0.94)",
+  scrimClear: "rgba(0,0,0,0)",
 
   ...night
 };
@@ -144,24 +144,23 @@ export const palettes: Record<Scheme, Palette> = { light: withLegacy(light), dar
 export const colors: Palette = palettes.light;
 
 export const fonts = {
-  serif: "Newsreader_400Regular",
-  serifLight: "Newsreader_300Light",
-  serifMedium: "Newsreader_500Medium",
-  serifItalic: "Newsreader_400Regular_Italic"
+  serif: "System",
+  serifLight: "System",
+  serifMedium: "System",
+  serifItalic: "System"
 };
 
 // One scale for the whole app. Screens never invent sizes.
 export const type = {
-  numeral:    { fontFamily: "Newsreader_300Light",   fontSize: 54, lineHeight: 60, letterSpacing: -1.6 },
-  largeTitle: { fontFamily: "Newsreader_400Regular", fontSize: 38, lineHeight: 43, letterSpacing: -1.0 },
-  title1:     { fontFamily: "Newsreader_400Regular", fontSize: 32, lineHeight: 37, letterSpacing: -0.7 },
-  title2:     { fontFamily: "Newsreader_400Regular", fontSize: 26, lineHeight: 31, letterSpacing: -0.45 },
-  title3:     { fontFamily: "Newsreader_500Medium",  fontSize: 21, lineHeight: 26, letterSpacing: -0.3 },
-  italic:     { fontFamily: "Newsreader_400Regular_Italic", fontSize: 19, lineHeight: 24, letterSpacing: -0.2 },
-  // Added by the "Folio and Seal" direction
-  folio:      { fontFamily: "Newsreader_400Regular", fontSize: 20, lineHeight: 25, letterSpacing: -0.3 },
-  numeralM:   { fontFamily: "Newsreader_300Light",   fontSize: 34, lineHeight: 38, letterSpacing: -1.0, fontVariant: ["tabular-nums" as const] },
-  areaTitle:  { fontFamily: "Newsreader_400Regular", fontSize: 26, lineHeight: 31, letterSpacing: -0.45 },
+  numeral:    { fontSize: 54, lineHeight: 60, letterSpacing: 0.3, fontWeight: "300" as const },
+  largeTitle: { fontSize: 34, lineHeight: 41, letterSpacing: 0.37, fontWeight: "700" as const },
+  title1:     { fontSize: 34, lineHeight: 41, letterSpacing: 0.37, fontWeight: "700" as const },
+  title2:     { fontSize: 22, lineHeight: 28, letterSpacing: 0.35, fontWeight: "700" as const },
+  title3:     { fontSize: 20, lineHeight: 25, letterSpacing: 0.38, fontWeight: "600" as const },
+  italic:     { fontSize: 17, lineHeight: 22, letterSpacing: -0.4, fontWeight: "400" as const },
+  folio:      { fontSize: 17, lineHeight: 22, letterSpacing: -0.4, fontWeight: "600" as const },
+  numeralM:   { fontSize: 34, lineHeight: 38, letterSpacing: 0.3, fontWeight: "300" as const, fontVariant: ["tabular-nums" as const] },
+  areaTitle:  { fontSize: 22, lineHeight: 28, letterSpacing: 0.35, fontWeight: "700" as const },
   label:      { fontSize: 13, lineHeight: 18, letterSpacing: -0.05, fontWeight: "600" as const },
   tabLabel:   { fontSize: 11, lineHeight: 13, letterSpacing: 0.1, fontWeight: "600" as const }
 };

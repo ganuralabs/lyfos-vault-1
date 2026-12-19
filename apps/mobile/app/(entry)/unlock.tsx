@@ -86,7 +86,7 @@ export default function UnlockScreen() {
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
             <LockSeal phase={phase} size={kb ? 112 : 236} />
             <Text style={[st.title, kb && { fontSize: 30, lineHeight: 34, marginTop: 18 }]} maxFontSizeMultiplier={1.2}>
-              {phase === "open" ? "Welcome back." : phase === "working" ? "Opening your vault." : kb ? "Your vault is sealed." : "Your vault\nis sealed."}
+              {phase === "open" ? "Welcome Back" : phase === "working" ? "Opening Your Vault" : kb ? "Your Vault Is Sealed" : "Your Vault\nIs Sealed"}
             </Text>
             {!kb || phase === "working" ? <Text style={st.sub} maxFontSizeMultiplier={1.2}>
               {phase === "working" ? "Deriving your key on this device. Nothing leaves your phone."
@@ -160,9 +160,9 @@ export default function UnlockScreen() {
 
 const st = StyleSheet.create({
   top: { height: 52, alignItems: "center", justifyContent: "center" },
-  brand: { fontFamily: fonts.serifMedium, fontSize: 20, letterSpacing: 0.2, color: colors.nightText2 },
-  title: { fontFamily: fonts.serifLight, fontSize: 42, lineHeight: 46, letterSpacing: -0.8, color: colors.nightText, marginTop: 36, textAlign: "center" },
-  sub: { fontFamily: fonts.serifItalic, fontSize: 18, lineHeight: 25, color: colors.nightText2, marginTop: 14, textAlign: "center", maxWidth: 300 },
+  brand: { fontSize: 17, fontWeight: "600", letterSpacing: -0.4, color: colors.nightText2 },
+  title: { fontSize: 34, lineHeight: 41, fontWeight: "700", letterSpacing: 0.37, color: colors.nightText, marginTop: 36, textAlign: "center" },
+  sub: { fontSize: 17, lineHeight: 22, letterSpacing: -0.4, color: colors.nightText2, marginTop: 14, textAlign: "center", maxWidth: 300 },
   field: { flexDirection: "row", alignItems: "center", borderRadius: 32, borderWidth: 1, borderColor: colors.nightLine, backgroundColor: colors.nightField, minHeight: 64, paddingRight: 8 },
   input: { flex: 1, color: colors.nightText, fontSize: 18, paddingLeft: 24, paddingRight: 8, paddingVertical: 16, letterSpacing: -0.2 },
   go: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(243,240,232,0.10)" },

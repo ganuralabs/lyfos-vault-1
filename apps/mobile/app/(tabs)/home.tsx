@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
+import { Glass } from "../../src/components/Glass";
 
 import { useApp } from "../../src/AppContext";
 import { Icon } from "../../src/icons";
@@ -43,17 +44,17 @@ export default function DocumentsHome() {
       <StatusBar style={statusBar} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 170, paddingHorizontal: gutter }} showsVerticalScrollIndicator={false}>
         <View style={st.top}>
-          <Txt variant="label" style={{ color: c.text3 }}>Lyfos</Txt>
-          <View style={{ flexDirection: "row", gap: 4 }}>
-            <Pressable accessibilityLabel="Lock" hitSlop={8} onPress={() => { tap(); lock("manual"); }} style={st.iconBtn}><Icon name="lock" size={20} color={c.text} /></Pressable>
-            <Pressable accessibilityLabel="Settings" hitSlop={8} onPress={() => { tap(); router.push("/settings"); }} style={st.iconBtn}><Icon name="settings" size={20} color={c.text} /></Pressable>
+          <View />
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Pressable accessibilityLabel="Lock" hitSlop={6} onPress={() => { tap(); lock("manual"); }}><Glass style={st.glassBtn}><Icon name="lock" size={19} color={c.text} /></Glass></Pressable>
+            <Pressable accessibilityLabel="Settings" hitSlop={6} onPress={() => { tap(); router.push("/settings"); }}><Glass style={st.glassBtn}><Icon name="settings" size={19} color={c.text} /></Glass></Pressable>
           </View>
         </View>
 
         <Reveal style={{ marginTop: 18 }}>
-          <Txt variant="title1" accessibilityRole="header">Your documents</Txt>
-          <Txt variant="italic" style={{ marginTop: 8, color: c.text2 }}>
-            {items.length === 0 ? "Keep what matters safe. We'll pass it on." : `${items.length} safe. Only you can open them.`}
+          <Txt variant="title1" accessibilityRole="header">Documents</Txt>
+          <Txt variant="body" style={{ marginTop: 2, color: c.text2, fontSize: 15 }}>
+            {items.length === 0 ? "Keep what matters safe. We'll pass it on." : `${items.length} protected. Only you can open them.`}
           </Txt>
         </Reveal>
 
@@ -65,7 +66,7 @@ export default function DocumentsHome() {
               {first ? <Text style={[st.avatarT, { color: c.onSlip }]}>{first[0]}</Text> : <Icon name="person" size={18} color={c.text2} />}
             </View>
             <View style={{ flex: 1 }}>
-              <Txt variant="body" style={{ color: c.text, fontWeight: "600" }}>{first ? `Goes to ${first}` : "Choose who receives these"}</Txt>
+              <Txt variant="body" style={{ color: c.text, fontWeight: "600" }}>{first ? `Goes to ${first}` : "Choose a Nominee"}</Txt>
               <Txt variant="footnote" style={{ color: c.text2, marginTop: 2 }}>{first ? "If something happens to you." : "If something happens to you."}</Txt>
             </View>
             <Icon name="chevronRight" size={18} color={c.textFaint} />
@@ -119,11 +120,12 @@ export default function DocumentsHome() {
       <LinearGradient pointerEvents="none" colors={[c.scrimClear, c.scrimTop]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 150 }} />
       {/* The one big action */}
       <View pointerEvents="box-none" style={[st.fabWrap, { paddingBottom: Math.max(insets.bottom, 16) + 6 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Add document"
-          onPress={() => { thud(); router.push("/add-document"); }}
-          style={({ pressed }) => [st.fab, { backgroundColor: c.inkBtn }, pressed && { transform: [{ scale: 0.97 }], opacity: 0.92 }]}>
-          <Icon name="plus" size={22} color={c.onInk} strokeWidth={2} />
-          <Text style={[st.fabT, { color: c.onInk }]}>Add document</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add document" onPress={() => { thud(); router.push("/add-document"); }}
+          style={({ pressed }) => pressed && { transform: [{ scale: 0.97 }] }}>
+          <Glass tint={c.inkBtn} style={st.fab}>
+            <Icon name="plus" size={20} color={c.onInk} strokeWidth={2} />
+            <Text style={[st.fabT, { color: c.onInk }]}>Add Document</Text>
+          </Glass>
         </Pressable>
       </View>
     </Screen>
@@ -135,14 +137,15 @@ const st = StyleSheet.create({
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   nominee: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16, minHeight: 68 },
   avatar: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  avatarT: { fontFamily: fonts.serifMedium, fontSize: 19 },
-  paper: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 16, overflow: "hidden", justifyContent: "flex-start" },
+  avatarT: { fontSize: 18, fontWeight: "600" },
+  paper: { borderRadius: 22, borderWidth: 0, padding: 16, overflow: "hidden", justifyContent: "flex-start" },
   line: { height: 5, borderRadius: 3 },
   sealDot: { position: "absolute", right: 10, bottom: 10, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  cardTitle: { fontFamily: fonts.serifMedium, fontSize: 18, lineHeight: 22, letterSpacing: -0.2, marginTop: 10 },
-  cardSub: { fontSize: 13, marginTop: 3 },
+  cardTitle: { fontSize: 15, fontWeight: "600", lineHeight: 20, letterSpacing: -0.24, marginTop: 9 },
+  cardSub: { fontSize: 13, marginTop: 2 },
   emptyPaper: { width: 112, height: 132, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center", transform: [{ rotate: "-3deg" }] },
   fabWrap: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
-  fab: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60, paddingHorizontal: 30, borderRadius: 30, shadowColor: "#000", shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
-  fabT: { fontSize: 18, fontWeight: "600", letterSpacing: -0.2 }
+  fab: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 56, paddingHorizontal: 28, borderRadius: 28 }
+  ,glassBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  fabT: { fontSize: 17, fontWeight: "600", letterSpacing: -0.4 }
 });
