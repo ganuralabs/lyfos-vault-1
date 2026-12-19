@@ -1,38 +1,72 @@
+// A folio row: the record's name in serif, a masked identifier, its age.
+// No card, no icon, no per-row badge. Only exceptions speak: a lock for a
+// record kept private, an amber dot and "Review" for one gone stale.
+
 import React from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { router } from "expo-router";
-import { areaForType, TYPE_ICON } from "../lib/areas";
+import { areaForType, relativeTime, TYPE_META } from "../lib/areas";
 import { Icon } from "../icons";
-import { tap } from "../ui";
-import { useTheme, useStyles, Theme } from "../ThemeContext";
+import { Txt, tap } from "../ui";
+import { gutterFor, fontCaps } from "../theme";
+import { useColors } from "../ThemeContext";
+import { ageLabel, isStale, lastFour } from "./vault/folio";
 
 export function RecordRow({ record, subtitle, last }: { record: any; subtitle?: string; last?: boolean }) {
-  const { c } = useTheme();
-  const s = useStyles(rowStyles);
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const gutter = gutterFor(width);
+  const press = useSharedValue(0);
+  const bg = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(press.value, [0, 1], ["rgba(0,0,0,0)", c.bgDeep]) }));
+
+  const meta = TYPE_META[record.type] ?? TYPE_META.important_document;
   const area = areaForType(record.type);
+  const stale = isStale(record.updatedAt);
+  const priv = !record.emergencyEligible;
+  const four = lastFour(record.type, record.username);
+  const line2 = subtitle ?? (four ? `${meta.label} · ••• ${four}` : meta.label);
+  const age = ageLabel(record.updatedAt);
+  const title = record.title || "Untitled";
+
+  const label = [title, meta.label, record.updatedAt ? `Updated ${relativeTime(record.updatedAt).toLowerCase()}` : null, stale ? "Due for review" : null, priv ? "Private" : null]
+    .filter(Boolean).join(". ") + ".";
+
   return (
-    <Pressable onPress={() => { tap(); router.push(`/record/${record.id}`); }} style={({ pressed }) => [pressed && { backgroundColor: c.bgDeep }]}>
-      <View style={s.row}>
-        <View style={s.icon}><Icon name={TYPE_ICON[record.type] ?? area.icon} size={18} color={c.text} /></View>
-        <View style={{ flex: 1 }}>
-          <Text style={s.title} numberOfLines={1}>{record.title || "Untitled"}</Text>
-          {subtitle ? <Text style={s.sub} numberOfLines={1}>{subtitle}</Text> : null}
+    <Pressable onPress={() => { tap(); router.push(`/record/${record.id}`); }}
+      onPressIn={() => { press.value = withTiming(1, { duration: 80 }); }} onPressOut={() => { press.value = withTiming(0, { duration: 160 }); }}
+      accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Opens record">
+      <Animated.View style={[{ paddingHorizontal: gutter }, bg]}>
+        <View style={st.row}>
+          <View style={{ flex: 1 }}>
+            <View style={st.titleRow}>
+              <Txt variant="folio" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</Txt>
+              {priv ? <View accessible accessibilityLabel="Private. Not shared on release." style={st.lock}><Icon name="lock" size={13} color={c.text3} /></View> : null}
+            </View>
+            <Txt variant="label" numberOfLines={1} style={[st.sub, { color: c.text3, fontVariant: ["tabular-nums"] }]}>{line2}</Txt>
+          </View>
+          <View style={st.right}>
+            {stale ? (
+              <View style={st.review}>
+                <View style={[st.dot, { backgroundColor: c.amber }]} />
+                <Text maxFontSizeMultiplier={fontCaps.caption} style={{ fontSize: 12, fontWeight: "600", color: c.amberInk }}>Review</Text>
+              </View>
+            ) : age ? <Txt variant="label" style={{ color: c.text3, fontVariant: ["tabular-nums"] }}>{age}</Txt> : null}
+          </View>
         </View>
-        {record.emergencyEligible ? (
-          <View style={s.badge}><Icon name="shield" size={12} color={c.green} strokeWidth={2} /></View>
-        ) : null}
-        <Icon name="chevronRight" size={15} color={c.textFaint} style={{ marginLeft: 6 }} />
-      </View>
-      {!last ? <View style={s.div} /> : null}
+      </Animated.View>
+      {!last ? <View style={[st.rule, { marginHorizontal: gutter, backgroundColor: c.hairline }]} /> : null}
     </Pressable>
   );
 }
 
-const rowStyles = ({ c }: Theme) => StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 12, minHeight: 62 },
-  icon: { width: 38, height: 38, borderRadius: 11, backgroundColor: c.bg, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  title: { fontSize: 16, fontWeight: "500", color: c.text, letterSpacing: -0.3 },
-  sub: { fontSize: 13, color: c.text3, marginTop: 2, letterSpacing: -0.05 },
-  badge: { width: 22, height: 22, borderRadius: 11, backgroundColor: c.greenSoft, alignItems: "center", justifyContent: "center" },
-  div: { height: StyleSheet.hairlineWidth, backgroundColor: c.hairline, marginLeft: 64 }
+const st = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "flex-end", minHeight: 64, paddingVertical: 12 },
+  titleRow: { flexDirection: "row", alignItems: "center" },
+  lock: { marginLeft: 8, minWidth: 16, alignItems: "center" },
+  sub: { marginTop: 2 },
+  right: { marginLeft: 12, alignItems: "flex-end", justifyContent: "flex-end" },
+  review: { flexDirection: "row", alignItems: "center" },
+  dot: { width: 6, height: 6, borderRadius: 3, marginRight: 6 },
+  rule: { height: StyleSheet.hairlineWidth }
 });

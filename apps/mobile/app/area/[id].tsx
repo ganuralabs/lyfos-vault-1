@@ -1,74 +1,103 @@
 // Area — one life area as a dossier: what it covers, what's saved,
-// and suggested records to close the gap in one tap.
+// and suggested records to close the gap in one tap. On the ground, not in cards.
 
 import React from "react";
-import { View, Text, ScrollView, StyleSheet } from "react-native";
+import { View, ScrollView, StyleSheet, Pressable, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useApp } from "../../src/AppContext";
-import { areaById, deriveHealth, relativeTime, TYPE_META } from "../../src/lib/areas";
+import { AREAS, areaById, deriveHealth, relativeTime, TYPE_META } from "../../src/lib/areas";
 import { Icon } from "../../src/icons";
-import { Screen, NavBar, IconButton, Press, Reveal, StatusPill } from "../../src/ui";
-import { RecordRow } from "../../src/components/RecordRow";
-import { colors, fonts, type, radii, shadow, stateTone } from "../../src/theme";
+import { Screen, NavBar, IconButton, Reveal, StatusPill, PrimaryButton, Txt, tap } from "../../src/ui";
+import { gutterFor } from "../../src/theme";
+import { useTheme } from "../../src/ThemeContext";
+import { AreaGlyph } from "../../src/components/home/AreaGlyph";
+import { AreaRecordRow } from "../../src/components/home/AreaRecordRow";
+import { recordsLabel } from "../../src/components/home/needs";
 
 export default function AreaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { vault } = useApp();
+  const { c, tone, statusBar } = useTheme();
+  const { width } = useWindowDimensions();
+  const gutter = gutterFor(width);
   const area = areaById(id);
-  if (!vault || !area) return null;
+
+  if (!vault) return null;
+
+  if (!area) {
+    return (
+      <Screen>
+        <StatusBar style={statusBar} />
+        <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+          <NavBar />
+          <View style={{ paddingHorizontal: gutter, marginTop: 48 }} accessibilityLiveRegion="polite">
+            <Txt variant="title2">We couldn't find that area.</Txt>
+            <Txt variant="body" style={{ color: c.text2, marginTop: 10 }}>It may have moved. Your six areas are on Home.</Txt>
+            <PrimaryButton label="Back to Home" onPress={() => router.replace("/(tabs)/home")} style={{ marginTop: 28 }} />
+          </View>
+        </SafeAreaView>
+      </Screen>
+    );
+  }
 
   const health = deriveHealth(vault);
   const state = health.areas.find((a) => a.id === area.id)?.state ?? "exposed";
   const records = (vault.items ?? []).filter((i: any) => area.types.includes(i.type));
   const titles = records.map((r: any) => String(r.title).toLowerCase());
   const suggestions = area.suggested.filter((sg) => !titles.some((t: string) => t.includes(sg.split(" ")[0].toLowerCase())));
-  const tone = stateTone[state];
+  const t = tone[state];
+  const index = AREAS.findIndex((a) => a.id === area.id);
+  const empty = records.length === 0;
+  const addHref = `/record/edit?type=${area.types[0]}`;
 
   return (
     <Screen>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
-        <NavBar trailing={<IconButton name="plus" tone="ink" size={36} label="Add" onPress={() => router.push(`/record/edit?type=${area.types[0]}`)} />} />
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 60 }} showsVerticalScrollIndicator={false}>
+        <NavBar trailing={empty ? undefined : <IconButton name="plus" tone="ink" size={44} label={`Add a record to ${area.label}`} onPress={() => router.push(addHref as any)} />} />
+        <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 80 }} showsVerticalScrollIndicator={false}>
           <Reveal>
-            <View style={s.badge}><Icon name={area.icon} size={26} color={colors.text} /></View>
-            <Text style={s.title}>{area.label}</Text>
-            <Text style={s.desc}>{area.description}</Text>
+            <View style={{ marginTop: 8 }}><AreaGlyph index={index} size={56} color={empty ? c.text3 : t.fg} /></View>
+            <Txt variant="largeTitle" style={{ marginTop: 20 }} accessibilityRole="header">{area.label}</Txt>
+            <Txt variant="callout" style={{ color: c.text2, marginTop: 8, lineHeight: 23 }}>{area.description}</Txt>
             <View style={{ marginTop: 16 }}>
-              <StatusPill label={records.length === 0 ? "Nothing saved yet" : `${tone.label} · ${records.length} ${records.length === 1 ? "record" : "records"}`}
-                tone={state === "protected" ? "green" : state === "review" ? "amber" : "red"} />
+              <StatusPill label={empty ? "Nothing saved yet" : `${t.label} · ${recordsLabel(records.length)}`}
+                tone={empty ? "neutral" : state === "protected" ? "green" : state === "review" ? "amber" : "red"} />
             </View>
+            {empty ? <PrimaryButton label={`Add your first ${area.label.toLowerCase()} record`} icon="plus" onPress={() => router.push(addHref as any)} style={{ marginTop: 28 }} /> : null}
           </Reveal>
 
-          {records.length > 0 ? (
-            <Reveal delay={80} style={{ marginTop: 30 }}>
-              <Text style={s.section}>Saved</Text>
-              <View style={s.list}>
+          {!empty ? (
+            <Reveal delay={80} style={{ marginTop: 40 }}>
+              <Txt variant="caption" style={st.section} accessibilityRole="header">Saved</Txt>
+              <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.hairline }}>
                 {records.map((r: any, i: number) => (
-                  <RecordRow key={r.id} record={r} last={i === records.length - 1}
+                  <AreaRecordRow key={r.id} record={r} first={i === 0}
                     subtitle={`${TYPE_META[r.type]?.label ?? "Record"} · updated ${relativeTime(r.updatedAt).toLowerCase()}`} />
                 ))}
               </View>
               {state === "review" ? (
-                <Text style={s.hint}>
+                <Txt variant="footnote" style={{ color: c.amberInk, marginTop: 12 }}>
                   Records older than 90 days, or kept out of emergency release, need a quick look.
-                </Text>
+                </Txt>
               ) : null}
             </Reveal>
           ) : null}
 
           {suggestions.length > 0 ? (
-            <Reveal delay={140} style={{ marginTop: 30 }}>
-              <Text style={s.section}>{records.length ? "Worth adding" : "Start with"}</Text>
+            <Reveal delay={140} style={{ marginTop: 40 }}>
+              <Txt variant="caption" style={st.section} accessibilityRole="header">{records.length ? "Worth adding" : "Or start with"}</Txt>
               <View style={{ gap: 10 }}>
                 {suggestions.map((sg) => (
-                  <Press key={sg} onPress={() => router.push(`/record/edit?type=${area.types[0]}&title=${encodeURIComponent(sg)}`)} style={s.suggest}>
-                    <View style={s.plus}><Icon name="plus" size={16} color={colors.text2} /></View>
-                    <Text style={s.suggestText}>{sg}</Text>
-                  </Press>
+                  <Pressable key={sg} accessibilityRole="button" accessibilityLabel={`Add ${sg}`}
+                    onPress={() => { tap(); router.push(`/record/edit?type=${area.types[0]}&title=${encodeURIComponent(sg)}` as any); }}
+                    style={({ pressed }) => [st.suggest, { borderColor: c.textFaint }, pressed && { backgroundColor: c.bgDeep }]}>
+                    <View style={[st.plus, { backgroundColor: c.bgDeep }]}><Icon name="plus" size={16} color={c.text2} /></View>
+                    <Txt variant="callout" style={{ flex: 1 }}>{sg}</Txt>
+                  </Pressable>
                 ))}
               </View>
             </Reveal>
@@ -79,14 +108,8 @@ export default function AreaScreen() {
   );
 }
 
-const s = StyleSheet.create({
-  badge: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card, marginTop: 8 },
-  title: { ...type.largeTitle, color: colors.text, marginTop: 20 },
-  desc: { fontSize: 16, lineHeight: 23, color: colors.text2, marginTop: 8, letterSpacing: -0.2 },
-  section: { fontSize: 13, fontWeight: "600", color: colors.text3, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 10, marginLeft: 4 },
-  list: { backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, overflow: "hidden" },
-  hint: { fontSize: 13, lineHeight: 18, color: colors.amberInk, marginTop: 10, marginLeft: 4 },
-  suggest: { flexDirection: "row", alignItems: "center", height: 56, borderRadius: radii.lg, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(23,21,15,0.16)", paddingHorizontal: 14 },
-  plus: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.bgDeep, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  suggestText: { fontSize: 16, color: colors.text, letterSpacing: -0.25 }
+const st = StyleSheet.create({
+  section: { marginBottom: 12 },
+  suggest: { flexDirection: "row", alignItems: "center", minHeight: 56, borderRadius: 20, borderWidth: 1, borderStyle: "dashed", paddingHorizontal: 14, paddingVertical: 8 },
+  plus: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", marginRight: 12 }
 });

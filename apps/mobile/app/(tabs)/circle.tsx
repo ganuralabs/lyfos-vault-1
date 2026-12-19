@@ -1,144 +1,136 @@
-// Circle of trust — who can open the vault, and how.
-// Five key holders around the seal; three together, after a 14-day
-// hold you can cancel, release it to your nominee.
+// Circle — who can open the vault for your family, and how.
+// The orbit is the page: five key holders around the mark, an outer arc that
+// lights as people join. Below it, plain type: the nominee, and what happens
+// at release. No cards.
 
-import React, { useMemo } from "react";
-import { View, Text, ScrollView, StyleSheet } from "react-native";
+import React, { useCallback, useMemo, useState } from "react";
+import { View, ScrollView, Pressable, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import Svg, { Circle, Line } from "react-native-svg";
 import { router } from "expo-router";
 
 import { useApp } from "../../src/AppContext";
-import { Icon } from "../../src/icons";
-import { Screen, Press, Reveal, PrimaryButton, StatusPill } from "../../src/ui";
-import { LyfosGlyph } from "../../src/components/Seal";
-import { colors, fonts, type, radii, shadow } from "../../src/theme";
+import { Screen, Reveal, PrimaryButton, Txt, tap } from "../../src/ui";
+import { useStyles, useTheme, Theme } from "../../src/ThemeContext";
+import { TopScrim } from "../../src/components/TopScrim";
+import { OrbitV2, ORBIT_TOTAL } from "../../src/components/circle/OrbitV2";
+import { HolderSheet, HolderInfo } from "../../src/components/circle/HolderSheet";
+import { ReleaseTimeline } from "../../src/components/circle/ReleaseTimeline";
 
-const TOTAL = 5;
+const WORDS = ["No one", "One", "Two", "Three", "Four", "Five"];
 
 export default function CircleTab() {
   const { vault, entitlements, session } = useApp();
   const insets = useSafeAreaInsets();
+  const { statusBar, c } = useTheme();
+  const s = useStyles(styles);
+  const [open, setOpen] = useState<HolderInfo | null>(null);
+
+  const loading = !vault;
   const settings = vault?.releaseSettings ?? {};
-  const holders: string[] = useMemo(() => (Array.isArray(settings.keyHolders) ? settings.keyHolders : []).map((h: any) => String(h?.name ?? h).trim()).filter(Boolean), [settings]);
+  const holders = useMemo(
+    () => (Array.isArray(settings.keyHolders) ? settings.keyHolders : [])
+      .map((h: any) => ({ name: String(h?.name ?? h ?? "").trim(), email: String(h?.email ?? "").trim() || undefined }))
+      .filter((h: { name: string }) => !!h.name)
+      .slice(0, ORBIT_TOTAL),
+    [settings]
+  );
   const nominee = String(settings.mainNominee || "").trim();
   const nomineeEmail = String(settings.nomineeEmail || "").trim();
-  const ready = holders.length >= TOTAL && (nomineeEmail || /@/.test(nominee));
+  const full = holders.length >= ORBIT_TOTAL;
+  const ready = full && !!(nomineeEmail || /@/.test(nominee));
+
+  const status = loading ? " " : holders.length === 0 ? "No one yet." : full ? "All five are in." : `${WORDS[holders.length]} of five so far.`;
+
+  const openInvite = useCallback((index: number) => {
+    router.push(session ? { pathname: "/release-plan", params: { invite: String(index) } } : "/(auth)/sign-in");
+  }, [session]);
+
+  const label = !session ? "Sign in to set up your circle"
+    : !entitlements.releaseEnabled ? "Set up circle with Vault plan"
+    : ready ? "Manage circle"
+    : full ? "Choose your nominee"
+    : "Invite key holders";
 
   return (
     <Screen>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBar} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
-        <View style={s.head}>
-          <Text style={s.title}>Circle</Text>
-          <Text style={s.lede}>The people who can open your vault for your family — together, never alone.</Text>
+        <View style={s.pad}>
+          <Txt variant="largeTitle" accessibilityRole="header" style={{ marginTop: 12 }}>Circle</Txt>
+          <Txt variant="italic" style={s.lede}>The people who can open your vault for your family. Together, never alone.</Txt>
         </View>
 
-        <Reveal style={{ alignItems: "center", marginTop: 18 }}>
-          <Orbit filled={holders.length} names={holders} />
-          <View style={{ marginTop: 18 }}>
-            <StatusPill label={ready ? "Circle complete" : `${Math.min(holders.length, TOTAL)} of ${TOTAL} key holders`} tone={ready ? "green" : "neutral"} />
-          </View>
+        <Reveal style={{ alignItems: "center", marginTop: 24 }}>
+          <OrbitV2
+            holders={holders}
+            loading={loading}
+            ready={ready}
+            onFilled={(i) => setOpen({ index: i, name: holders[i].name, email: holders[i].email })}
+            onEmpty={openInvite}
+          />
         </Reveal>
 
-        {/* Nominee */}
-        <Reveal delay={80} style={s.pad}>
-          <Text style={s.section}>Nominee</Text>
-          <Press onPress={() => router.push("/release-plan")} style={s.card}>
-            <View style={s.avatar}><Icon name="person" size={20} color={colors.text} /></View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={s.cardTitle}>{nominee || "Not chosen yet"}</Text>
-              <Text style={s.cardSub}>{nomineeEmail || "The one person who receives the vault"}</Text>
+        <Reveal delay={60} style={[s.pad, { alignItems: "center", marginTop: 24 }]}>
+          <Txt variant="title2" style={{ textAlign: "center" }} accessibilityLiveRegion="polite">{status}</Txt>
+          <Txt variant="italic" style={{ textAlign: "center", marginTop: 4, maxWidth: 300 }}>Any three of them, together, can start a release.</Txt>
+        </Reveal>
+
+        <Reveal delay={120} style={[s.pad, { marginTop: 48 }]}>
+          <Txt variant="caption">Nominee</Txt>
+          <View style={s.nomineeRow}>
+            <View style={{ flex: 1 }}>
+              {nominee
+                ? <Txt variant="title2">{nominee}</Txt>
+                : <Txt variant="italic" style={{ color: c.text3 }}>Not chosen yet</Txt>}
+              <Txt variant="body" style={{ color: c.text3, fontSize: 14, marginTop: 2 }}>
+                {nomineeEmail || "The one person who receives your vault."}
+              </Txt>
             </View>
-            <Icon name="chevronRight" size={16} color={colors.text4} />
-          </Press>
-        </Reveal>
-
-        {/* How it works */}
-        <Reveal delay={140} style={s.pad}>
-          <Text style={s.section}>How release works</Text>
-          <View style={[s.card, { flexDirection: "column", alignItems: "stretch", paddingVertical: 6 }]}>
-            {[
-              ["circle", "Three of five key holders confirm", "No single person — not even Lyfos — can open it."],
-              ["bell", "You get 14 days to stop it", "Alerts reach you on every channel. One tap cancels."],
-              ["unlock", "Your nominee receives the vault", "Only records you marked for emergency release."]
-            ].map(([ic, t, d], i) => (
-              <View key={t} style={[s.step, i > 0 && s.stepDivider]}>
-                <View style={s.stepNum}><Icon name={ic as any} size={17} color={colors.text} /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.stepTitle}>{t}</Text>
-                  <Text style={s.stepBody}>{d}</Text>
-                </View>
-              </View>
-            ))}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={nominee ? "Change nominee" : "Choose nominee"}
+              onPress={() => { tap(); router.push("/release-plan"); }}
+              style={({ pressed }) => [s.change, pressed && { opacity: 0.5 }]}
+            >
+              <Txt variant="body" style={{ color: c.text, fontWeight: "600" }}>{nominee ? "Change" : "Choose"}</Txt>
+            </Pressable>
           </View>
         </Reveal>
 
-        <Reveal delay={200} style={[s.pad, { marginTop: 26 }]}>
+        <View style={[s.pad, { marginTop: 48 }]}>
+          <Txt variant="caption" style={{ marginBottom: 20 }}>What happens</Txt>
+          <ReleaseTimeline />
+        </View>
+
+        <Reveal delay={180} style={[s.pad, { marginTop: 12 }]}>
           <PrimaryButton
-            label={!session ? "Sign in to set up your circle" : !entitlements.releaseEnabled ? "Set up circle · Vault plan" : ready ? "Manage circle" : "Invite key holders"}
+            label={label}
             icon="circle"
             onPress={() => router.push(session ? "/release-plan" : "/(auth)/sign-in")}
           />
           {!entitlements.releaseEnabled ? (
-            <Text style={s.fine}>The release service is part of the Vault plan. Your vault and records stay free.</Text>
+            <Txt variant="footnote" style={{ textAlign: "center", marginTop: 12, color: c.text3 }}>
+              The release service is part of the Vault plan. Your vault and records stay free.
+            </Txt>
           ) : null}
         </Reveal>
       </ScrollView>
+
+      <HolderSheet
+        holder={open}
+        onClose={() => setOpen(null)}
+        onReplace={(h) => { setOpen(null); openInvite(h.index); }}
+        onRemove={() => { setOpen(null); router.push("/release-plan"); }}
+      />
+      <TopScrim />
     </Screen>
   );
 }
 
-function Orbit({ filled, names }: { filled: number; names: string[] }) {
-  const size = 260, c = size / 2, R = 96, node = 46;
-  const pts = Array.from({ length: TOTAL }).map((_, i) => {
-    const a = (-90 + (i * 360) / TOTAL) * (Math.PI / 180);
-    return { x: c + R * Math.cos(a), y: c + R * Math.sin(a) };
-  });
-  return (
-    <View style={{ width: size, height: size }}>
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Circle cx={c} cy={c} r={R} stroke={colors.hairline} strokeWidth={1} strokeDasharray="2 5" fill="none" />
-        {pts.map((p, i) => (
-          <Line key={i} x1={c} y1={c} x2={p.x} y2={p.y} stroke={i < filled ? "rgba(30,122,78,0.35)" : colors.divider2} strokeWidth={1} />
-        ))}
-      </Svg>
-      <View style={[s.core, { left: c - 38, top: c - 38 }]}>
-        <LyfosGlyph size={30} color={colors.nightText} />
-      </View>
-      {pts.map((p, i) => {
-        const on = i < filled;
-        const initial = names[i]?.[0]?.toUpperCase();
-        return (
-          <View key={i} style={[s.node, { left: p.x - node / 2, top: p.y - node / 2, width: node, height: node, borderRadius: node / 2 }, on ? s.nodeOn : s.nodeOff]}>
-            {on ? <Text style={s.nodeText}>{initial ?? "•"}</Text> : <Icon name="plus" size={16} color={colors.text4} />}
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-const s = StyleSheet.create({
-  pad: { paddingHorizontal: 20 },
-  head: { paddingHorizontal: 20, paddingTop: 12 },
-  title: { ...type.largeTitle, color: colors.text },
-  lede: { fontSize: 16, lineHeight: 23, color: colors.text2, marginTop: 6, letterSpacing: -0.2, maxWidth: 330 },
-  core: { position: "absolute", width: 76, height: 76, borderRadius: 38, backgroundColor: colors.night, alignItems: "center", justifyContent: "center", ...shadow.float },
-  node: { position: "absolute", alignItems: "center", justifyContent: "center" },
-  nodeOn: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.green, ...shadow.card },
-  nodeOff: { backgroundColor: colors.bg, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(23,21,15,0.2)" },
-  nodeText: { ...type.title3, color: colors.text },
-  section: { fontSize: 13, fontWeight: "600", color: colors.text3, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 10, marginLeft: 4, marginTop: 30 },
-  card: { flexDirection: "row", alignItems: "center", backgroundColor: colors.surface, borderRadius: radii.lg, padding: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline, ...shadow.card },
-  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
-  cardTitle: { fontSize: 16, fontWeight: "600", color: colors.text, letterSpacing: -0.3 },
-  cardSub: { fontSize: 13, color: colors.text3, marginTop: 2 },
-  step: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 14, gap: 12 },
-  stepDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
-  stepNum: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
-  stepTitle: { fontSize: 15, fontWeight: "600", color: colors.text, letterSpacing: -0.25, marginTop: 1 },
-  stepBody: { fontSize: 13, lineHeight: 18, color: colors.text2, marginTop: 3 },
-  fine: { fontSize: 13, lineHeight: 18, color: colors.text3, textAlign: "center", marginTop: 12, paddingHorizontal: 20 }
+const styles = (_t: Theme) => StyleSheet.create({
+  pad: { paddingHorizontal: 24 },
+  lede: { marginTop: 8, maxWidth: 320, fontSize: 19, lineHeight: 24 },
+  nomineeRow: { flexDirection: "row", alignItems: "center", marginTop: 10, minHeight: 56 },
+  change: { minHeight: 44, minWidth: 44, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", marginRight: -8 }
 });

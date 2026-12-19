@@ -1,22 +1,45 @@
-// Monthly update — bulk mode by default on mobile (one-step-per-account
+// Monthly update: bulk mode by default on mobile (one-step-per-account
 // is too tap-heavy on a small screen).
 
 import React, { useMemo, useState } from "react";
 import { ScrollView, View, Pressable, TextInput } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { router, useLocalSearchParams } from "expo-router";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 
-import { Screen, Eyebrow, H1, Body, Footnote, PrimaryButton, LinkText, Card, Divider } from "../src/ui";
+import { Screen, Txt, PrimaryButton } from "../src/ui";
+import { Icon } from "../src/icons";
 import { useApp } from "../src/AppContext";
+import { useTheme } from "../src/ThemeContext";
+import { BackButton, Caption, FlatGroup, useGutter, useLargeText } from "../src/components/settings/kit";
 import { BALANCE_SHEET_CATEGORIES, monthKey, monthLabel, snapshotForMonth, netWorthFromValues } from "../src/lib/balanceSheet";
 import { formatCurrency, formatCompact } from "../src/lib/currency";
-import { colors, radii, typography } from "../src/theme";
+import { fontCaps } from "../src/theme";
 
 export default function UpdateScreen() {
-  const { vault, save } = useApp();
-  const params = useLocalSearchParams<{ mode?: string }>();
+  const { vault } = useApp();
   if (!vault) return null;
+  return <UpdateInner />;
+}
+
+function Delta({ d, compact }: { d: number; compact?: boolean }) {
+  const { c } = useTheme();
+  const up = d > 0;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center" }} accessible accessibilityLabel={`${up ? "Up" : "Down"} ${formatCompact(Math.abs(d))}`}>
+      <Icon name={up ? "arrowUp" : "arrowDown"} size={12} color={up ? c.greenInk : c.redInk} strokeWidth={2} />
+      <Txt variant="footnote" style={{ color: up ? c.greenInk : c.redInk, marginLeft: 2, fontWeight: "600" }}>{formatCompact(Math.abs(d))}</Txt>
+    </View>
+  );
+}
+
+function UpdateInner() {
+  const { vault, save } = useApp();
+  const { c, statusBar, isDark } = useTheme();
+  const gutter = useGutter();
+  const insets = useSafeAreaInsets();
+  const large = useLargeText();
 
   const bs = vault.balanceSheet ?? { accounts: [], snapshots: [] };
   const accounts = bs.accounts ?? [];
@@ -71,17 +94,20 @@ export default function UpdateScreen() {
   if (done) {
     return (
       <Screen>
+        <StatusBar style={statusBar} />
         <SafeAreaView style={{ flex: 1 }}>
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 }}>
-            <Eyebrow>{monthLabel(key)} · saved</Eyebrow>
-            <H1 style={{ ...typography.hero, marginTop: 16, fontSize: 48 }}>
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: gutter }}>
+            <Txt variant="caption">{`${monthLabel(key)} · saved`}</Txt>
+            <Txt variant="numeral" accessibilityRole="header" style={{ marginTop: 16, textAlign: "center", fontVariant: ["tabular-nums"] }}>
               {delta >= 0 ? "+" : "−"}{formatCurrency(Math.abs(delta))}
-            </H1>
-            <Footnote style={{ marginTop: 6 }}>{delta >= 0 ? "Net worth up this month" : "Net worth down this month"}</Footnote>
-            <Body style={{ marginTop: 24 }}>
-              New net worth · <Body style={{ fontWeight: "600" }}>{formatCurrency(preview.net)}</Body>
-            </Body>
-            <PrimaryButton onPress={() => router.replace("/(tabs)/home")} label="Done" style={{ marginTop: 32 }} />
+            </Txt>
+            <Txt variant="italic" style={{ marginTop: 8, textAlign: "center" }}>{delta >= 0 ? "Net worth up this month." : "Net worth down this month."}</Txt>
+            <Txt variant="body" style={{ marginTop: 24, textAlign: "center", color: c.text2 }}>
+              New net worth · <Txt variant="body" style={{ fontWeight: "600", fontVariant: ["tabular-nums"] }}>{formatCurrency(preview.net)}</Txt>
+            </Txt>
+          </View>
+          <View style={{ paddingHorizontal: gutter, paddingBottom: 16 }}>
+            <PrimaryButton onPress={() => router.replace("/(tabs)/home")} label="Done" />
           </View>
         </SafeAreaView>
       </Screen>
@@ -91,9 +117,13 @@ export default function UpdateScreen() {
   if (accounts.length === 0) {
     return (
       <Screen>
-        <SafeAreaView style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Body>Set up your accounts first.</Body>
-          <PrimaryButton onPress={() => router.replace("/setup")} label="Set up balance sheet" style={{ marginTop: 16 }} />
+        <StatusBar style={statusBar} />
+        <SafeAreaView style={{ flex: 1 }}>
+          <View style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: gutter }}>
+            <Txt variant="title2" style={{ textAlign: "center" }}>Set up your accounts first.</Txt>
+            <Txt variant="body" style={{ marginTop: 8, textAlign: "center", color: c.text2 }}>Monthly numbers need accounts to attach to.</Txt>
+            <PrimaryButton onPress={() => router.replace("/setup")} label="Set up balance sheet" style={{ marginTop: 24, alignSelf: "stretch" }} />
+          </View>
         </SafeAreaView>
       </Screen>
     );
@@ -101,73 +131,67 @@ export default function UpdateScreen() {
 
   return (
     <Screen>
-      <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 160 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <LinkText onPress={() => router.back()}>‹ Home</LinkText>
-            <Eyebrow>{monthLabel(key)}</Eyebrow>
-            <View style={{ width: 60 }} />
-          </View>
-          <H1 style={{ marginTop: 16 }}>{existing ? "Revise" : "Update"} all numbers.</H1>
+      <StatusBar style={statusBar} />
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
+        <View style={{ height: 48, justifyContent: "center", paddingHorizontal: 8 }}><BackButton label="Back to Home" /></View>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 200 }}>
+          <Txt variant="caption">{monthLabel(key)}</Txt>
+          <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>{existing ? "Revise" : "Update"} all numbers.</Txt>
 
-          <View style={{ marginTop: 24, gap: 16 }}>
+          <View style={{ marginTop: 32, gap: 32 }}>
             {BALANCE_SHEET_CATEGORIES.map((cat) => {
               const list = accounts.filter((a: any) => a.category === cat.id);
               if (list.length === 0) return null;
               return (
                 <View key={cat.id}>
-                  <Footnote style={{ ...typography.caption, color: colors.text3, paddingHorizontal: 4, marginBottom: 6 }}>
-                    {cat.label.toUpperCase()}
-                  </Footnote>
-                  <Card style={{ paddingHorizontal: 0, paddingVertical: 0 }}>
-                    {list.map((acc: any, idx: number) => {
+                  <Caption>{cat.label}</Caption>
+                  <FlatGroup>
+                    {list.map((acc: any) => {
                       const prev = previousSnap?.values?.[acc.id] ?? 0;
                       const current = Number(values[acc.id]) || 0;
                       const d = current - prev;
                       return (
-                        <View
-                          key={acc.id}
-                          style={{
-                            flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-                            paddingHorizontal: 14, paddingVertical: 10,
-                            borderBottomWidth: idx === list.length - 1 ? 0 : 1, borderBottomColor: colors.divider2
-                          }}
-                        >
-                          <View style={{ flex: 1 }}>
-                            <Body numberOfLines={1} style={{ fontWeight: "500" }}>{acc.name}</Body>
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 }}>
-                              {prev > 0 ? <Footnote>Last · {formatCurrency(prev)}</Footnote> : <Footnote style={{ color: colors.text3 }}>First entry</Footnote>}
-                              {prev > 0 && (
-                                <Pressable onPress={() => setCurrent(acc.id, String(prev))}>
-                                  <Footnote style={{ color: colors.text2, textDecorationLine: "underline" }}>same</Footnote>
+                        <View key={acc.id} style={{ minHeight: 64, paddingVertical: 10, flexDirection: large ? "column" : "row", alignItems: large ? "stretch" : "center", justifyContent: "space-between" }}>
+                          <View style={{ flex: large ? 0 : 1, paddingRight: large ? 0 : 12 }}>
+                            <Txt variant="folio" numberOfLines={large ? 2 : 1}>{acc.name}</Txt>
+                            <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 12, marginTop: 2 }}>
+                              <Txt variant="footnote" style={{ color: c.text3 }}>{prev > 0 ? `Last · ${formatCurrency(prev)}` : "First entry"}</Txt>
+                              {prev > 0 ? (
+                                <Pressable
+                                  onPress={() => setCurrent(acc.id, String(prev))}
+                                  hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Use last value for ${acc.name}`}
+                                >
+                                  <Txt variant="footnote" style={{ color: c.text2, textDecorationLine: "underline" }}>Same</Txt>
                                 </Pressable>
-                              )}
-                              {prev > 0 && current > 0 && d !== 0 && (
-                                <Footnote style={{ color: d > 0 ? colors.greenInk : colors.redInk }}>
-                                  {d > 0 ? "▲" : "▼"} {formatCompact(Math.abs(d))}
-                                </Footnote>
-                              )}
+                              ) : null}
+                              {prev > 0 && current > 0 && d !== 0 ? <Delta d={d} /> : null}
                             </View>
                           </View>
-                          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
-                            <Body style={{ color: colors.text3 }}>₹</Body>
+                          <View style={{ flexDirection: "row", alignItems: "center", marginTop: large ? 8 : 0, minHeight: 44, justifyContent: large ? "flex-start" : "flex-end" }}>
+                            <Txt variant="body" style={{ color: c.text3, marginRight: 4 }}>₹</Txt>
                             <TextInput
                               value={values[acc.id] ?? ""}
                               onChangeText={(t) => setCurrent(acc.id, t)}
                               keyboardType="number-pad"
                               placeholder="0"
-                              placeholderTextColor={colors.text3}
+                              placeholderTextColor={c.placeholder}
+                              selectionColor={c.green}
+                              keyboardAppearance={isDark ? "dark" : "light"}
+                              maxFontSizeMultiplier={fontCaps.body}
+                              accessibilityLabel={`${acc.name} value in rupees`}
                               style={{
-                                minWidth: 100, textAlign: "right",
-                                color: acc.kind === "liability" ? colors.redInk : colors.text,
-                                fontVariant: ["tabular-nums"], fontSize: 16, fontWeight: "500", paddingVertical: 4
+                                minWidth: 104, minHeight: 44, textAlign: large ? "left" : "right",
+                                color: acc.kind === "liability" ? c.redInk : c.text,
+                                fontVariant: ["tabular-nums"], fontSize: 17, fontWeight: "500", paddingVertical: 8
                               }}
                             />
                           </View>
                         </View>
                       );
                     })}
-                  </Card>
+                  </FlatGroup>
                 </View>
               );
             })}
@@ -178,20 +202,16 @@ export default function UpdateScreen() {
         <View
           style={{
             position: "absolute", left: 0, right: 0, bottom: 0,
-            paddingHorizontal: 20, paddingTop: 12, paddingBottom: 28,
-            borderTopWidth: 1, borderTopColor: colors.divider, backgroundColor: colors.bg
+            paddingHorizontal: gutter, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 12) + 4,
+            borderTopWidth: 1, borderTopColor: c.hairline, backgroundColor: c.bg
           }}
         >
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+          <View style={{ flexDirection: large ? "column" : "row", justifyContent: "space-between", alignItems: large ? "stretch" : "center", gap: large ? 12 : 0 }}>
             <View>
-              <Footnote style={{ ...typography.caption, color: colors.text3 }}>NET WORTH</Footnote>
-              <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
-                <Body style={{ fontVariant: ["tabular-nums"], fontWeight: "600", fontSize: 18 }}>{formatCurrency(preview.net)}</Body>
-                {previousSnap && delta !== 0 && (
-                  <Footnote style={{ color: delta > 0 ? colors.greenInk : colors.redInk, fontWeight: "500" }}>
-                    {delta > 0 ? "▲" : "▼"} {formatCompact(Math.abs(delta))}
-                  </Footnote>
-                )}
+              <Txt variant="caption">Net worth</Txt>
+              <View style={{ flexDirection: "row", alignItems: "center", columnGap: 8, flexWrap: "wrap" }}>
+                <Txt variant="title3" style={{ fontVariant: ["tabular-nums"] }}>{formatCurrency(preview.net)}</Txt>
+                {previousSnap && delta !== 0 ? <Delta d={delta} /> : null}
               </View>
             </View>
             <PrimaryButton onPress={commit} busy={busy} label={existing ? "Save changes" : "Save month"} style={{ minWidth: 140 }} />
