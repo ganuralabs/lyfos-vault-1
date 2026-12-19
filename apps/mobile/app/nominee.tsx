@@ -64,7 +64,7 @@ export default function NomineeScreen() {
             <View key={n.id} style={[st.person, { backgroundColor: c.surface, borderColor: c.hairline }]}>
               <View style={[st.avatar, { backgroundColor: c.slip }]}><Text style={[st.avatarT, { color: c.onSlip }]}>{n.name[0]}</Text></View>
               <View style={{ flex: 1, justifyContent: "center" }}>
-                <Txt variant="body" style={{ fontWeight: "600", color: c.text }}>{n.name}</Txt>
+                <Text style={{ fontSize: 17, lineHeight: 22, fontWeight: "600", letterSpacing: -0.4, color: c.text }}>{n.name}</Text>
                 {(n.relation || n.phone) ? <Txt variant="footnote" style={{ color: c.text2, marginTop: 2 }}>{[n.relation, n.phone].filter(Boolean).join(" · ")}</Txt> : null}
               </View>
               <View style={[st.chip, { backgroundColor: n.status === "joined" ? c.greenSoft : c.amberSoft }]}>
