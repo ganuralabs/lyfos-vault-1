@@ -9,7 +9,9 @@ import { Stack, useRouter, useSegments, useRootNavigationState } from "expo-rout
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts, Newsreader_300Light, Newsreader_400Regular, Newsreader_500Medium, Newsreader_400Regular_Italic } from "@expo-google-fonts/newsreader";
-import { colors } from "../src/theme";
+import { ThemeProvider as NavThemeProvider, DefaultTheme, DarkTheme } from "@react-navigation/native";
+import { ThemeProvider, useTheme } from "../src/ThemeContext";
+import { PrivacyCover } from "../src/components/motion/PrivacyCover";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -27,10 +29,11 @@ export default function RootLayout() {
     // taps can silently fail to reach buttons.
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <AppProvider>
-          <StatusBar style="auto" />
-          <Routing />
-        </AppProvider>
+        <ThemeProvider>
+          <AppProvider>
+            <Routing />
+          </AppProvider>
+        </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -38,6 +41,7 @@ export default function RootLayout() {
 
 function Routing() {
   const { session, sessionLoaded, storedRecord, unlocked, localLoaded } = useApp();
+  const { c, isDark, statusBar } = useTheme();
   const router = useRouter();
   const segments = useSegments();
   // Becomes truthy only once the root navigator has actually mounted. Calling
@@ -80,18 +84,32 @@ function Routing() {
     return () => clearTimeout(id);
   }, [navReady, localLoaded, sessionLoaded, session?.user?.id, storedRecord, unlocked, segments[0]]);
 
+  // Entry screens (welcome, create, unlock) are the fixed night palette in both schemes.
+  const inEntry = segments[0] === "(entry)";
+  const navTheme = {
+    ...(isDark ? DarkTheme : DefaultTheme),
+    colors: {
+      ...(isDark ? DarkTheme : DefaultTheme).colors,
+      primary: c.text, background: c.bg, card: c.surface, text: c.text, border: c.hairline, notification: c.red
+    }
+  };
+
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        animation: "default",
-        contentStyle: { backgroundColor: colors.bg }
-      }}
-    >
-      <Stack.Screen name="(entry)" options={{ animation: "fade", contentStyle: { backgroundColor: colors.night } }} />
-      <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
-      <Stack.Screen name="record/edit" options={{ presentation: "modal" }} />
-      <Stack.Screen name="settings" options={{ presentation: "modal" }} />
-    </Stack>
+    <NavThemeProvider value={navTheme}>
+      <StatusBar style={inEntry ? "light" : statusBar} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: "default",
+          contentStyle: { backgroundColor: c.bg }
+        }}
+      >
+        <Stack.Screen name="(entry)" options={{ animation: "fade", contentStyle: { backgroundColor: c.night } }} />
+        <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+        <Stack.Screen name="record/edit" options={{ presentation: "modal" }} />
+        <Stack.Screen name="settings" options={{ presentation: "modal" }} />
+      </Stack>
+      <PrivacyCover active={unlocked} />
+    </NavThemeProvider>
   );
 }

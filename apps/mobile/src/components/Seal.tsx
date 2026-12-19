@@ -11,7 +11,8 @@ import Svg, { Circle, G } from "react-native-svg";
 import Animated, {
   Easing, cancelAnimation, useAnimatedProps, useSharedValue, withDelay, withRepeat, withSequence, withTiming, withSpring
 } from "react-native-reanimated";
-import { colors, fonts, stateTone, AreaState } from "../theme";
+import { fonts, AreaState } from "../theme";
+import { useTheme } from "../ThemeContext";
 import { useReducedMotion, useScreenFocused } from "../ui";
 
 const ACircle = Animated.createAnimatedComponent(Circle);
@@ -53,25 +54,26 @@ export function HealthSeal({ states, percent, size = 220, style }: { states: Are
   const cx = size / 2;
   const r = cx - width;
   const shown = useCountUp(percent);
+  const { c, tone } = useTheme();
   return (
     <View style={[{ width: size, height: size, alignItems: "center", justifyContent: "center" }, style]}>
       <Svg width={size} height={size} style={{ position: "absolute" }}>
         {/* faint inner ring = the engraved rim */}
-        <Circle cx={cx} cy={cx} r={r - width * 2.2} stroke={colors.hairline} strokeWidth={1} fill="none" />
+        <Circle cx={cx} cy={cx} r={r - width * 2.2} stroke={c.hairline} strokeWidth={1} fill="none" />
         {states.map((st, i) => (
           <Arc key={i} index={i} r={r} cx={cx} width={width}
-            stroke={colors.bgDeep}
-            color={stateTone[st].fg}
+            stroke={c.track}
+            color={tone[st].fg}
             progress={st === "exposed" ? 0 : 1}
             delay={160 + i * 90} />
         ))}
       </Svg>
       <View style={{ alignItems: "center" }}>
         <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
-          <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: fonts.serifLight, fontSize: size * 0.27, lineHeight: size * 0.31, letterSpacing: -2, color: colors.text }}>{shown}</Text>
-          <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: fonts.serifLight, fontSize: size * 0.1, lineHeight: size * 0.13, color: colors.text3, marginTop: size * 0.035, marginLeft: 2 }}>%</Text>
+          <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: fonts.serifLight, fontSize: size * 0.27, lineHeight: size * 0.31, letterSpacing: -2, color: c.text }}>{shown}</Text>
+          <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: fonts.serifLight, fontSize: size * 0.1, lineHeight: size * 0.13, color: c.text3, marginTop: size * 0.035, marginLeft: 2 }}>%</Text>
         </View>
-        <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1.1, color: colors.text3, marginTop: 2 }}>PROTECTED</Text>
+        <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1.1, color: c.text3, marginTop: 2 }}>PROTECTED</Text>
       </View>
     </View>
   );
@@ -79,6 +81,7 @@ export function HealthSeal({ states, percent, size = 220, style }: { states: Are
 
 /** Lock-screen seal. `phase`: idle (breathing), working (arcs fill in turn), open (all lit), error (shake handled by parent). */
 export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "open" | "error"; size?: number }) {
+  const { c } = useTheme();
   const width = Math.max(4, size * 0.032);
   const cx = size / 2;
   const r = cx - width;
@@ -125,22 +128,23 @@ export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "o
 
   const haloProps = useAnimatedProps(() => ({ opacity: 0.03 + breath.value * 0.05, r: r * (0.62 + breath.value * 0.03) }));
 
-  const tint = phase === "error" ? colors.red : phase === "open" ? colors.greenBright : colors.nightText;
+  const tint = phase === "error" ? c.nightRed : phase === "open" ? c.greenBright : c.nightText;
 
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Svg width={size} height={size} style={{ position: "absolute" }}>
-        <ACircle cx={cx} cy={cx} fill={colors.nightText} animatedProps={haloProps} />
+        <ACircle cx={cx} cy={cx} fill={c.nightText} animatedProps={haloProps} />
         {Array.from({ length: SEGMENTS }).map((_, i) => (
           <LockArc key={i} index={i} r={r} cx={cx} width={width} color={tint} t={t} />
         ))}
       </Svg>
-      <LyfosGlyph size={size * 0.26} color={phase === "open" ? colors.greenBright : colors.nightText} open={phase === "open"} />
+      <LyfosGlyph size={size * 0.26} color={phase === "open" ? c.greenBright : c.nightText} open={phase === "open"} />
     </View>
   );
 }
 
 function LockArc({ index, r, cx, width, color, t }: { index: number; r: number; cx: number; width: number; color: string; t: { value: number } }) {
+  const { c } = useTheme();
   const circ = 2 * Math.PI * r;
   const segLen = (circ / SEGMENTS) - (circ * GAP_DEG / 360);
   const props = useAnimatedProps(() => {
@@ -151,14 +155,16 @@ function LockArc({ index, r, cx, width, color, t }: { index: number; r: number; 
   const rotation = -90 + (index * 360) / SEGMENTS + GAP_DEG / 2;
   return (
     <G rotation={rotation} origin={`${cx}, ${cx}`}>
-      <Circle cx={cx} cy={cx} r={r} stroke={colors.nightLine} strokeWidth={width} fill="none" strokeDasharray={[segLen, circ]} strokeLinecap="round" />
+      <Circle cx={cx} cy={cx} r={r} stroke={c.nightLine} strokeWidth={width} fill="none" strokeDasharray={[segLen, circ]} strokeLinecap="round" />
       <ACircle cx={cx} cy={cx} r={r} stroke={color} strokeWidth={width} fill="none" strokeLinecap="round" animatedProps={props} />
     </G>
   );
 }
 
 /** Small keyhole glyph — the brand's lock, simplified. */
-export function LyfosGlyph({ size = 40, color = colors.text, open }: { size?: number; color?: string; open?: boolean }) {
+export function LyfosGlyph({ size = 40, color: colorProp, open }: { size?: number; color?: string; open?: boolean }) {
+  const { c } = useTheme();
+  const color = colorProp ?? c.text;
   const y = useSharedValue(0);
   const reduced = useReducedMotion();
   useEffect(() => { const to = open ? -size * 0.12 : 0; y.value = reduced ? to : withSpring(to, { damping: 12 }); }, [open, reduced]);

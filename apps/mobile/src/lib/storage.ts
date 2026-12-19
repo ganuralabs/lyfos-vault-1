@@ -127,3 +127,12 @@ function makeFallbackUuid() {
   const hex = Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
 }
+
+// Appearance preference: "system" (default) | "light" | "dark". Non-secret.
+export type AppearancePref = "system" | "light" | "dark";
+const APPEARANCE_KEY = "lyfos.appearance";
+export const loadAppearance = async (): Promise<AppearancePref> => {
+  const v = await get<string>(APPEARANCE_KEY, "system");
+  return v === "light" || v === "dark" ? v : "system";
+};
+export const saveAppearance = (v: AppearancePref) => set(APPEARANCE_KEY, v);

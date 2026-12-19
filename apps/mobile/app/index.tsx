@@ -6,9 +6,10 @@
 import React from "react";
 import { View, ActivityIndicator } from "react-native";
 import { Eyebrow } from "../src/ui";
-import { colors } from "../src/theme";
+import { useColors } from "../src/ThemeContext";
 
 export default function Index() {
+  const colors = useColors();
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, gap: 18 }}>
       <Eyebrow>Lyfos</Eyebrow>

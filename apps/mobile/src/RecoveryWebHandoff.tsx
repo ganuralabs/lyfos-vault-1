@@ -6,10 +6,11 @@ import * as Linking from "expo-linking";
 import Constants from "expo-constants";
 
 import { Screen, Eyebrow, H1, Body, Footnote, PrimaryButton, Card } from "./ui";
-import { colors } from "./theme";
+import { useColors } from "./ThemeContext";
 import { publicAppOrigin } from "./lib/appUrls";
 
 export default function RecoveryWebHandoff() {
+  const colors = useColors();
   const pathname = usePathname();
   const origin = publicAppOrigin((Constants?.expoConfig?.extra as any)?.APP_URL);
   const destination = `${origin}${pathname.startsWith("/") ? pathname : `/${pathname}`}`;

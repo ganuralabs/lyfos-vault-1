@@ -8,7 +8,8 @@ import { View, Pressable, Text, StyleSheet, Platform, LayoutChangeEvent } from "
 import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
-import { colors, shadow } from "../../src/theme";
+import { type, fontCaps } from "../../src/theme";
+import { useTheme, useStyles, Theme } from "../../src/ThemeContext";
 import { Icon, IconName } from "../../src/icons";
 import { useApp } from "../../src/AppContext";
 import { tap } from "../../src/ui";
@@ -22,9 +23,10 @@ const META: Record<string, { label: string; icon: IconName }> = {
 
 export default function TabsLayout() {
   const { unlocked } = useApp();
+  const { c } = useTheme();
   if (!unlocked) return null;
   return (
-    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }} tabBar={(p) => <FloatingTabBar {...p} />}>
+    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }} tabBar={(p) => <FloatingTabBar {...p} />}>
       <Tabs.Screen name="home" />
       <Tabs.Screen name="vault" />
       <Tabs.Screen name="wealth" />
@@ -35,6 +37,9 @@ export default function TabsLayout() {
 
 function FloatingTabBar({ state, navigation }: any) {
   const insets = useSafeAreaInsets();
+  const st = useStyles(tabStyles);
+  const { c, isDark, shadow, reduceTransparency } = useTheme();
+  const blur = Platform.OS === "ios" && !reduceTransparency;
   const [w, setW] = React.useState(0);
   const x = useSharedValue(0);
   const count = state.routes.length;
@@ -46,8 +51,8 @@ function FloatingTabBar({ state, navigation }: any) {
   return (
     <View pointerEvents="box-none" style={[st.wrap, { paddingBottom: Math.max(insets.bottom - 6, 12) }]}>
       <View style={[st.bar, shadow.float]}>
-        <BlurView intensity={Platform.OS === "ios" ? 60 : 0} tint="light" style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: Platform.OS === "ios" ? "rgba(251,250,247,0.72)" : colors.surfaceAlt }]} />
+        {blur ? <BlurView intensity={60} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} /> : null}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: blur ? c.chrome : c.surfaceAlt }]} />
         <View style={st.inner} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
           {slot ? (
             <Animated.View style={[st.pillTrack, pill]}>
@@ -69,8 +74,8 @@ function FloatingTabBar({ state, navigation }: any) {
                 }}
                 style={st.item}
               >
-                <Icon name={m.icon} size={22} color={focused ? "#fff" : colors.text2} strokeWidth={focused ? 1.8 : 1.6} />
-                <Text style={[st.label, { color: focused ? "#fff" : colors.text3 }]}>{m.label}</Text>
+                <Icon name={m.icon} size={22} color={focused ? c.onInk : c.text2} strokeWidth={focused ? 1.8 : 1.6} />
+                <Text maxFontSizeMultiplier={fontCaps.caption} style={[st.label, { color: focused ? c.onInk : c.text3 }]}>{m.label}</Text>
               </Pressable>
             );
           })}
@@ -80,12 +85,12 @@ function FloatingTabBar({ state, navigation }: any) {
   );
 }
 
-const st = StyleSheet.create({
+const tabStyles = ({ c }: Theme) => StyleSheet.create({
   wrap: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
-  bar: { width: "88%", maxWidth: 400, height: 66, borderRadius: 33, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(23,21,15,0.10)" },
+  bar: { width: "88%", maxWidth: 400, height: 66, borderRadius: 33, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline },
   inner: { flex: 1, flexDirection: "row", paddingHorizontal: 0 },
   pillTrack: { position: "absolute", top: 0, bottom: 0, left: 0, padding: 6 },
-  pill: { flex: 1, borderRadius: 27, backgroundColor: colors.inkBtn },
+  pill: { flex: 1, borderRadius: 27, backgroundColor: c.inkBtn },
   item: { flex: 1, alignItems: "center", justifyContent: "center", gap: 3 },
-  label: { fontSize: 10.5, fontWeight: "600", letterSpacing: 0.1 }
+  label: { ...type.tabLabel }
 });
