@@ -63,9 +63,9 @@ export default function NomineeScreen() {
           {list.map((n) => (
             <View key={n.id} style={[st.person, { backgroundColor: c.surface, borderColor: c.hairline }]}>
               <View style={[st.avatar, { backgroundColor: c.slip }]}><Text style={[st.avatarT, { color: c.onSlip }]}>{n.name[0]}</Text></View>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, justifyContent: "center" }}>
                 <Txt variant="body" style={{ fontWeight: "600", color: c.text }}>{n.name}</Txt>
-                <Txt variant="footnote" style={{ color: c.text2, marginTop: 2 }}>{[n.relation, n.phone].filter(Boolean).join(" · ")}</Txt>
+                {(n.relation || n.phone) ? <Txt variant="footnote" style={{ color: c.text2, marginTop: 2 }}>{[n.relation, n.phone].filter(Boolean).join(" · ")}</Txt> : null}
               </View>
               <View style={[st.chip, { backgroundColor: n.status === "joined" ? c.greenSoft : c.amberSoft }]}>
                 <Text style={[st.chipT, { color: n.status === "joined" ? c.greenInk : c.amberInk }]}>{n.status === "joined" ? "Joined" : "Invited"}</Text>
