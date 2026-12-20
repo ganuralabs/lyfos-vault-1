@@ -79,7 +79,7 @@ export default function SignIn() {
                 <View style={st.sep} />
                 <TextInput value={digits} onChangeText={(t) => { setDigits(t.replace(/\D/g, "").slice(0, 10)); setError(""); }} placeholder="Mobile number" placeholderTextColor={colors.nightText3}
                   keyboardType="number-pad" textContentType="telephoneNumber" autoComplete="tel" keyboardAppearance="dark" selectionColor={colors.greenBright}
-                  returnKeyType="go" onSubmitEditing={send} accessibilityLabel="Mobile number" style={st.input} />
+                  accessibilityLabel="Mobile number" style={st.input} />
                 <Pressable onPress={send} disabled={!phoneOk || busy} accessibilityRole="button" accessibilityLabel="Send code" accessibilityState={{ disabled: !phoneOk || busy }}
                   style={({ pressed }) => [st.go, phoneOk && st.goOn, pressed && { opacity: 0.8, transform: [{ scale: 0.96 }] }]}>
                   <Icon name="arrowRight" size={22} color={phoneOk ? colors.night : colors.nightText3} />
