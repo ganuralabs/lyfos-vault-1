@@ -12,6 +12,8 @@ import * as ImagePicker from "expo-image-picker";
 import { Screen, NavBar, Txt, Input, PrimaryButton, StatusPill, success, tap } from "../src/ui";
 import { Icon } from "../src/icons";
 import { useApp } from "../src/AppContext";
+import { keysV2Enabled } from "../src/lib/featureFlags";
+import { canSaveFirstDocument } from "../src/lib/keys/firstSaveGate";
 import { analyzeMessyInput } from "../src/lib/extract";
 import { areaForType, TYPE_META } from "../src/lib/areas";
 import { AreaMark } from "../src/components/vault/AreaMark";
@@ -57,6 +59,7 @@ export default function CaptureScreen() {
       ]);
       return;
     }
+    if (keysV2Enabled() && !(await canSaveFirstDocument()).allowed) { router.push("/kit-gate"); return; }
     setBusy(true);
     setError("");
     try {

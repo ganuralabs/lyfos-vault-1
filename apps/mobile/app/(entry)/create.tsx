@@ -15,6 +15,10 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { useApp } from "../../src/AppContext";
 import { generateRecoveryPhrase } from "../../src/lib/vaultRecord";
 import { LockSeal } from "../../src/components/Seal";
+import { keysV2Enabled } from "../../src/lib/featureFlags";
+import { createVaultOnSignup, markKitConfirmed } from "../../src/lib/keys/keyService";
+import { holdKitPhrase, clearKitPhrase } from "../../src/lib/keys/kitSession";
+import RecoveryKitScreen from "../recovery-kit";
 import { Icon } from "../../src/icons";
 import { PrimaryButton, Reveal, tap, success, warn, FONT_CAP, hitSlop44 } from "../../src/ui";
 import { colors, fonts, type } from "../../src/theme";
@@ -46,6 +50,9 @@ export default function CreateVaultScreen() {
   const [error, setError] = useState("");
   // Passphrase-step errors live under the field and clear as soon as either field changes.
   const [ppError, setPpError] = useState("");
+  // keys-v2 (flag): the phrase lives only in this state, never in storage or logs.
+  const [kitPhrase, setKitPhrase] = useState<string | null>(null);
+  const v2Busy = useRef(false);
 
   // Three positions to verify, plus a shuffled choice set per position.
   // Every word shown across the three groups is distinct, so no word can be
@@ -79,7 +86,7 @@ export default function CreateVaultScreen() {
 
   function next() {
     setError(""); setPpError("");
-    if (step === 0) { setStep(1); return; }
+    if (step === 0) { if (keysV2Enabled()) { void startV2(); return; } setStep(1); return; }
     if (step === 1) {
       if (passphrase.length < 12) { warn(); return setPpError("Use at least 12 characters. A short sentence works well."); }
       if (passphrase !== confirmPp) { warn(); return setPpError("The two passphrases don't match."); }
@@ -87,6 +94,33 @@ export default function CreateVaultScreen() {
     }
     if (step === 2) { setStep(3); return; }
     if (step === 3) finish();
+  }
+
+  async function startV2() {
+    if (v2Busy.current) return; // double-tap safe
+    v2Busy.current = true;
+    try {
+      setBusy(true);
+      setSeal("working");
+      await new Promise((r) => setTimeout(r, 420));
+      const r = await createVaultOnSignup();
+      holdKitPhrase(r.phrase);
+      setKitPhrase(r.phrase);
+      setSeal(null);
+    } catch {
+      setSeal(null);
+      warn();
+      setError("We couldn't make your keys just now. Nothing was saved. Please try again.");
+    } finally {
+      setBusy(false);
+      v2Busy.current = false;
+    }
+  }
+
+  async function finishV2() {
+    try { await markKitConfirmed(); } catch { /* confirmation is retried by the first-save gate */ return; }
+    clearKitPhrase();
+    router.replace("/(tabs)/home");
   }
 
   async function finish() {
@@ -113,6 +147,8 @@ export default function CreateVaultScreen() {
 
   const allPicked = checks.every((c) => picked[c.index]);
   const canNext = step === 0 || step === 2 || (step === 1 && passphrase.length > 0 && confirmPp.length > 0) || (step === 3 && allPicked);
+
+  if (kitPhrase) return <RecoveryKitScreen phrase={kitPhrase} onDone={finishV2} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.night }}>

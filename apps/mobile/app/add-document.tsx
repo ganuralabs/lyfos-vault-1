@@ -10,6 +10,8 @@ import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 
 import { useApp } from "../src/AppContext";
+import { keysV2Enabled } from "../src/lib/featureFlags";
+import { canSaveFirstDocument } from "../src/lib/keys/firstSaveGate";
 import { Icon, IconName } from "../src/icons";
 import { Txt, PrimaryButton, tap, thud, success } from "../src/ui";
 import { fonts, gutterFor } from "../src/theme";
@@ -75,6 +77,7 @@ export default function AddDocument() {
 
   async function seal() {
     if (!picked || !title.trim()) return;
+    if (keysV2Enabled() && !(await canSaveFirstDocument()).allowed) { router.push("/kit-gate"); return; }
     thud(); setStep("seal"); setPhase("working");
     const now = new Date().toISOString();
     const record = {

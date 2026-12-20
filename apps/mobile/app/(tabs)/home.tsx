@@ -1,7 +1,7 @@
 // My documents. One list, one big action, one line about the nominee.
 // Everything else (areas, wealth, orbit) is out of v1.
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, View, Pressable, Image, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -11,6 +11,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Glass } from "../../src/components/Glass";
 
 import { useApp } from "../../src/AppContext";
+import { keysV2Enabled } from "../../src/lib/featureFlags";
+import { bumpKitNag } from "../../src/lib/keys/keyService";
 import { Icon } from "../../src/icons";
 import { Screen, Txt, Reveal, tap, thud } from "../../src/ui";
 import { gutterFor, fonts } from "../../src/theme";
@@ -34,6 +36,8 @@ export default function DocumentsHome() {
   const { c, statusBar, isDark } = useTheme();
   const gutter = gutterFor(width);
   const [y, setY] = useState(0);
+  // keys-v2 (flag): count one more reminder per home open; the nag UI reads this count.
+  useEffect(() => { if (keysV2Enabled()) bumpKitNag().catch(() => undefined); }, []);
   const collapse = Math.min(1, Math.max(0, (y - 36) / 40));
   const gap = 14;
   const cardW = (width - gutter * 2 - gap) / 2;
