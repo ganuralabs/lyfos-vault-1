@@ -1,0 +1,140 @@
+// Pure geometry and timeline maths for the Seal ring. No React, no Reanimated
+// imports, so it runs under node:test. Every function carries the 'worklet'
+// directive so Reanimated can call it on the UI thread.
+
+import { AREAS } from "./areas";
+
+export const VIEWBOX = 120;
+export const CENTER = 60;
+export const RADIUS = 48;
+export const INNER_RADIUS = 38;
+export const ARC_COUNT = 8;
+export const SLOT_DEG = 360 / ARC_COUNT; // 45
+export const REST_GAP_DEG = 10;
+export const CIRC = 2 * Math.PI * RADIUS;
+
+/** Keyhole core, in viewBox units. Circle centre is chosen so circle + stem is centred on the ring. */
+export const KEY_R = 6;
+export const KEY_STEM = 9;
+export const KEY_CY = CENTER - KEY_STEM / 2; // 55.5: circle spans 49.5 to 61.5, stem to 70.5
+export const DOT_R = 3.5;
+
+export type SealState = "idle" | "loading" | "sealed" | "restored" | "empty" | "error";
+
+export const LOADING_MS = 1600;
+export const SEALED_MS = 1000;
+export const RESTORED_MS = 960;
+export const SEAL_HAPTIC_MS = 840;
+
+/** Stroke of the arcs in points: clamp(size * 0.03, 2, 5). */
+export function strokeFor(size: number): number {
+  "worklet";
+  return Math.min(5, Math.max(2, size * 0.03));
+}
+
+export const showInnerRing = (size: number) => size >= 64;
+export const showKeyhole = (size: number) => size >= 40;
+
+/** Arc length and start offset (in circumference units) for a given gap in degrees. */
+export function arcDash(gapDeg: number): { length: number; offset: number } {
+  "worklet";
+  const g = Math.min(SLOT_DEG, Math.max(0, gapDeg));
+  return { length: (CIRC * (SLOT_DEG - g)) / 360, offset: -(CIRC * (g / 2)) / 360 };
+}
+
+/** Start angle of slot i in degrees, 0 = 3 o'clock, -90 = 12 o'clock, clockwise. */
+export const slotStartDeg = (i: number) => -90 + SLOT_DEG * i;
+
+export interface ArcSpec { index: number; areaId: string | null; startDeg: number; endDeg: number; lengthDeg: number }
+
+/** The 8 arcs at a given gap. Arc i is centred in slot i, so it starts g/2 after the slot start. */
+export function arcSpecs(gapDeg: number = REST_GAP_DEG): ArcSpec[] {
+  return Array.from({ length: ARC_COUNT }, (_, i) => {
+    const startDeg = slotStartDeg(i) + gapDeg / 2;
+    const lengthDeg = SLOT_DEG - gapDeg;
+    return { index: i, areaId: AREAS[i]?.id ?? null, startDeg, endDeg: startDeg + lengthDeg, lengthDeg };
+  });
+}
+
+/** litAreas = ids of the areas that hold a document. Returns a mask in AREAS order, one entry per arc. */
+export function litMask(litAreas: readonly string[] | undefined, areaIds: readonly string[] = AREAS.map((a) => a.id)): boolean[] {
+  const set = new Set(litAreas ?? []);
+  return Array.from({ length: ARC_COUNT }, (_, i) => areaIds[i] !== undefined && set.has(areaIds[i]));
+}
+
+/** idle with no litAreas shows arc 0 lit; with litAreas (even empty) the mask rules. */
+export function idleMask(litAreas?: readonly string[]): boolean[] {
+  return litAreas ? litMask(litAreas) : Array.from({ length: ARC_COUNT }, (_, i) => i === 0);
+}
+
+const clamp01 = (x: number) => { "worklet"; return x < 0 ? 0 : x > 1 ? 1 : x; };
+export const easeOutCubic = (x: number) => { "worklet"; const k = clamp01(x); return 1 - Math.pow(1 - k, 3); };
+export const easeInOutCubic = (x: number) => { "worklet"; const k = clamp01(x); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
+
+/** Comet opacity: head 1, then .55, .25, then 0. d = clockwise distance behind the head, `t` runs 0 to 8. */
+export function cometOpacity(t: number, i: number): number {
+  "worklet";
+  const d = (((t - i) % ARC_COUNT) + ARC_COUNT) % ARC_COUNT;
+  if (d <= 1) return 1 - 0.45 * d;
+  if (d <= 2) return 0.55 - 0.3 * (d - 1);
+  if (d <= 3) return 0.25 - 0.25 * (d - 2);
+  return 0;
+}
+
+/** Time (ms) at which arc i finishes lighting in a given sequence. */
+export function lightEnd(i: number, stagger: number, each: number): number { "worklet"; return i * stagger + each; }
+
+export interface ArcFrame { opacity: number; gap: number }
+
+/** One arc at timeline value `t` (ms for sealed/restored, 0 to 8 for loading). */
+export function arcFrame(state: SealState, t: number, i: number, mask: readonly boolean[]): ArcFrame {
+  "worklet";
+  if (state === "loading") return { opacity: cometOpacity(t, i), gap: REST_GAP_DEG };
+  if (state === "sealed") {
+    const lit = easeOutCubic((t - i * 42) / 220);
+    const gap = REST_GAP_DEG * (1 - easeInOutCubic((t - 520) / 320));
+    return { opacity: lit, gap };
+  }
+  if (state === "restored") {
+    return { opacity: easeOutCubic((t - i * 60) / 220), gap: REST_GAP_DEG };
+  }
+  if (state === "empty") return { opacity: 0, gap: REST_GAP_DEG };
+  return { opacity: mask[i] ? 1 : 0, gap: REST_GAP_DEG };
+}
+
+export interface CoreFrame {
+  /** stem length in viewBox units */ stem: number;
+  /** stem turn in degrees */ turn: number;
+  /** outline circle opacity */ ring: number;
+  /** filled dot radius */ dot: number;
+  /** whole-mark scale */ scale: number;
+}
+
+export function coreFrame(state: SealState, t: number): CoreFrame {
+  "worklet";
+  if (state === "sealed") {
+    const k = easeInOutCubic((t - 520) / 320);
+    const x = clamp01((t - SEAL_HAPTIC_MS) / 160);
+    return { stem: KEY_STEM * (1 - k), turn: 0, ring: 1 - k, dot: DOT_R * k, scale: 1 + 0.04 * Math.sin(Math.PI * x) };
+  }
+  if (state === "restored") {
+    return { stem: KEY_STEM, turn: 90 * easeOutCubic((t - 640) / 320), ring: 1, dot: 0, scale: 1 };
+  }
+  return { stem: KEY_STEM, turn: 0, ring: 1, dot: 0, scale: 1 };
+}
+
+/** Final timeline value of a state's ceremony (what reduced motion jumps to). */
+export function endOf(state: SealState): number {
+  return state === "sealed" ? SEALED_MS : state === "restored" ? RESTORED_MS : 0;
+}
+
+/** Stem end point after the key turns `turn` degrees (clockwise from pointing down). */
+export function stemPoints(turn: number, len: number): { x1: number; y1: number; x2: number; y2: number } {
+  "worklet";
+  const a = (turn * Math.PI) / 180;
+  const dx = -Math.sin(a), dy = Math.cos(a);
+  return {
+    x1: CENTER + dx * KEY_R, y1: KEY_CY + dy * KEY_R,
+    x2: CENTER + dx * (KEY_R + len), y2: KEY_CY + dy * (KEY_R + len)
+  };
+}
