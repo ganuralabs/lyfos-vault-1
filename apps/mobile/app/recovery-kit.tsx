@@ -2,8 +2,8 @@
 // Alternative: write the 24 words by hand. Both end in a check: pick the right word, three times.
 // Props come from route params in the real flow; the preview route generates a demo phrase.
 
-import React, { useMemo, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions, ActivityIndicator } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions, ActivityIndicator, Animated } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
@@ -11,7 +11,7 @@ import { BlurView } from "expo-blur";
 import Svg, { Circle, Rect, Path, G } from "react-native-svg";
 
 import { Icon } from "../src/icons";
-import { PrimaryButton, Txt, tap, success, warn } from "../src/ui";
+import { PrimaryButton, Txt, tap, success, warn, useReducedMotion } from "../src/ui";
 import { gutterFor } from "../src/theme";
 import { useTheme } from "../src/ThemeContext";
 import { generateRecoveryPhrase, pickChallengeIndexes } from "../src/lib/keys/recoveryKit";
@@ -27,7 +27,7 @@ const ORDER: Step[] = ["intro", "save", "check", "done"];
 function Illustration({ c }: { c: any }) {
   // A page with a key on it, resting on a soft disc. Calm, no wallet look.
   return (
-    <Svg width={220} height={168} viewBox="0 0 220 168">
+    <Svg width={280} height={214} viewBox="0 0 220 168" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Circle cx="110" cy="92" r="70" fill={c.greenSoft} />
       <G rotation="-6" origin="110, 88">
         <Rect x="68" y="30" width="84" height="108" rx="12" fill={c.surface} stroke={c.hairline} strokeWidth="1.5" />
@@ -69,6 +69,19 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
   const [step, setStep] = useState<Step>("intro");
   const [picked, setPicked] = useState<(string | null)[]>([null, null, null]);
   const [checked, setChecked] = useState(false);
+  const [q, setQ] = useState(0);
+  const reduced = useReducedMotion();
+  const fade = useRef(new Animated.Value(1)).current;
+  const shake = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduced) { fade.setValue(1); return; }
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
+  }, [step, q, reduced, fade]);
+  function doShake() {
+    if (reduced) return;
+    Animated.sequence([8, -8, 8, -8, 0].map((v) => Animated.timing(shake, { toValue: v, duration: 48, useNativeDriver: true }))).start();
+  }
   const [busy, setBusy] = useState(false);
   const [pdfNote, setPdfNote] = useState<string | null>(null);
 
@@ -79,7 +92,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
   const wrongAt = picked.map((p, i) => p !== null && p !== words[asked[i]]);
   const hasWrong = checked && wrongAt.some(Boolean);
 
-  function go(s: Step) { tap(); setStep(s); }
+  function go(s: Step) { tap(); if (s === "check") { setQ(0); setPicked([null, null, null]); setChecked(false); } setStep(s); }
   async function printKit() {
     setBusy(true); setPdfNote(null);
     try {
@@ -87,11 +100,11 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
       await shareKitPdf(uri);
       setPdfNote("Saved. Keep it with your will and property papers.");
     } catch (e) {
-      setPdfNote("Couldn't make the PDF. You can write the words by hand instead.");
+      setPdfNote("Couldn't make the page just now. Try again, or write the words by hand.");
     } finally { setBusy(false); }
   }
   function verify() {
-    if (wrongAt.some(Boolean)) { warn(); setChecked(true); return; }
+    if (wrongAt.some(Boolean)) { warn(); setChecked(true); setQ(wrongAt.findIndex(Boolean)); doShake(); return; }
     success(); setStep("done");
   }
   function finish() { if (onDone) onDone(); else router.back(); }
@@ -108,23 +121,23 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
         {step === "intro" && (
           <View style={{ flex: 1 }}>
             <View style={{ alignItems: "center", marginTop: 4 }}><Illustration c={c} /></View>
-            <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Your Recovery Kit</Txt>
-            <Text style={[st.lead, { color: c.text }]}>If you lose your phone, this is the only way back in. Not even Lyfos can open your vault.</Text>
-            <Text style={[st.body, { color: c.text3 }]}>Print one page and keep it with your will and property papers.</Text>
+            <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Your Recovery Page</Txt>
+            <Text style={[st.lead, { color: c.text }]}>If you lose this phone, this page is how you open your vault on a new one. Lyfos can't open it for you. That is what keeps it private.</Text>
+            <Text style={[st.body, { color: c.text3 }]}>Print it and keep it with your will and property papers.</Text>
             <View style={{ flex: 1, minHeight: 24 }} />
-            <PrimaryButton label="Print or Save My Recovery Kit" onPress={() => go("save")} />
-            <Pressable onPress={() => go("words")} style={st.link} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Write the Words by Hand Instead</Text></Pressable>
+            <PrimaryButton label="Print or Save My Recovery Page" onPress={() => go("save")} />
+            <Pressable onPress={() => go("words")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Write the Words by Hand Instead</Text></Pressable>
           </View>
         )}
 
         {step === "save" && (
           <View style={{ flex: 1 }}>
-            <Txt variant="title1" accessibilityRole="header">Your Kit Is Ready</Txt>
-            <Text style={[st.body, { color: c.text3 }]}>One page with a QR code and your 24 words. Print it, or save it to Files.</Text>
+            <Txt variant="title1" accessibilityRole="header">Your Page Is Ready</Txt>
+            <Text style={[st.body, { color: c.text3 }]}>Your 24 words and a QR code on one page. Scan the code on a new phone to open your vault. Print it, or save it to Files.</Text>
             <View style={[st.paper, { backgroundColor: c.surface, borderColor: c.hairline }]}>
               <View style={st.paperHead}>
                 <View>
-                  <Text style={[st.paperTitle, { color: c.text }]}>Lyfos Recovery Kit</Text>
+                  <Text style={[st.paperTitle, { color: c.text }]}>Lyfos Recovery Page</Text>
                   <Text style={[st.paperSub, { color: c.textFaint }]}>{ownerName || "Your name"}</Text>
                 </View>
                 <View style={st.qrTile}><QRCode value={`lyfos-kit:1:${phrase}`} size={84} color="#000000" bg="#FFFFFF" /></View>
@@ -136,8 +149,8 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
             {pdfNote ? <Text style={[st.note, { color: c.text3 }]}>{pdfNote}</Text> : null}
             <View style={{ flex: 1, minHeight: 20 }} />
             <PrimaryButton label="Print or Save as PDF" busy={busy} onPress={printKit} icon="arrowUp" />
-            <Pressable onPress={() => go("words")} style={st.link} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Show the Words</Text></Pressable>
-            <Pressable onPress={() => go("check")} style={st.linkTight} accessibilityRole="button"><Text style={[st.linkText, { color: c.text3 }]}>I Have It. Continue</Text></Pressable>
+            <Pressable onPress={() => go("words")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Show the Words</Text></Pressable>
+            <Pressable onPress={() => go("check")} style={st.linkTight} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.text3 }]}>I've Saved It</Text></Pressable>
           </View>
         )}
 
@@ -149,9 +162,9 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
               {[0, 1, 2, 3, 4, 5].map((g) => (
                 <View key={g} style={[st.group, { backgroundColor: c.surface }]}>
                   {words.slice(g * 4, g * 4 + 4).map((w, k) => (
-                    <View key={k} style={st.wrow}>
-                      <Text style={[st.num, { color: c.textFaint }]}>{g * 4 + k + 1}</Text>
-                      <Text style={[st.word, { color: c.text }]} maxFontSizeMultiplier={1.2}>{w}</Text>
+                    <View key={k} style={st.wrow} accessible accessibilityLabel={`${g * 4 + k + 1}, ${w}`}>
+                      <Text style={[st.num, { color: c.text3 }]}>{g * 4 + k + 1}</Text>
+                      <Text style={[st.word, { color: c.text }]} maxFontSizeMultiplier={1.3}>{w}</Text>
                     </View>
                   ))}
                 </View>
@@ -159,45 +172,51 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
             </View>
             <View style={{ flex: 1, minHeight: 16 }} />
             <PrimaryButton label="I've Written Them Down" onPress={() => go("check")} />
-            <Pressable onPress={() => go("save")} style={st.link} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Print or Save Instead</Text></Pressable>
+            <Pressable onPress={() => go("save")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Print or Save Instead</Text></Pressable>
           </View>
         )}
 
         {step === "check" && (
-          <View style={{ flex: 1 }}>
-            <Txt variant="title1" accessibilityRole="header">Check Your Copy</Txt>
-            <Text style={[st.body, { color: c.text3 }]}>Look at your page. Which word is it?</Text>
-            {asked.map((idx, q) => (
-              <View key={idx} style={{ marginTop: 22 }}>
-                <Text style={[st.q, { color: c.text }]}>Word {idx + 1}</Text>
-                <View style={st.opts}>
-                  {choices[q].map((w) => {
-                    const on = picked[q] === w;
-                    const bad = checked && on && w !== words[idx];
-                    return (
-                      <Pressable
-                        key={w} accessibilityRole="button" accessibilityState={{ selected: on }}
-                        onPress={() => { tap(); setChecked(false); setPicked((p) => p.map((x, j) => (j === q ? w : x))); }}
-                        style={[st.opt, { backgroundColor: on ? (bad ? c.redSoft : c.greenSoft) : c.surface, borderColor: on ? (bad ? c.red : c.green) : "transparent" }]}
-                      >
-                        <Text style={[st.optText, { color: bad ? c.red : c.text }]}>{w}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+          <Animated.View style={{ flex: 1, opacity: fade }}>
+            <Txt variant="title1" accessibilityRole="header">Check Your Page</Txt>
+            <Text style={[st.body, { color: c.text3 }]}>Look at your page. Question {q + 1} of 3.</Text>
+            <Animated.View style={{ marginTop: 26, transform: [{ translateX: shake }] }}>
+              <Text style={[st.q, { color: c.text }]}>Which is word {asked[q] + 1}?</Text>
+              <View style={st.opts}>
+                {choices[q].map((w) => {
+                  const on = picked[q] === w;
+                  const bad = checked && on && w !== words[asked[q]];
+                  return (
+                    <Pressable
+                      key={w} accessibilityRole="button" accessibilityLabel={`Word ${asked[q] + 1}, option ${w}`} accessibilityState={{ selected: on }}
+                      onPress={() => {
+                        tap(); setChecked(false);
+                        setPicked((p) => p.map((x, j) => (j === q ? w : x)));
+                        if (q < 2) setTimeout(() => setQ((n) => Math.min(2, n + 1)), 220);
+                      }}
+                      style={({ pressed }) => [st.opt, { backgroundColor: on ? (bad ? c.redSoft : c.greenSoft) : c.surface, borderColor: on ? (bad ? c.red : c.green) : "transparent", transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+                    >
+                      {on ? <Icon name={bad ? "close" : "check"} size={18} color={bad ? c.red : c.green} style={{ marginRight: 6 }} /> : null}
+                      <Text style={[st.optText, { color: bad ? c.red : c.text }]} maxFontSizeMultiplier={1.3}>{w}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-            ))}
-            {hasWrong ? <Text style={[st.err, { color: c.red }]}>One of those isn't right. Look at your page again.</Text> : null}
+            </Animated.View>
+            <View accessibilityLiveRegion="polite">
+              {hasWrong ? <Text style={[st.err, { color: c.red }]}>Not quite. Look at your page and try again.</Text> : null}
+            </View>
             <View style={{ flex: 1, minHeight: 20 }} />
-            <PrimaryButton label="Confirm" disabled={!allPicked} onPress={verify} />
-            <Pressable onPress={() => go("save")} style={st.link} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Show My Kit Again</Text></Pressable>
-          </View>
+            {q === 2 || checked ? <PrimaryButton label="Check My Answers" disabled={!allPicked} onPress={verify} /> : null}
+            {q > 0 ? <Pressable onPress={() => setQ((n) => Math.max(0, n - 1))} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.text3 }]}>Previous Question</Text></Pressable> : null}
+            <Pressable onPress={() => go("save")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Show My Page Again</Text></Pressable>
+          </Animated.View>
         )}
 
         {step === "done" && (
           <View style={{ flex: 1 }}>
             <View style={[st.badge, { backgroundColor: c.greenSoft }]}><Icon name="check" size={38} color={c.green} /></View>
-            <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 28 }}>Kit Saved</Txt>
+            <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 28 }}>You're Covered</Txt>
             <Text style={[st.lead, { color: c.text }]}>Your vault can come back on any phone.</Text>
             <Text style={[st.body, { color: c.text3 }]}>Keep the page where your family will find it.</Text>
             <View style={{ flex: 1 }} />
@@ -231,15 +250,15 @@ const st = StyleSheet.create({
   groups: { marginTop: 20, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
   group: { width: "48.5%", borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14 },
   wrow: { flexDirection: "row", alignItems: "baseline", paddingVertical: 6 },
-  num: { width: 26, fontSize: 13, fontWeight: "500", fontVariant: ["tabular-nums"] },
-  word: { fontSize: 20, fontWeight: "600", flexShrink: 1 },
+  num: { width: 32, fontSize: 16, fontWeight: "500", fontVariant: ["tabular-nums"] },
+  word: { fontSize: 24, fontWeight: "600", flexShrink: 1 },
   q: { fontSize: 20, fontWeight: "700" },
   opts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10, marginTop: 10 },
-  opt: { width: "48.5%", height: 54, borderRadius: 16, alignItems: "center", justifyContent: "center", borderWidth: 2 },
+  opt: { width: "100%", minHeight: 64, flexDirection: "row", borderRadius: 16, alignItems: "center", justifyContent: "center", borderWidth: 2 },
   optText: { fontSize: 18, fontWeight: "600" },
   err: { marginTop: 16, fontSize: 15, fontWeight: "500" },
-  link: { alignSelf: "center", paddingVertical: 14 },
-  linkTight: { alignSelf: "center", paddingBottom: 6 },
+  link: { alignSelf: "center", minHeight: 48, justifyContent: "center", paddingHorizontal: 12 },
+  linkTight: { alignSelf: "center", minHeight: 48, justifyContent: "center", paddingHorizontal: 12 },
   linkText: { fontSize: 17, fontWeight: "500" },
   coverCenter: { flex: 1, alignItems: "center", justifyContent: "center" },
 });
