@@ -84,7 +84,9 @@ async function keyCache(d: KeyServiceDeps) {
     let sub: ((cb: (state: string) => void) => () => void) | undefined = d.appState ? (cb) => d.appState!.subscribe(cb) : undefined;
     if (!sub) {
       try {
-        const rn = await import("react-native");
+        // require, not import(): Metro's async-require importAll() touches every lazy getter of react-native,
+        // and PushNotificationIOS throws on construction.
+        const rn = require("react-native");
         sub = (cb) => { const s = rn.AppState.addEventListener("change", cb); return () => s.remove(); };
       } catch { sub = undefined; }
     }
@@ -99,7 +101,7 @@ async function defaults(): Promise<KeyServiceDeps> {
     import("../../../modules/lyfos-keystore"),
     import("./androidBackup"),
     import("@react-native-async-storage/async-storage"),
-    import("react-native"),
+    Promise.resolve(require("react-native")),
   ]);
   injected = {
     keystore: ks as unknown as KeystoreDep,
