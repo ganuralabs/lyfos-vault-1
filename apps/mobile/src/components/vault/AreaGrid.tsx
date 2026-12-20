@@ -3,7 +3,7 @@
 // have a real outline (see lib/areaGrid.ts) so they read in dark as well.
 
 import React from "react";
-import { Text, View, StyleSheet } from "react-native";
+import { Text, View, StyleSheet, useWindowDimensions } from "react-native";
 import { Icon } from "../../icons";
 import { AREA_ICONS, AreaId } from "../../iconPaths";
 import { DOC_AREA_CHOICES } from "../../lib/areas";
@@ -14,8 +14,9 @@ import { fontCaps, radii, type } from "../../theme";
 
 export function AreaGrid({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   const { c } = useTheme();
+  const { fontScale } = useWindowDimensions();
   return (
-    <View style={st.grid} accessibilityRole="radiogroup">
+    <View key={fontScale} style={st.grid} accessibilityRole="radiogroup">
       {DOC_AREA_CHOICES.map((a) => {
         const on = value === a.id;
         const look = areaRowLook(c, on);
