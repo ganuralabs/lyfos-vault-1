@@ -170,10 +170,23 @@ test("rotateKit: new phrase opens the new blob, old phrase does not, vault key u
   assert.notEqual(r.phrase, first.phrase);
   assert.equal(r.identityPublicKey, first.identityPublicKey);
   assert.equal(s.local.get(VAULT_ITEM), before);
+  assert.equal((await getKitState()).kitConfirmed, false);   // rotation leaves the new page unconfirmed
   const opened = await restoreFromPhrase(r.phrase, r.kitBlob);
   assert.deepEqual(Array.from(opened.vaultKey), Array.from(vk!));
   await assert.rejects(() => restoreFromPhrase(first.phrase, r.kitBlob), RecoveryError);
+});
+
+test("restoreFromPhrase marks the Recovery Page confirmed; a wrong phrase does not", async () => {
+  const s = setup("ios");
+  const r = await createVaultOnSignup();
+  s.local.clear(); s.synced.clear();
   assert.equal((await getKitState()).kitConfirmed, false);
+  await assert.rejects(() => restoreFromPhrase("not a phrase", r.kitBlob), RecoveryError);
+  assert.equal((await getKitState()).kitConfirmed, false);
+  await restoreFromPhrase(r.phrase, r.kitBlob);
+  const st = await getKitState();
+  assert.equal(st.kitConfirmed, true);
+  assert.ok(st.kitConfirmedAt != null);
 });
 
 test("rotateKit keeps identity + vault key; old docs decrypt after rotate + restore", async () => {

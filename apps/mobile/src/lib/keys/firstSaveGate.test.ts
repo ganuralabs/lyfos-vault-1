@@ -1,6 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { configureKeyService, createVaultOnSignup, markKitConfirmed, type Os } from "./keyService";
+import { configureKeyService, createVaultOnSignup, markKitConfirmed, restoreFromPhrase, type Os } from "./keyService";
 import { canSaveFirstDocument } from "./firstSaveGate";
 
 function setup(os: Os, e2ee: boolean) {
@@ -39,4 +39,12 @@ test("Android stays blocked until the kit is confirmed (restore unproven)", asyn
   setup("android", true);
   await createVaultOnSignup();
   assert.deepEqual(await canSaveFirstDocument(), { allowed: false, reason: "kit_required" });
+});
+
+test("after a phrase restore the first-save gate does not ask to confirm the kit again", async () => {
+  setup("ios", false);
+  const r = await createVaultOnSignup();
+  assert.deepEqual(await canSaveFirstDocument(), { allowed: false, reason: "kit_required" });
+  await restoreFromPhrase(r.phrase, r.kitBlob);
+  assert.deepEqual(await canSaveFirstDocument(), { allowed: true });
 });

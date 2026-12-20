@@ -292,7 +292,10 @@ export async function restoreFromBackup(): Promise<KitSecrets | null> {
 export async function restoreFromPhrase(phrase: string, kitBlob: string): Promise<KitSecrets> {
   const d = await defaults();
   const secrets = openRecoveryKit(phrase, kitBlob);
-  return adopt(d, secrets);
+  const adopted = await adopt(d, secrets);
+  // Opening the kit with the 24 words proves the person has them, so the Recovery Page counts as confirmed.
+  await markKitConfirmed();
+  return adopted;
 }
 
 /** True when this phone holds a v2 vault (set on sign-up or restore, cleared by wipeLocalKeys). Never prompts. */
