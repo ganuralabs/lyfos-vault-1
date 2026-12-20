@@ -132,3 +132,10 @@ export function relativeTime(iso?: string) {
   if (m < 12) return `${m} month${m > 1 ? "s" : ""} ago`;
   return `${Math.floor(m / 12)} yr ago`;
 }
+
+/** Areas a v2 document can be filed under: the six areas plus "other". `kind` is the legacy type stored with it. */
+export const DOC_AREA_CHOICES: { id: string; label: string; kind: string }[] = [
+  ...AREAS.map((a) => ({ id: a.id, label: a.label, kind: a.types[0] })),
+  { id: "other", label: "Other", kind: "important_document" }
+];
+export function docAreaLabel(id: string): string { return DOC_AREA_CHOICES.find((a) => a.id === id)?.label ?? "Other"; }

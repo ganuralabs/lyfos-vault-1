@@ -20,14 +20,10 @@ import { fonts, gutterFor } from "../src/theme";
 import { useTheme } from "../src/ThemeContext";
 import { LockSeal } from "../src/components/Seal";
 import { Glass } from "../src/components/Glass";
+import { AreaChips } from "../src/components/vault/AreaChips";
+import { DOC_AREA_CHOICES } from "../src/lib/areas";
 
 type Picked = { uri: string; name: string; isImage: boolean; mime?: string };
-const KINDS: { id: string; label: string }[] = [
-  { id: "identity_document", label: "ID" },
-  { id: "insurance_policy", label: "Insurance" },
-  { id: "bank_account", label: "Bank" },
-  { id: "important_document", label: "Other" }
-];
 
 export default function AddDocument() {
   const { save, vault } = useApp();
@@ -38,7 +34,8 @@ export default function AddDocument() {
   const [step, setStep] = useState<"choose" | "name" | "seal">("choose");
   const [picked, setPicked] = useState<Picked | null>(null);
   const [title, setTitle] = useState("");
-  const [kind, setKind] = useState("important_document");
+  const [area, setArea] = useState("other");
+  const kind = DOC_AREA_CHOICES.find((a) => a.id === area)?.kind ?? "important_document"; // legacy kind, derived from the area
   const [share, setShare] = useState(true);
   const [phase, setPhase] = useState<"working" | "open">("working");
   const [error, setError] = useState("");
@@ -84,7 +81,7 @@ export default function AddDocument() {
     if (keysV2Enabled()) {
       // v2: encrypt on the phone and store through docStore. Queued rows sync later and count as saved.
       const [r] = await Promise.all([
-        saveFromUri(v2Store, readFileBytes, { uri: picked.uri, title: title.trim(), fileName: picked.name, mime: guessMime(picked.name, picked.mime, picked.isImage), kind }),
+        saveFromUri(v2Store, readFileBytes, { uri: picked.uri, title: title.trim(), fileName: picked.name, mime: guessMime(picked.name, picked.mime, picked.isImage), kind, area }),
         new Promise((res) => setTimeout(res, 2300))
       ]);
       if (!r.ok) { setStep("name"); setError(r.message); if (r.locked) router.push("/unlock-v2" as any); return; }
@@ -161,14 +158,7 @@ export default function AddDocument() {
               </View>
               <TextInput value={title} onChangeText={setTitle} placeholder="Document name" placeholderTextColor={c.placeholder} autoFocus={false}
                 style={[st.name, { color: c.text, borderColor: c.hairline }]} returnKeyType="done" accessibilityLabel="Document name" />
-              <View style={st.kinds}>
-                {KINDS.map((k) => (
-                  <Pressable key={k.id} onPress={() => { tap(); setKind(k.id); }} accessibilityRole="button" accessibilityState={{ selected: kind === k.id }}
-                    style={[st.kind, { borderColor: c.hairline }, kind === k.id && { backgroundColor: c.inkBtn, borderColor: c.inkBtn }]}>
-                    <Text style={[st.kindT, { color: kind === k.id ? c.onInk : c.text2 }]}>{k.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
+              <View style={st.kinds}><AreaChips value={area} onChange={setArea} /></View>
               <Pressable onPress={() => { tap(); setShare((s) => !s); }} accessibilityRole="switch" accessibilityState={{ checked: share }}
                 style={[st.shareRow, { backgroundColor: c.surface, borderColor: c.hairline }]}>
                 <View style={{ flex: 1 }}>

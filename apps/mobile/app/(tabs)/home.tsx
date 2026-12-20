@@ -2,7 +2,7 @@
 // Everything else (areas, wealth, orbit) is out of v1.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ScrollView, View, Pressable, Image, Text, Modal, Alert, StyleSheet, useWindowDimensions } from "react-native";
+import { ScrollView, View, Pressable, Image, Text, TextInput, StyleSheet, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { BlurView } from "expo-blur";
@@ -14,16 +14,18 @@ import { useApp } from "../../src/AppContext";
 import { keysV2Enabled } from "../../src/lib/featureFlags";
 import { bumpKitNag } from "../../src/lib/keys/keyService";
 import { flushPendingKitUpload } from "../../src/lib/keys/kitStore";
-import { listV2Items, openV2Document, OPEN_FAILED_MESSAGE, type OpenedDoc } from "../../src/lib/keys/docGlue";
-import { v2Store, cacheFiles, flushPendingDocRows } from "../../src/lib/keys/docNative";
-import * as Sharing from "expo-sharing";
+import { listV2Items } from "../../src/lib/keys/docGlue";
+import { searchByTitle, normalizeArea } from "../../src/lib/keys/docAreas";
+import { v2Store, flushPendingDocRows } from "../../src/lib/keys/docNative";
+import { useV2Opener } from "../../src/components/vault/useV2Opener";
+import { AreaChips } from "../../src/components/vault/AreaChips";
 import { useFocusEffect } from "expo-router";
 import { Icon } from "../../src/icons";
 import { Screen, Txt, Reveal, tap, thud } from "../../src/ui";
 import { gutterFor, fonts } from "../../src/theme";
 import { useTheme } from "../../src/ThemeContext";
 import { TopScrim } from "../../src/components/TopScrim";
-import { TYPE_META, TYPE_ICON } from "../../src/lib/areas";
+import { TYPE_META, TYPE_ICON, docAreaLabel } from "../../src/lib/areas";
 
 function ago(iso: string) {
   const d = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
@@ -45,30 +47,24 @@ export default function DocumentsHome() {
   useEffect(() => { if (keysV2Enabled()) { bumpKitNag().catch(() => undefined); flushPendingKitUpload().catch(() => undefined); flushPendingDocRows().catch(() => undefined); } }, []);
   // keys-v2: documents come from docStore (encrypted), not the old vault list.
   const [v2Items, setV2Items] = useState<any[]>([]);
-  const [opened, setOpened] = useState<OpenedDoc | null>(null);
+  const { open: openV2, viewer } = useV2Opener();
+  const [areaFilter, setAreaFilter] = useState("all");
+  const [query, setQuery] = useState("");
   useFocusEffect(React.useCallback(() => {
     if (!keysV2Enabled()) return;
     let live = true;
     listV2Items(v2Store).then((l) => { if (live) setV2Items(l); }).catch(() => undefined);
     return () => { live = false; };
   }, []));
-  useEffect(() => () => { opened?.close(); }, [opened]);
-  async function openV2(id: string) {
-    try {
-      const o = await openV2Document(v2Store, cacheFiles, id);
-      if (o.isImage) setOpened(o);
-      else { try { await Sharing.shareAsync(o.uri, { mimeType: o.mime }); } finally { o.close(); } }
-    } catch (e) {
-      if ((e as any)?.name === "VaultLockedError") router.push("/unlock-v2" as any);
-      else Alert.alert("Couldn't open", OPEN_FAILED_MESSAGE);
-    }
-  }
   const collapse = Math.min(1, Math.max(0, (y - 36) / 40));
   const gap = 14;
   const cardW = (width - gutter * 2 - gap) / 2;
 
   const v2 = keysV2Enabled();
-  const items: any[] = useMemo(() => v2 ? v2Items : (Array.isArray(vault?.items) ? [...vault.items].sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt)) : []), [vault, v2, v2Items]);
+  const allItems: any[] = useMemo(() => v2 ? v2Items : (Array.isArray(vault?.items) ? [...vault.items].sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt)) : []), [vault, v2, v2Items]);
+  const areaCounts = useMemo(() => { const m: Record<string, number> = {}; for (const i of allItems) { const k = normalizeArea(i.area); m[k] = (m[k] ?? 0) + 1; } return m; }, [allItems]);
+  // keys-v2: filter by area and search titles (client-side, over the decrypted list).
+  const items: any[] = useMemo(() => v2 ? searchByTitle(allItems.filter((i) => areaFilter === "all" || normalizeArea(i.area) === areaFilter), query) : allItems, [v2, allItems, areaFilter, query]);
   const nominee: string | undefined = vault?.releaseSettings?.mainNominee;
   const first = nominee ? nominee.split(" ")[0] : null;
 
@@ -79,7 +75,7 @@ export default function DocumentsHome() {
         <Reveal style={{ marginTop: 4 }}>
           <Txt variant="title1" accessibilityRole="header">Documents</Txt>
           <Txt variant="body" style={{ marginTop: 2, color: c.text2, fontSize: 15 }}>
-            {items.length === 0 ? "Keep what matters safe. We'll pass it on." : `${items.length} protected. Only you can open them.`}
+            {allItems.length === 0 ? "Keep what matters safe. We'll pass it on." : `${allItems.length} protected. Only you can open them.`}
           </Txt>
         </Reveal>
 
@@ -98,13 +94,22 @@ export default function DocumentsHome() {
           </Pressable>
         </Reveal>
 
+        {v2 && allItems.length > 0 ? (
+          <Reveal delay={90} style={{ marginTop: 22, gap: 14 }}>
+            <TextInput value={query} onChangeText={setQuery} placeholder="Search documents" placeholderTextColor={c.placeholder} accessibilityLabel="Search documents"
+              autoCorrect={false} autoCapitalize="none" returnKeyType="search" clearButtonMode="while-editing"
+              style={[st.search, { color: c.text, backgroundColor: c.surface, borderColor: c.hairline }]} />
+            <AreaChips value={areaFilter} onChange={setAreaFilter} withAll counts={areaCounts} />
+          </Reveal>
+        ) : null}
+
         {items.length === 0 ? (
           <Reveal delay={120} style={{ alignItems: "center", marginTop: 56 }}>
             <View style={[st.emptyPaper, { backgroundColor: c.surface, borderColor: c.hairline }]}>
               <Icon name="documents" size={34} color={c.text3} />
             </View>
-            <Txt variant="title2" style={{ marginTop: 24, textAlign: "center" }}>Nothing here yet.</Txt>
-            <Txt variant="body" style={{ color: c.text2, marginTop: 8, textAlign: "center", maxWidth: 280 }}>Passport, insurance, property papers. Add the first one in a minute.</Txt>
+            <Txt variant="title2" style={{ marginTop: 24, textAlign: "center" }}>{allItems.length === 0 ? "Nothing here yet." : "No matches."}</Txt>
+            <Txt variant="body" style={{ color: c.text2, marginTop: 8, textAlign: "center", maxWidth: 280 }}>{allItems.length === 0 ? "Passport, insurance, property papers. Add the first one in a minute." : "Try another word or area."}</Txt>
           </Reveal>
         ) : (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap, marginTop: 28 }}>
@@ -130,7 +135,7 @@ export default function DocumentsHome() {
                       <View style={[st.sealDot, { backgroundColor: c.greenSoft }]}><Icon name="lock" size={11} color={c.greenInk} /></View>
                     </View>
                     <Text numberOfLines={2} style={[st.cardTitle, { color: c.text }]}>{it.title}</Text>
-                    <Text style={[st.cardSub, { color: c.text3 }]}>{meta.label} · {ago(it.updatedAt)}</Text>
+                    <Text style={[st.cardSub, { color: c.text3 }]}>{v2 ? docAreaLabel(normalizeArea(it.area)) : meta.label} · {ago(it.updatedAt)}</Text>
                   </Pressable>
                 </Reveal>
               );
@@ -153,14 +158,7 @@ export default function DocumentsHome() {
 
       <TopScrim />
 
-      <Modal visible={!!opened} animationType="fade" onRequestClose={() => setOpened(null)}>
-        <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 8 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} onPress={() => setOpened(null)} style={{ alignSelf: "flex-start", marginLeft: gutter }}>
-            <Glass style={st.glassBtn}><Icon name="close" size={19} color={c.text} /></Glass>
-          </Pressable>
-          {opened ? <Image source={{ uri: opened.uri }} resizeMode="contain" accessibilityLabel="Document" style={{ flex: 1, margin: gutter }} /> : null}
-        </View>
-      </Modal>
+      {viewer}
 
       {/* Fade so cards slide under the action, not through it */}
       <LinearGradient pointerEvents="none" colors={[c.scrimClear, c.scrimTop]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 150 }} />
@@ -184,6 +182,7 @@ const st = StyleSheet.create({
   barTitle: { position: "absolute", left: 0, right: 0, textAlign: "center", fontSize: 17, fontWeight: "600", letterSpacing: -0.4 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  search: { minHeight: 44, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, fontSize: 16 },
   nominee: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16, minHeight: 68 },
   avatar: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   avatarT: { fontSize: 18, fontWeight: "600" },

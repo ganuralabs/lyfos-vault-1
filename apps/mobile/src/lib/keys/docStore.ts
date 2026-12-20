@@ -5,6 +5,7 @@ import { concat, fromBase64, randomBytes, toBase64, u32, utf8, wipe } from "./by
 import { decryptDocument, encryptDocument, openDocMeta, sealDocMeta, unwrapDocKey, wrapDocKey, type DocContext } from "./docCrypto";
 import { generateDocKey } from "./vaultKeys";
 import { unlockVaultKey } from "./keyService";
+import { normalizeArea, type DocAreaId } from "./docAreas";
 
 export const KEY_PREFIX = "lyfos-keys-v2-";
 const PENDING = `${KEY_PREFIX}pendingDocRows`;
@@ -45,9 +46,9 @@ let injected: DocStoreDeps | null = null;
 export function configureDocStore(d: DocStoreDeps | null): void { injected = d; }
 
 // ---- envelope: u32 headerLen | header JSON | raw file bytes ----
-export interface DocHeader { title: string; fileName: string; mime: string; kind: string; createdAt: string; }
+export interface DocHeader { title: string; fileName: string; mime: string; kind: string; createdAt: string; /** optional: documents saved before areas existed have none (reads as "other") */ area?: string; }
 export function packEnvelope(h: DocHeader, bytes: Uint8Array): Uint8Array {
-  const head = utf8(JSON.stringify({ title: h.title, fileName: h.fileName, mime: h.mime, kind: h.kind, createdAt: h.createdAt }));
+  const head = utf8(JSON.stringify({ title: h.title, fileName: h.fileName, mime: h.mime, kind: h.kind, createdAt: h.createdAt, ...(h.area !== undefined ? { area: h.area } : {}) }));
   if (head.length > MAX_HEADER) throw new Error("document header too large");
   return concat(u32(head.length), head, bytes);
 }
@@ -115,7 +116,7 @@ async function writePending(d: Required<DocStoreDeps>, rows: DocRow[]): Promise<
 }
 const isDuplicate = (e: any) => e?.code === "23505";
 
-export interface SaveInput { docId?: string; version?: number; title: string; fileName: string; mime: string; kind: string; bytes: Uint8Array; }
+export interface SaveInput { docId?: string; version?: number; title: string; fileName: string; mime: string; kind: string; /** life area; missing or unknown is stored as "other" */ area?: string; bytes: Uint8Array; }
 export interface SaveResult { docId: string; version: number; /** true when the row insert is queued for retry */ queued: boolean; }
 
 export async function saveDocument(input: SaveInput): Promise<SaveResult> {
@@ -138,12 +139,13 @@ export async function saveDocument(input: SaveInput): Promise<SaveResult> {
 
   return withVaultKey(d, async (vaultKey) => {
     const ctx: DocContext = { docId, version };
+    const area = normalizeArea(input.area);
     const docKey = generateDocKey();
     try {
-      const env = packEnvelope({ title: input.title, fileName: input.fileName, mime: input.mime, kind: input.kind, createdAt: new Date(d.clock()).toISOString() }, input.bytes);
+      const env = packEnvelope({ title: input.title, fileName: input.fileName, mime: input.mime, kind: input.kind, area, createdAt: new Date(d.clock()).toISOString() }, input.bytes);
       const object = encryptDocument(docKey, env, ctx);
       wipe(env);
-      const meta = sealDocMeta(docKey, utf8(JSON.stringify({ title: input.title, mime: input.mime, kind: input.kind, size: input.bytes.length })), ctx);
+      const meta = sealDocMeta(docKey, utf8(JSON.stringify({ title: input.title, mime: input.mime, kind: input.kind, area, size: input.bytes.length })), ctx);
       const row: DocRow = {
         user_id: userId, doc_id: docId, version,
         wrapped_key: toBase64(wrapDocKey(vaultKey, docKey, ctx)), meta_blob: toBase64(meta),
@@ -182,7 +184,7 @@ export async function flushPendingDocRows(): Promise<boolean> {
   return left.length === 0;
 }
 
-export interface DocSummary { docId: string; latestVersion: number; title: string; mime: string; kind: string; size: number; createdAt: string; }
+export interface DocSummary { docId: string; latestVersion: number; title: string; mime: string; kind: string; area: DocAreaId; size: number; createdAt: string; }
 
 export async function listDocuments(): Promise<DocSummary[]> {
   const d = await deps();
@@ -196,14 +198,14 @@ export async function listDocuments(): Promise<DocSummary[]> {
       const docKey = unwrapDocKey(vaultKey, fromBase64(r.wrapped_key), ctx);
       try {
         const m = JSON.parse(new TextDecoder().decode(openDocMeta(docKey, fromBase64(r.meta_blob), ctx)));
-        out.push({ docId: r.doc_id, latestVersion: r.version, title: m.title, mime: m.mime, kind: m.kind, size: m.size, createdAt: r.created_at ?? "" });
+        out.push({ docId: r.doc_id, latestVersion: r.version, title: m.title, mime: m.mime, kind: m.kind, area: normalizeArea(m.area), size: m.size, createdAt: r.created_at ?? "" });
       } finally { wipe(docKey); }
     }
     return out.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
   });
 }
 
-export interface LoadedDocument { title: string; fileName: string; mime: string; kind: string; bytes: Uint8Array; version: number; }
+export interface LoadedDocument { title: string; fileName: string; mime: string; kind: string; area: DocAreaId; bytes: Uint8Array; version: number; }
 
 export async function loadDocument(docId: string, version?: number): Promise<LoadedDocument> {
   const d = await deps();
@@ -218,7 +220,7 @@ export async function loadDocument(docId: string, version?: number): Promise<Loa
     try {
       const env = decryptDocument(docKey, await d.backend.downloadObject(row.object_path), ctx);
       const { header, bytes } = unpackEnvelope(env);
-      return { ...header, bytes: bytes.slice(), version: row.version };
+      return { ...header, area: normalizeArea(header.area), bytes: bytes.slice(), version: row.version };
     } finally { wipe(docKey); }
   });
 }

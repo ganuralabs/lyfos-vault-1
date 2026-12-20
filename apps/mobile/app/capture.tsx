@@ -20,6 +20,8 @@ import { v2Store, readFileBytes } from "../src/lib/keys/docNative";
 import { analyzeMessyInput } from "../src/lib/extract";
 import { areaForType, TYPE_META } from "../src/lib/areas";
 import { AreaMark } from "../src/components/vault/AreaMark";
+import { AreaChips } from "../src/components/vault/AreaChips";
+import { DOC_AREA_CHOICES } from "../src/lib/areas";
 import { gutterFor } from "../src/theme";
 import { useTheme } from "../src/ThemeContext";
 
@@ -33,6 +35,7 @@ export default function CaptureScreen() {
   const [draft, setDraft] = useState<any | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [areaPick, setAreaPick] = useState<string | null>(null); // v2: the person's own choice, else inferred from the draft
   const [attachment, setAttachment] = useState<{ uri: string; name: string } | null>(null);
 
   async function pickAttachment() {
@@ -53,6 +56,7 @@ export default function CaptureScreen() {
     tap();
     setError("");
     setDraft(analyzeMessyInput(text));
+    setAreaPick(null);
   }
 
   async function saveDraft() {
@@ -69,10 +73,11 @@ export default function CaptureScreen() {
     if (keysV2Enabled()) {
       // v2: save the photo (or the pasted note as text) encrypted through docStore.
       const title = String(draft.title ?? "").trim() || "Captured note";
-      const kind = String(draft.type ?? "important_document");
+      const areaId = areaPick ?? areaForType(String(draft.type ?? "")).id;
+      const kind = DOC_AREA_CHOICES.find((a) => a.id === areaId)?.kind ?? String(draft.type ?? "important_document");
       const r = attachment
-        ? await saveFromUri(v2Store, readFileBytes, { uri: attachment.uri, title, fileName: attachment.name, mime: guessMime(attachment.name, null, true), kind })
-        : await saveBytes(v2Store, { title, fileName: "note.txt", mime: "text/plain", kind, bytes: new TextEncoder().encode(text) });
+        ? await saveFromUri(v2Store, readFileBytes, { uri: attachment.uri, title, fileName: attachment.name, mime: guessMime(attachment.name, null, true), kind, area: areaId })
+        : await saveBytes(v2Store, { title, fileName: "note.txt", mime: "text/plain", kind, area: areaId, bytes: new TextEncoder().encode(text) });
       setBusy(false);
       if (!r.ok) { setError(r.message); if (r.locked) router.push("/unlock-v2" as any); return; }
       success();
@@ -144,6 +149,9 @@ export default function CaptureScreen() {
                 <AreaMark areaId={area.id} size={28} />
                 <Txt variant="caption" style={{ marginLeft: 10, flexShrink: 1 }}>{area.label} · {meta.label}</Txt>
               </View>
+              {keysV2Enabled() ? (
+                <View style={{ marginTop: 16 }}><AreaChips value={areaPick ?? area.id} onChange={setAreaPick} /></View>
+              ) : null}
               <Txt variant="title2" style={{ marginTop: 14 }}>{draft.title}</Txt>
               <View style={{ marginTop: 10 }}>
                 <StatusPill label={draft.emergencyEligible ? "Shared on release" : "Private"} tone={draft.emergencyEligible ? "green" : "neutral"} />

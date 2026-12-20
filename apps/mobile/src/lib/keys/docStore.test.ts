@@ -2,6 +2,8 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { configureDocStore, saveDocument, listDocuments, loadDocument, flushPendingDocRows, packEnvelope, unpackEnvelope, VaultLockedError, DocUploadError, DocVersionError, KEY_PREFIX, type DocBackend, type DocRow } from "./docStore";
 import { generateVaultKey } from "./vaultKeys";
+import { normalizeArea, groupByArea, searchByTitle } from "./docAreas";
+import { AREAS } from "../areas";
 import { randomBytes, toBase64, fromBase64, utf8 } from "./bytes";
 
 function fake(opts: { failUpload?: boolean; failInsert?: number } = {}) {
@@ -68,7 +70,7 @@ test("server never sees title, file name, mime or kind; listing works from meta 
   const list = await listDocuments();
   assert.equal(downloads, 0);
   assert.equal(list.length, 1);
-  assert.deepEqual({ ...list[0], createdAt: "" }, { docId: r.docId, latestVersion: 1, title: "Passport SECRETTITLE", mime: "application/pdf", kind: "id", size: 21, createdAt: "" });
+  assert.deepEqual({ ...list[0], createdAt: "" }, { docId: r.docId, latestVersion: 1, title: "Passport SECRETTITLE", mime: "application/pdf", kind: "id", area: "other", size: 21, createdAt: "" });
 });
 
 test("new version increments; list shows latest; old version still loads", async () => {
@@ -181,4 +183,61 @@ test("flush keeps rows that still fail", async () => {
   assert.ok(s.m.has(`${KEY_PREFIX}pendingDocRows`));
   assert.equal(await flushPendingDocRows(), true);
   assert.equal(f.rows.length, 1);
+});
+
+test("area round trips through save, list and load", async () => {
+  setup();
+  const r = await saveDocument(doc(utf8("a"), { area: "insurance" }));
+  assert.equal((await listDocuments())[0].area, "insurance");
+  assert.equal((await loadDocument(r.docId)).area, "insurance");
+});
+
+test("document saved without an area, or with an unknown one, reads as other", async () => {
+  setup();
+  await saveDocument(doc(utf8("a")));
+  await saveDocument(doc(utf8("b"), { area: "NOT-AN-AREA" }));
+  assert.deepEqual((await listDocuments()).map((d) => d.area), ["other", "other"]);
+});
+
+test("old document (meta and header without area) reads as other", async () => {
+  const { f } = setup();
+  const { sealDocMeta, encryptDocument, wrapDocKey } = await import("./docCrypto");
+  const { generateDocKey } = await import("./vaultKeys");
+  const docId = "22222222-2222-4222-8222-222222222222", ctx = { docId, version: 1 };
+  const dk = generateDocKey();
+  const env = packEnvelope({ title: "Old", fileName: "o.pdf", mime: "application/pdf", kind: "id", createdAt: "c" }, utf8("old"));
+  f.objects.set("user-1/o", encryptDocument(dk, env, ctx));
+  f.rows.push({ user_id: "user-1", doc_id: docId, version: 1, wrapped_key: toBase64(wrapDocKey(vk, dk, ctx)),
+    meta_blob: toBase64(sealDocMeta(dk, utf8(JSON.stringify({ title: "Old", mime: "application/pdf", kind: "id", size: 3 })), ctx)),
+    object_path: "user-1/o", size_bytes: 1, created_at: "2020-01-01T00:00:00.000Z" });
+  assert.equal((await listDocuments())[0].area, "other");
+  const got = await loadDocument(docId);
+  assert.equal(got.area, "other"); assert.equal(got.title, "Old");
+});
+
+test("listing groups by area and title search filters", async () => {
+  setup();
+  await saveDocument(doc(utf8("1"), { title: "Passport", area: "identity" }));
+  await saveDocument(doc(utf8("2"), { title: "Term policy", area: "insurance" }));
+  await saveDocument(doc(utf8("3"), { title: "Visa copy", area: "identity" }));
+  await saveDocument(doc(utf8("4"), { title: "Misc" }));
+  const list = await listDocuments();
+  const g = groupByArea(list);
+  assert.equal(g.identity.length, 2); assert.equal(g.insurance.length, 1); assert.equal(g.other.length, 1); assert.equal(g.money.length, 0);
+  assert.deepEqual(searchByTitle(list, "  PASS ").map((d) => d.title), ["Passport"]);
+  assert.equal(searchByTitle(list, "").length, 4);
+});
+
+test("server never sees the area string (rows, objects, paths)", async () => {
+  const { f } = setup();
+  await saveDocument(doc(utf8("x"), { area: "insurance" }));
+  const hay = f.seen.join("\n");
+  assert.ok(!hay.includes("insurance"));
+  assert.ok(!hay.includes('"area"'));
+  assert.ok(!JSON.stringify(f.rows).includes("insurance"));
+});
+
+test("area ids stay in sync with AREAS", () => {
+  for (const a of AREAS) assert.equal(normalizeArea(a.id), a.id);
+  assert.equal(normalizeArea(undefined), "other"); assert.equal(normalizeArea(5), "other");
 });

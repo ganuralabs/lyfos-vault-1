@@ -23,18 +23,18 @@ export interface SaveOutcome { ok: boolean; locked: boolean; queued: boolean; do
 export async function saveFromUri(
   store: GlueStore,
   readBytes: (uri: string) => Promise<Uint8Array>,
-  p: { uri: string; title: string; fileName: string; mime: string; kind: string }
+  p: { uri: string; title: string; fileName: string; mime: string; kind: string; area?: string }
 ): Promise<SaveOutcome> {
   try {
     const bytes = await readBytes(p.uri);
-    const r = await store.saveDocument({ title: p.title, fileName: p.fileName, mime: p.mime, kind: p.kind, bytes });
+    const r = await store.saveDocument({ title: p.title, fileName: p.fileName, mime: p.mime, kind: p.kind, area: p.area, bytes });
     return { ok: true, locked: false, queued: r.queued, docId: r.docId, message: "" };
   } catch (e) {
     return failure(e);
   }
 }
 /** Same, for bytes already in memory (e.g. pasted text). */
-export async function saveBytes(store: GlueStore, p: { title: string; fileName: string; mime: string; kind: string; bytes: Uint8Array }): Promise<SaveOutcome> {
+export async function saveBytes(store: GlueStore, p: { title: string; fileName: string; mime: string; kind: string; area?: string; bytes: Uint8Array }): Promise<SaveOutcome> {
   try {
     const r = await store.saveDocument(p);
     return { ok: true, locked: false, queued: r.queued, docId: r.docId, message: "" };
@@ -49,10 +49,10 @@ function failure(e: unknown): SaveOutcome {
 }
 
 /** Home-list shape: the same fields the old vault cards read, so the card markup is unchanged. */
-export interface V2ListItem { id: string; type: string; title: string; updatedAt: string; mime: string; attachments: any[]; }
+export interface V2ListItem { id: string; type: string; area: string; title: string; updatedAt: string; mime: string; attachments: any[]; }
 export async function listV2Items(store: GlueStore): Promise<V2ListItem[]> {
   const docs = await store.listDocuments();
-  return docs.map((d) => ({ id: d.docId, type: d.kind, title: d.title, updatedAt: d.createdAt || new Date(0).toISOString(), mime: d.mime, attachments: [] }));
+  return docs.map((d) => ({ id: d.docId, type: d.kind, area: d.area, title: d.title, updatedAt: d.createdAt || new Date(0).toISOString(), mime: d.mime, attachments: [] }));
 }
 
 export interface OpenedDoc { uri: string; mime: string; title: string; isImage: boolean; close(): void; }

@@ -7,7 +7,7 @@ const bytes = new Uint8Array([1, 2, 3]);
 const mk = (o: Partial<GlueStore> = {}): GlueStore => ({
   saveDocument: async () => ({ docId: "d1", version: 1, queued: false }),
   listDocuments: async () => [],
-  loadDocument: async () => ({ title: "T", fileName: "a.PDF", mime: "application/pdf", kind: "k", bytes, version: 1 }),
+  loadDocument: async () => ({ title: "T", fileName: "a.PDF", mime: "application/pdf", kind: "k", area: "other", bytes, version: 1 }),
   ...o,
 });
 const p = { uri: "file:///x", title: "T", fileName: "a.jpg", mime: "image/jpeg", kind: "k" };
@@ -27,8 +27,8 @@ test("locked and upload errors map to the plain messages", async () => {
   assert.deepEqual(o, { ok: false, locked: false, queued: false, docId: "", message: SAVE_FAILED_MESSAGE });
 });
 test("list maps summaries to home items", async () => {
-  const items = await listV2Items(mk({ listDocuments: async () => [{ docId: "d1", latestVersion: 2, title: "Passport", mime: "image/png", kind: "identity_document", size: 3, createdAt: "2026-01-02T00:00:00.000Z" }] }));
-  assert.deepEqual(items, [{ id: "d1", type: "identity_document", title: "Passport", updatedAt: "2026-01-02T00:00:00.000Z", mime: "image/png", attachments: [] }]);
+  const items = await listV2Items(mk({ listDocuments: async () => [{ docId: "d1", latestVersion: 2, title: "Passport", mime: "image/png", kind: "identity_document", area: "identity", size: 3, createdAt: "2026-01-02T00:00:00.000Z" }] }));
+  assert.deepEqual(items, [{ id: "d1", type: "identity_document", area: "identity", title: "Passport", updatedAt: "2026-01-02T00:00:00.000Z", mime: "image/png", attachments: [] }]);
 });
 test("open writes a cache file without the title in its name and close deletes it once", async () => {
   const written: string[] = []; const removed: string[] = [];
