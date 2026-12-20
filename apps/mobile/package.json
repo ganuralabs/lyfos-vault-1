@@ -8,7 +8,7 @@
     "ios": "expo run:ios",
     "android": "expo run:android",
     "check": "tsc --noEmit",
-    "test": "node --import tsx --test src/lib/*.test.ts"
+    "test": "node --import tsx --test src/lib/*.test.ts src/lib/keys/*.test.ts src/components/vault/folio.test.ts ../../supabase/functions/_shared/*.test.ts"
   },
   "dependencies": {
     "@expo-google-fonts/newsreader": "^0.4.1",
