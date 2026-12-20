@@ -1,6 +1,10 @@
 // Key service (KEY-DESIGN-v2 sections 1-3): orchestrates sign-up key creation, the
 // Recovery Kit state, and unlock/restore. Pure TS with injectable deps so it runs under
 // node:test. Never logs key material or the phrase; the phrase is returned once, never stored.
+// Vault-key cache trade-off: one Face ID unlock is reused for 60 s (memory only, copies out, zeroed on
+// background/inactive, lock, wipe, rotate, restore, expiry) so a save/open pair prompts once, not twice.
+// The cost: for up to 60 s a memory-reading attacker on an unlocked, running app could see the key.
+import { createKeyCache } from "./keyCache";
 import { fromBase64, toBase64, concat, wipe } from "./bytes";
 import { generateVaultKey, generateIdentityKeyPair, identityFromSeed } from "./vaultKeys";
 import { generateRecoveryPhrase, sealRecoveryKit, openRecoveryKit, type KitSecrets } from "./recoveryKit";
@@ -47,6 +51,8 @@ export interface KeyServiceDeps {
   storage: StorageDep;
   clock: () => number;
   os: Os;
+  /** Subscribe to app state changes; returns an unsubscribe. Defaults to react-native AppState. */
+  appState?: { subscribe(cb: (state: string) => void): () => void };
 }
 
 export interface SignupResult {
@@ -61,7 +67,31 @@ export interface KitState { kitConfirmed: boolean; kitConfirmedAt: number | null
 
 let injected: KeyServiceDeps | null = null;
 /** Tests (and app bootstrap) can replace the dependencies. Pass null to reset. */
-export function configureKeyService(d: KeyServiceDeps | null): void { injected = d; }
+export function configureKeyService(d: KeyServiceDeps | null): void {
+  lockVault();
+  stopAppStateWatch?.(); stopAppStateWatch = null; cache = null;
+  injected = d;
+}
+
+let cache: ReturnType<typeof createKeyCache> | null = null;
+let stopAppStateWatch: (() => void) | null = null;
+/** Wipes the cached vault key. Hook for a future auto-lock; also used on lock, wipe, rotate, restore. */
+export function lockVault(): void { cache?.wipe(); }
+
+async function keyCache(d: KeyServiceDeps) {
+  if (!cache) cache = createKeyCache(d.clock);
+  if (!stopAppStateWatch) {
+    let sub: ((cb: (state: string) => void) => () => void) | undefined = d.appState ? (cb) => d.appState!.subscribe(cb) : undefined;
+    if (!sub) {
+      try {
+        const rn = await import("react-native");
+        sub = (cb) => { const s = rn.AppState.addEventListener("change", cb); return () => s.remove(); };
+      } catch { sub = undefined; }
+    }
+    if (sub) stopAppStateWatch = sub((st) => { if (st === "background" || st === "inactive") lockVault(); });
+  }
+  return cache;
+}
 
 async function defaults(): Promise<KeyServiceDeps> {
   if (injected) return injected;
@@ -140,6 +170,7 @@ export interface RotatedKit { phrase: string; kitBlob: string; identityPublicKey
  */
 export async function rotateKit(): Promise<RotatedKit | null> {
   const d = await defaults();
+  lockVault();
   const secrets = await unlockSecrets();
   if (!secrets) return null;
   try {
@@ -200,13 +231,24 @@ export async function requiresKitBeforeFirstSave(): Promise<boolean> {
   return kitRequired({ kitConfirmed: state.kitConfirmed, e2eeBackup, os: d.os, restoreProven: p === "true" });
 }
 
-/** Reads the Face ID locked local copy. Caller should wipe() the result after use. */
+/**
+ * Returns a copy of the vault key: from the 60 s cache while valid, else reads the Face ID locked
+ * local copy (prompting) and caches it. Caller should wipe() the result after use; that is safe.
+ */
 export async function unlockVaultKey(): Promise<Uint8Array | null> {
   const d = await defaults();
+  const c = await keyCache(d);
+  const hit = c.get();
+  if (hit) return hit;
+  const epoch = c.epoch();
   const b64 = await d.keystore.getLocalLocked(VAULT_ITEM);
   if (!b64) return null;
   const packed = fromBase64(b64);
-  try { return unpack(packed).vaultKey; } finally { wipe(packed); }
+  try {
+    const key = unpack(packed).vaultKey;
+    c.put(key, epoch);
+    return key;
+  } finally { wipe(packed); }
 }
 
 /** Reads identity seed too (for signing). Caller wipes. */
@@ -219,6 +261,7 @@ export async function unlockSecrets(): Promise<KitSecrets | null> {
 }
 
 async function adopt(d: KeyServiceDeps, secrets: KitSecrets): Promise<KitSecrets> {
+  lockVault();
   const e2ee = await persist(d, secrets);
   await d.storage.setItem(SK.e2ee, e2ee);
   return secrets;
@@ -248,6 +291,7 @@ export async function restoreFromPhrase(phrase: string, kitBlob: string): Promis
 }
 
 export async function wipeLocalKeys(): Promise<void> {
+  lockVault();
   const d = await defaults();
   await d.keystore.deleteItem(VAULT_ITEM).catch(() => undefined);
   await d.androidBackup.clearBackupKey().catch(() => undefined);
