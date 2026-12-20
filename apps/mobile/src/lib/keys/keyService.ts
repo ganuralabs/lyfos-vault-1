@@ -2,7 +2,7 @@
 // Recovery Kit state, and unlock/restore. Pure TS with injectable deps so it runs under
 // node:test. Never logs key material or the phrase; the phrase is returned once, never stored.
 import { fromBase64, toBase64, concat, wipe } from "./bytes";
-import { generateVaultKey, generateIdentityKeyPair } from "./vaultKeys";
+import { generateVaultKey, generateIdentityKeyPair, identityFromSeed } from "./vaultKeys";
 import { generateRecoveryPhrase, sealRecoveryKit, openRecoveryKit, type KitSecrets } from "./recoveryKit";
 import type { BackupSource } from "./androidBackup";
 
@@ -129,6 +129,33 @@ export async function createVaultOnSignup(): Promise<SignupResult> {
     await d.storage.setItem(SK.kitNagCount, "0");
     return { phrase, kitBlob, identityPublicKey: toBase64(id.publicKey), devicePublicKey, e2eeBackup };
   } finally { wipe(vaultKey, id.seed); }
+}
+
+export interface RotatedKit { phrase: string; kitBlob: string; identityPublicKey: string; devicePublicKey: string | null; e2eeBackup: E2eeBackup; }
+
+/**
+ * Makes a fresh 24-word phrase and re-seals the SAME vault key + identity under it. The old phrase
+ * stops opening the new blob; the vault key is untouched. Returns null if the vault is not unlocked here.
+ * The kit becomes unconfirmed again until the new phrase is written down.
+ */
+export async function rotateKit(): Promise<RotatedKit | null> {
+  const d = await defaults();
+  const secrets = await unlockSecrets();
+  if (!secrets) return null;
+  try {
+    const phrase = generateRecoveryPhrase();
+    const kitBlob = sealRecoveryKit(phrase, secrets);
+    const id = identityFromSeed(secrets.identitySeed);
+    const identityPublicKey = toBase64(id.publicKey);
+    wipe(id.seed);
+    const e = await d.storage.getItem(SK.e2ee);
+    const e2eeBackup: E2eeBackup = e === "confirmed" || e === "unconfirmed" ? e : "unsupported";
+    const devicePublicKey = await d.storage.getItem(SK.devicePub);
+    await d.storage.setItem(SK.kitConfirmed, "false");
+    await d.storage.removeItem(SK.kitConfirmedAt);
+    await d.storage.setItem(SK.kitNagCount, "0");
+    return { phrase, kitBlob, identityPublicKey, devicePublicKey, e2eeBackup };
+  } finally { wipe(secrets.vaultKey, secrets.identitySeed); }
 }
 
 export async function getKitState(): Promise<KitState> {

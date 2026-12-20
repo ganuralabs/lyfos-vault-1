@@ -17,6 +17,7 @@ import { generateRecoveryPhrase } from "../../src/lib/vaultRecord";
 import { LockSeal } from "../../src/components/Seal";
 import { keysV2Enabled } from "../../src/lib/featureFlags";
 import { createVaultOnSignup, markKitConfirmed } from "../../src/lib/keys/keyService";
+import { uploadKit } from "../../src/lib/keys/kitStore";
 import { holdKitPhrase, clearKitPhrase } from "../../src/lib/keys/kitSession";
 import RecoveryKitScreen from "../recovery-kit";
 import { Icon } from "../../src/icons";
@@ -104,6 +105,8 @@ export default function CreateVaultScreen() {
       setSeal("working");
       await new Promise((r) => setTimeout(r, 420));
       const r = await createVaultOnSignup();
+      // Store the sealed (encrypted) kit so a new phone can restore. Never blocks sign-up; queued on failure.
+      void uploadKit({ kitBlob: r.kitBlob, identityPublicKey: r.identityPublicKey, devicePublicKey: r.devicePublicKey, e2eeBackup: r.e2eeBackup === "confirmed" }).catch(() => undefined);
       holdKitPhrase(r.phrase);
       setKitPhrase(r.phrase);
       setSeal(null);

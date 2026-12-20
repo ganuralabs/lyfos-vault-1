@@ -17,13 +17,14 @@ import { useTheme } from "../src/ThemeContext";
 import { useSecureScreen } from "../src/lib/useSecureScreen";
 import { parseKitQr, validatePhrase, KIT_WORDS } from "../src/lib/keys/kitQr";
 import { restoreFromPhrase } from "../src/lib/keys/keyService";
+import { fetchKitBlob, hasKitSession } from "../src/lib/keys/kitStore";
 
 type Mode = "home" | "scan" | "type";
 type Status = "idle" | "checking" | "success" | "error";
 
 const MISMATCH = "That page didn't match. Check the words and try again.";
 
-export default function RestoreScreen({ loadKitBlob, onDone }: { loadKitBlob?: () => Promise<string | null>; onDone?: () => void }) {
+export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { loadKitBlob?: () => Promise<string | null>; onDone?: () => void }) {
   const { c, statusBar } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -31,6 +32,8 @@ export default function RestoreScreen({ loadKitBlob, onDone }: { loadKitBlob?: (
   const reduced = useReducedMotion();
   const { covered } = useSecureScreen(true);
 
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  useEffect(() => { void hasKitSession().then(setSignedIn, () => setSignedIn(false)); }, []);
   const [mode, setMode] = useState<Mode>("home");
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string>(MISMATCH);
@@ -113,6 +116,13 @@ export default function RestoreScreen({ loadKitBlob, onDone }: { loadKitBlob?: (
               <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }} accessibilityLiveRegion="polite" accessible accessibilityLabel="Checking your page">
                 <ActivityIndicator color={c.green} size="large" />
                 <Text style={[st.body, { color: c.text3, marginTop: 16 }]}>Checking your page</Text>
+              </View>
+            ) : mode === "home" && signedIn === false ? (
+              <View style={{ flex: 1 }}>
+                <Txt variant="title1" accessibilityRole="header">Restore your vault</Txt>
+                <Text style={[st.lead, { color: c.text }]}>Sign in first so we can find your vault.</Text>
+                <View style={{ flex: 1, minHeight: 32 }} />
+                <PrimaryButton label="Sign in" onPress={() => { tap(); router.push("/(auth)/sign-in" as any); }} />
               </View>
             ) : mode === "home" ? (
               <View style={{ flex: 1 }}>

@@ -13,6 +13,7 @@ import { Glass } from "../../src/components/Glass";
 import { useApp } from "../../src/AppContext";
 import { keysV2Enabled } from "../../src/lib/featureFlags";
 import { bumpKitNag } from "../../src/lib/keys/keyService";
+import { flushPendingKitUpload } from "../../src/lib/keys/kitStore";
 import { Icon } from "../../src/icons";
 import { Screen, Txt, Reveal, tap, thud } from "../../src/ui";
 import { gutterFor, fonts } from "../../src/theme";
@@ -37,7 +38,7 @@ export default function DocumentsHome() {
   const gutter = gutterFor(width);
   const [y, setY] = useState(0);
   // keys-v2 (flag): count one more reminder per home open; the nag UI reads this count.
-  useEffect(() => { if (keysV2Enabled()) bumpKitNag().catch(() => undefined); }, []);
+  useEffect(() => { if (keysV2Enabled()) { bumpKitNag().catch(() => undefined); flushPendingKitUpload().catch(() => undefined); } }, []);
   const collapse = Math.min(1, Math.max(0, (y - 36) / 40));
   const gap = 14;
   const cardW = (width - gutter * 2 - gap) / 2;

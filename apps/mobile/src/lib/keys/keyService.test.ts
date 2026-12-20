@@ -4,7 +4,7 @@ import { toBase64, fromBase64 } from "./bytes";
 import { RecoveryError } from "./recoveryKit";
 import {
   configureKeyService, createVaultOnSignup, getKitState, markKitConfirmed, requiresKitBeforeFirstSave, kitRequired,
-  unlockVaultKey, restoreFromBackup, restoreFromPhrase, markRestoreProven, VAULT_ITEM, KEY_PREFIX, type Os, type E2eeBackup,
+  unlockVaultKey, restoreFromBackup, restoreFromPhrase, markRestoreProven, rotateKit, VAULT_ITEM, KEY_PREFIX, type Os, type E2eeBackup,
 } from "./keyService";
 
 function setup(os: Os, opts: { e2ee?: boolean; syncFails?: boolean; backupSaved?: boolean } = {}) {
@@ -156,4 +156,25 @@ test("phrase restore round trip; wrong phrase fails", async () => {
   await assert.rejects(() => restoreFromPhrase(r.phrase, r2.kitBlob), (e: any) => e instanceof RecoveryError && e.reason === "decrypt");
   await assert.rejects(() => restoreFromPhrase("not a phrase", r2.kitBlob), (e: any) => e instanceof RecoveryError);
   assert.ok(other.local.has(VAULT_ITEM));
+});
+
+test("rotateKit: new phrase opens the new blob, old phrase does not, vault key unchanged", async () => {
+  const s = setup("ios");
+  const first = await createVaultOnSignup();
+  await markKitConfirmed();
+  const before = s.local.get(VAULT_ITEM);
+  const vk = await unlockVaultKey();
+  const r = (await rotateKit())!;
+  assert.notEqual(r.phrase, first.phrase);
+  assert.equal(r.identityPublicKey, first.identityPublicKey);
+  assert.equal(s.local.get(VAULT_ITEM), before);
+  const opened = await restoreFromPhrase(r.phrase, r.kitBlob);
+  assert.deepEqual(Array.from(opened.vaultKey), Array.from(vk!));
+  await assert.rejects(() => restoreFromPhrase(first.phrase, r.kitBlob), RecoveryError);
+  assert.equal((await getKitState()).kitConfirmed, false);
+});
+
+test("rotateKit returns null when nothing is unlocked", async () => {
+  setup("ios");
+  assert.equal(await rotateKit(), null);
 });
