@@ -2,8 +2,9 @@
 // lib/homeHealth.js). Keep the rules identical so the score a family
 // sees on the phone matches the web to the percent.
 
-import type { IconName } from "../icons";
+import { AREA_ICONS, type IconName } from "../iconPaths";
 import type { AreaState } from "../theme";
+import { normalizeArea, type DocAreaId } from "./keys/docAreas";
 
 export interface Area {
   id: string;
@@ -16,37 +17,37 @@ export interface Area {
 }
 
 export const AREAS: Area[] = [
-  { id: "identity", label: "Identity", icon: "identity", types: ["identity_document"],
+  { id: "identity", label: "Identity", icon: AREA_ICONS.identity, types: ["identity_document"],
     promise: "Aadhaar, PAN, passport",
     description: "The proof of who you are: Aadhaar, PAN, passport and other official identity documents.",
     suggested: ["Aadhaar", "PAN card", "Passport"] },
-  { id: "property", label: "Property", icon: "property", types: ["important_document"],
+  { id: "property", label: "Property", icon: AREA_ICONS.property, types: ["important_document"],
     promise: "Deeds, papers, ownership",
     description: "The papers behind the places and assets you own: deeds, agreements, lockers.",
     suggested: ["Home papers", "Locker inventory", "Investment folio documents"] },
-  { id: "money", label: "Money & Bank", icon: "money", types: ["bank_account", "card"],
+  { id: "money", label: "Money & Bank", icon: AREA_ICONS.money, types: ["bank_account", "card"],
     promise: "Accounts, cards, balances, obligations",
     description: "The accounts, cards, balances, and obligations your nominee must understand first.",
     suggested: ["Primary bank account", "Credit cards", "Loan or EMI account"] },
-  { id: "insurance", label: "Insurance", icon: "insurance", types: ["insurance_policy"],
+  { id: "insurance", label: "Insurance", icon: AREA_ICONS.insurance, types: ["insurance_policy"],
     promise: "Policies, claims, nominee evidence",
     description: "The claimable protection your family should be able to activate cleanly.",
     suggested: ["Term insurance", "Health policy", "Vehicle or property cover"] },
-  { id: "medical", label: "Medical", icon: "medical", types: [],
+  { id: "medical", label: "Medical", icon: AREA_ICONS.medical, types: [],
     promise: "Records, prescriptions, reports",
     description: "Health records, prescriptions and reports your family may need in a hurry.",
     suggested: ["Medical history", "Prescriptions", "Vaccination records"] },
-  { id: "vehicle", label: "Vehicle", icon: "vehicle", types: [],
+  { id: "vehicle", label: "Vehicle", icon: AREA_ICONS.vehicle, types: [],
     promise: "RC, licence, insurance papers",
     description: "Registration, licence and papers for the vehicles you own.",
     suggested: ["Registration certificate", "Driving licence", "Vehicle insurance"] },
-  { id: "emergency", label: "Emergency", icon: "emergency", types: ["emergency_instruction"],
+  { id: "emergency", label: "Emergency", icon: AREA_ICONS.emergency, types: ["emergency_instruction"],
     promise: "What your family must do first",
     description: "The human sequence: who to call, what not to touch, and the first decisions to avoid.",
     suggested: ["First 72 hours", "People to call", "Do-not-sell instructions"] },
-  { id: "other", label: "Other", icon: "documents", types: ["password", "pin", "email_account"],
+  { id: "other", label: "Other", icon: AREA_ICONS.other, types: ["password", "pin", "email_account"],
     promise: "Everything else that matters",
-    description: "Anything that does not fit elsewhere, including passwords, PINs and recovery routes.",
+    description: "Anything that doesn't fit elsewhere.",
     suggested: ["Primary email", "Apple / Google account", "Phone and device PINs"] }
 ];
 
@@ -149,3 +150,48 @@ const AREA_KIND: Record<string, string> = {
 export const DOC_AREA_CHOICES: { id: string; label: string; kind: string }[] =
   AREAS.map((a) => ({ id: a.id, label: a.label, kind: AREA_KIND[a.id] ?? "important_document" }));
 export function docAreaLabel(id: string): string { return DOC_AREA_CHOICES.find((a) => a.id === id)?.label ?? "Other"; }
+
+// ── Home and area helpers (pure) ──────────────────────────────────────
+
+/** The area a list item belongs to. v2 documents carry `area`; older vault records are placed by their type. */
+export function itemAreaId(item: { area?: unknown; type?: string }): DocAreaId {
+  if (typeof item.area === "string") return normalizeArea(item.area);
+  return normalizeArea(areaForType(String(item.type ?? "")).id);
+}
+
+/** Document count per area id, every area present, in AREAS order. */
+export function areaCounts(items: readonly { area?: unknown; type?: string }[]): Record<string, number> {
+  const out: Record<string, number> = Object.fromEntries(AREAS.map((a) => [a.id, 0]));
+  for (const i of items) out[itemAreaId(i)] += 1;
+  return out;
+}
+
+/** Ids of the areas that hold at least one document, in AREAS order (the lit arcs of the ring). */
+export function litAreaIds(counts: Record<string, number>): string[] {
+  return AREAS.filter((a) => (counts[a.id] ?? 0) > 0).map((a) => a.id);
+}
+
+/** Newest first by `updatedAt`, at most `n`. Items without a date sort last. Does not mutate. */
+export function recentItems<T extends { updatedAt?: string }>(items: readonly T[], n = 3): T[] {
+  const t = (i: T) => { const v = i.updatedAt ? new Date(i.updatedAt).getTime() : NaN; return Number.isFinite(v) ? v : -Infinity; };
+  return [...items].sort((a, b) => t(b) - t(a)).slice(0, n);
+}
+
+/** Tile caption: "Add the first" when empty, else "1 document" / "3 documents". */
+export function tileCaption(n: number): string {
+  return n <= 0 ? "Add the first" : n === 1 ? "1 document" : `${n} documents`;
+}
+
+/** Home subtitle under "Your vault". */
+export function vaultSubtitle(docCount: number, litCount: number): string {
+  if (docCount <= 0) return "Nothing sealed yet";
+  return `${docCount} ${docCount === 1 ? "document" : "documents"} sealed in ${litCount} of ${AREAS.length} areas`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "14 Dec 2026". Empty string for a missing or invalid date. */
+export function shortDate(iso?: string): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return "";
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
