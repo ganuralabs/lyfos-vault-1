@@ -4,7 +4,7 @@
 //   2 Recovery words — numbered, copyable, a paper-like card
 //   3 Confirm — tap three requested words (no 24-word retyping)
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, TextInput, ScrollView, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Keyboard } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -24,6 +24,7 @@ import { Icon } from "../../src/icons";
 import { PrimaryButton, Reveal, tap, success, warn, FONT_CAP, hitSlop44 } from "../../src/ui";
 import { colors, fonts, type } from "../../src/theme";
 import { restoreNoticeParam } from "../../src/lib/keys/restoreNotice";
+import { decideChoice } from "../../src/lib/keys/entryRoute";
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -55,6 +56,16 @@ export default function CreateVaultScreen() {
   // keys-v2 (flag): the phrase lives only in this state, never in storage or logs.
   const [kitPhrase, setKitPhrase] = useState<string | null>(null);
   const v2Busy = useRef(false);
+  // Does this account already have a vault on the server? Decides which way the first screen leads.
+  const [serverKit, setServerKit] = useState<boolean | null | undefined>(keysV2Enabled() ? undefined : null);
+  useEffect(() => {
+    if (!keysV2Enabled()) return;
+    let live = true;
+    hasServerKit().then((h) => { if (live) setServerKit(h); }, () => { if (live) setServerKit(null); });
+    return () => { live = false; };
+  }, []);
+  const choice = decideChoice({ v2: keysV2Enabled(), serverKit });
+  const restoreFirst = step === 0 && choice === "restore-first";
 
   // Three positions to verify, plus a shuffled choice set per position.
   // Every word shown across the three groups is distinct, so no word can be
@@ -88,7 +99,14 @@ export default function CreateVaultScreen() {
 
   function next() {
     setError(""); setPpError("");
-    if (step === 0) { if (keysV2Enabled()) { void startV2(); return; } setStep(1); return; }
+    if (step === 0) {
+      if (keysV2Enabled()) {
+        if (choice === "checking") return;
+        if (choice === "restore-first") { router.replace({ pathname: "/restore", params: { notice: restoreNoticeParam(true) ?? undefined } } as any); return; }
+        void startV2(); return;
+      }
+      setStep(1); return;
+    }
     if (step === 1) {
       if (passphrase.length < 12) { warn(); return setPpError("Use at least 12 characters. A short sentence works well."); }
       if (passphrase !== confirmPp) { warn(); return setPpError("The two passphrases don't match."); }
@@ -303,10 +321,10 @@ export default function CreateVaultScreen() {
 
           <View style={{ paddingHorizontal: 28, paddingBottom: 8 }}>
             <Text maxFontSizeMultiplier={FONT_CAP} style={s.error} accessibilityLiveRegion="polite">{error}</Text>
-            <PrimaryButton tone="light" busy={busy} disabled={!canNext}
-              label={step === 0 ? "Create my vault" : step === 2 ? "I've written them down" : step === 3 ? "Seal the vault" : "Continue"}
+            <PrimaryButton tone="light" busy={busy || (step === 0 && choice === "checking")} disabled={!canNext}
+              label={restoreFirst ? "Restore my vault" : step === 0 ? "Create my vault" : step === 2 ? "I've written them down" : step === 3 ? "Seal the vault" : "Continue"}
               onPress={next} />
-            {step === 0 && keysV2Enabled() ? (
+            {step === 0 && keysV2Enabled() && !restoreFirst ? (
               <Pressable hitSlop={8} accessibilityRole="button" onPress={() => { tap(); router.push("/restore"); }} style={{ alignItems: "center", marginTop: 16, minHeight: 44, justifyContent: "center" }}>
                 <Text maxFontSizeMultiplier={FONT_CAP} style={s.link}>Restore my vault</Text>
               </Pressable>

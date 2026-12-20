@@ -19,3 +19,18 @@ test("no local vault and no server kit goes to create", () => {
 test("unknown server answer falls through to create (create re-checks)", () => {
   assert.equal(decideEntry({ signedIn: true, hasLocalVault: false, hasServerKit: null }), "create");
 });
+
+import { decideChoice } from "./entryRoute";
+test("choice screen: legacy (v2 off) always leads with create", () => {
+  for (const serverKit of [true, false, null, undefined] as const) assert.equal(decideChoice({ v2: false, serverKit }), "create-first");
+});
+test("choice screen: waits while the server has not answered", () => {
+  assert.equal(decideChoice({ v2: true, serverKit: undefined }), "checking");
+});
+test("choice screen: a server kit means restore-first, create is not offered", () => {
+  assert.equal(decideChoice({ v2: true, serverKit: true }), "restore-first");
+});
+test("choice screen: no kit or unknown leads with create", () => {
+  assert.equal(decideChoice({ v2: true, serverKit: false }), "create-first");
+  assert.equal(decideChoice({ v2: true, serverKit: null }), "create-first");
+});
