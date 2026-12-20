@@ -146,8 +146,8 @@ export default function SettingsScreen() {
                   <FlatGroup>
                     <FlatRow title="Account" value={session.user?.email || "Signed in"} />
                     <FlatRow title="Invoices" value={invoices.length ? String(invoices.length) : "None yet"} onPress={invoices.length ? () => setSheet("invoices") : undefined} />
-                    <FlatRow title="Sign out" onPress={() => { signOut(); }} chevron={false} />
-                    {keysV2Enabled() ? <FlatRow title="Sign out of this phone" onPress={() => { void signOutOfThisPhone(); }} chevron={false} /> : null}
+                    <FlatRow title="Sign out" subtitle={keysV2Enabled() ? "Your vault key stays on this phone." : undefined} onPress={() => { signOut(); }} chevron={false} />
+                    {keysV2Enabled() ? <FlatRow title="Remove vault from this phone" subtitle="Removes the key and signs out. Your documents stay in your account." onPress={() => { void signOutOfThisPhone(); }} chevron={false} /> : null}
                   </FlatGroup>
                 </View>
                 <View style={{ marginTop: SECTION_GAP }}>

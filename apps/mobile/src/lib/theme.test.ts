@@ -75,6 +75,8 @@ function pairsFor(scheme: Scheme, p: Palette): Pair[] {
     add(`${k}Ink on ${k}Soft over bg`, ink, tint(soft, p.bg), 4.5);
     add(`${k}Ink on ${k}Soft over surface`, ink, tint(soft, p.surface), 4.5);
   }
+  // Settings danger rows (title text) on every ground a row can sit on
+  for (const [gName, g] of [["bg", p.bg], ["surface", p.surface], ["surfaceAlt", p.surfaceAlt], ["surfaceHi", p.surfaceHi]] as const) add(`danger on ${gName}`, p.danger, g, 4.5);
   // Base state colours: green and red also carry text-like glyphs (links, icons); amber is shape/dot only.
   add("green on bg", p.green, p.bg, 4.5);
   add("green on surface", p.green, p.surface, 4.5);

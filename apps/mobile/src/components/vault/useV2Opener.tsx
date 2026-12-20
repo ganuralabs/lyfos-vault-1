@@ -41,7 +41,7 @@ export function useV2Opener(): { open: (id: string) => Promise<void>; /** long-p
         </Pressable>
         <Pressable accessibilityRole="link" accessibilityLabel="Rename or move" hitSlop={8} onPress={() => { tap(); setOpened(null); edit(openedId); }}
           style={{ position: "absolute", top: insets.top + 8, right: gutter, minHeight: 44, justifyContent: "center" }}>
-          <Txt variant="callout" style={{ color: c.text2 }}>Rename or move</Txt>
+          <Txt variant="callout" style={{ color: c.text }}>Rename or move</Txt>
         </Pressable>
         {opened ? <Image source={{ uri: opened.uri }} resizeMode="contain" accessibilityLabel="Document" style={{ flex: 1, margin: gutter }} /> : null}
       </View>

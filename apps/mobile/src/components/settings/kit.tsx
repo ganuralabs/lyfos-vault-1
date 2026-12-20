@@ -58,7 +58,7 @@ export function FlatRow({ title, subtitle, value, onPress, chevron, expanded, tr
   const large = useLargeText();
   const g = useGutter();
   const showChevron = chevron ?? !!onPress;
-  const titleColor = tone === "danger" ? c.redInk : c.text;
+  const titleColor = tone === "danger" ? c.danger : c.text;
   const body = (
     <View style={{ minHeight: layout.rowSettings, paddingVertical: 10, flexDirection: large ? "column" : "row", alignItems: large ? "flex-start" : "center", justifyContent: "space-between" }}>
       <View style={{ flexShrink: 1, flexGrow: large ? 0 : 1, paddingRight: large ? 0 : 12 }}>

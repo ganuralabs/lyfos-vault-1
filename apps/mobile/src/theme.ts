@@ -56,6 +56,7 @@ const light = {
   red:        "#B2433A",   // missing / destructive
   redSoft:    "rgba(178,67,58,0.09)",
   redInk:     "#8F2F27",
+  danger:     "#B3261E",   // destructive rows and labels (>= 4.5:1 on bg and surface)
   neutralSoft:"rgba(23,21,15,0.06)",
 
   // Tinted card washes (Card tone="amber" | "danger" | "success")
@@ -110,6 +111,7 @@ const dark: typeof light = {
   red:        "#E0857C",
   redSoft:    "rgba(224,133,124,0.14)",
   redInk:     "#F0A39B",
+  danger:     "#FF6961",
   neutralSoft:"rgba(243,240,232,0.08)",
 
   washAmber:  "#241D10",
