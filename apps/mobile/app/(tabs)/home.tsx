@@ -149,6 +149,8 @@ export default function VaultHome() {
               </Reveal>
             ) : null}
 
+            {/* Empty vault: nothing to hand over yet, and the row would sit under the Add pill at rest. Trusted people stays in Settings. */}
+            {allItems.length > 0 ? (
             <Reveal delay={reduced ? 0 : 400} style={{ marginTop: layout.sectionGap }}>
               <Group>
                 <Row icon="users" title={v2 ? "Trusted people" : first ? `Goes to ${first}` : "Choose a nominee"}
@@ -156,6 +158,7 @@ export default function VaultHome() {
                   onPress={() => router.push(v2 ? "/people" as any : "/nominee")} />
               </Group>
             </Reveal>
+            ) : null}
           </>
         ) : null}
       </ScrollView>
