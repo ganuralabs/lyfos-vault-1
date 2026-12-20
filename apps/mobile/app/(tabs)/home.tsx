@@ -82,14 +82,14 @@ export default function DocumentsHome() {
 
         {/* The one sentence that explains the whole product, and the way into the nominee. */}
         <Reveal delay={60} style={{ marginTop: 22 }}>
-          <Pressable onPress={() => { tap(); router.push("/nominee"); }} accessibilityRole="button" accessibilityLabel={first ? `Nominee ${nominee}. Open.` : "Choose a nominee."}
+          <Pressable onPress={() => { tap(); router.push(v2 ? "/people" as any : "/nominee"); }} accessibilityRole="button" accessibilityLabel={v2 ? "Trusted people. Open." : first ? `Nominee ${nominee}. Open.` : "Choose a nominee."}
             style={({ pressed }) => [st.nominee, { backgroundColor: c.surface, borderColor: c.hairline }, pressed && { opacity: 0.85 }]}>
             <View style={[st.avatar, { backgroundColor: first ? c.slip : c.bgDeep }]}>
               {first ? <Text style={[st.avatarT, { color: c.onSlip }]}>{first[0]}</Text> : <Icon name="person" size={18} color={c.text2} />}
             </View>
             <View style={{ flex: 1 }}>
-              <Txt variant="body" style={{ color: c.text, fontWeight: "600" }}>{first ? `Goes to ${first}` : "Choose a Nominee"}</Txt>
-              <Txt variant="footnote" style={{ color: c.text2, marginTop: 2 }}>{first ? "If something happens to you." : "If something happens to you."}</Txt>
+              <Txt variant="body" style={{ color: c.text, fontWeight: "600" }}>{v2 ? "Trusted people" : first ? `Goes to ${first}` : "Choose a Nominee"}</Txt>
+              <Txt variant="footnote" style={{ color: c.text2, marginTop: 2 }}>{v2 ? "Who receives what you choose, if something happens to you." : "If something happens to you."}</Txt>
             </View>
             <Icon name="chevronRight" size={18} color={c.textFaint} />
           </Pressable>

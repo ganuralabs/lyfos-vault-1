@@ -130,6 +130,15 @@ export default function SettingsScreen() {
               <AppearancePicker value={appearance} onChange={pickAppearance} />
             </View>
 
+            {keysV2Enabled() ? (
+              <View style={{ marginTop: SECTION_GAP }}>
+                <Caption>People</Caption>
+                <FlatGroup>
+                  <FlatRow title="Trusted people" onPress={() => router.push("/people" as any)} accessibilityHint="Who receives your documents if something happens to you" />
+                </FlatGroup>
+              </View>
+            ) : null}
+
             {session ? (
               <>
                 <View style={{ marginTop: SECTION_GAP }}>
