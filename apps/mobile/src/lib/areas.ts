@@ -185,7 +185,7 @@ export function tileCaption(n: number): string {
 /** Home subtitle under "Your vault". */
 export function vaultSubtitle(docCount: number, litCount: number): string {
   if (docCount <= 0) return "Nothing sealed yet";
-  return `${docCount} ${docCount === 1 ? "document" : "documents"} sealed in ${litCount} of ${AREAS.length} areas`;
+  return `${docCount} ${docCount === 1 ? "document" : "documents"} · ${litCount} of ${AREAS.length} areas`;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

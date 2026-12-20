@@ -86,8 +86,8 @@ test("home copy: tile caption, vault subtitle, short date", () => {
   assert.equal(tileCaption(1), "1 document");
   assert.equal(tileCaption(12), "12 documents");
   assert.equal(vaultSubtitle(0, 0), "Nothing sealed yet");
-  assert.equal(vaultSubtitle(1, 1), "1 document sealed in 1 of 8 areas");
-  assert.equal(vaultSubtitle(7, 5), "7 documents sealed in 5 of 8 areas");
+  assert.equal(vaultSubtitle(1, 1), "1 document · 1 of 8 areas");
+  assert.equal(vaultSubtitle(7, 5), "7 documents · 5 of 8 areas");
   assert.equal(shortDate("2026-12-14T12:00:00"), "14 Dec 2026");
   assert.equal(shortDate(""), "");
   assert.equal(shortDate("garbage"), "");

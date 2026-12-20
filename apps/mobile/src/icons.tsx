@@ -19,10 +19,10 @@ export function Icon({ name, size = 24, color, style, strokeWidth = ICON_STROKE 
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${ICON_BOX} ${ICON_BOX}`} color={color ?? c.text} style={style}>
       {shapes.map((s, i) => {
-        const common = { key: i, stroke: "currentColor", strokeWidth: strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
-        if (s.k === "c") return <Circle {...common} cx={s.cx} cy={s.cy} r={s.r} />;
-        if (s.k === "r") return <Rect {...common} x={s.x} y={s.y} width={s.w} height={s.h} rx={s.rx} />;
-        return <Path {...common} d={s.d} strokeWidth={s.w ?? strokeWidth} />;
+        const common = { stroke: "currentColor", strokeWidth: strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
+        if (s.k === "c") return <Circle key={i} {...common} cx={s.cx} cy={s.cy} r={s.r} />;
+        if (s.k === "r") return <Rect key={i} {...common} x={s.x} y={s.y} width={s.w} height={s.h} rx={s.rx} />;
+        return <Path key={i} {...common} d={s.d} strokeWidth={s.w ?? strokeWidth} />;
       })}
     </Svg>
   );

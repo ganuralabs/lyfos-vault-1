@@ -6,7 +6,7 @@ import { Seal, Spinner } from "../Seal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { BlurView } from "expo-blur";
-import { Stack, router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 
 import { Icon } from "../../icons";
 import { Press, StatusPill, Txt, tap } from "../../ui";
@@ -28,7 +28,6 @@ export function PeopleScreen({ children, footer, back = true, onBack, secure = f
   const goBack = () => { tap(); if (onBack) onBack(); else if (router.canGoBack()) router.back(); else router.replace("/(tabs)/home" as any); };
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Stack.Screen options={{ presentation: "card", headerShown: false }} />
       <StatusBar style={statusBar} />
       {/* Opaque status-bar region and header row on the page background: nothing scrolls under the clock. */}
       <View pointerEvents="none" style={{ height: insets.top, backgroundColor: c.bg }} />
