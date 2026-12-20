@@ -13,6 +13,7 @@ import { useTheme, useStyles, Theme } from "../../src/ThemeContext";
 import { Icon, IconName } from "../../src/icons";
 import { useApp } from "../../src/AppContext";
 import { tap } from "../../src/ui";
+import { keysV2Enabled } from "../../src/lib/featureFlags";
 
 const META: Record<string, { label: string; icon: IconName }> = {
   home:   { label: "Home",   icon: "home" },
@@ -24,7 +25,8 @@ const META: Record<string, { label: string; icon: IconName }> = {
 export default function TabsLayout() {
   const { unlocked } = useApp();
   const { c } = useTheme();
-  if (!unlocked) return null;
+  // keys-v2: the vault key lives in the keystore, not AppContext; /unlock-v2 gates each read.
+  if (!unlocked && !keysV2Enabled()) return null;
   return (
     <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }} tabBar={() => null}>
       {/* v1 is documents + nominee only. The other tabs stay in the code, unreachable. */}
