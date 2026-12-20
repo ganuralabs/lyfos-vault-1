@@ -71,6 +71,15 @@ export function useFocusLoad<T>(load: () => Promise<T>) {
   return { data, setData, error, loading, reload: run };
 }
 
+/** Dev only: when the `?preview=` param changes on a screen that is already open, load again. */
+export function usePreviewReload(preview: unknown, reload: () => void) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (__DEV__) reload();
+  }, [preview, reload]);
+}
+
 export function Loading({ label }: { label: string }) {
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 48 }} accessible accessibilityLabel={label} accessibilityLiveRegion="polite">

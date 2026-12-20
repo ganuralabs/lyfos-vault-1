@@ -7,7 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Button, Group, Reveal, StatusPill, Txt, tap } from "../../src/ui";
 import { Seal } from "../../src/components/Seal";
 import { layout } from "../../src/theme";
-import { ErrorLine, Lead, Loading, PeopleScreen, Quiet, SafetyWords, SectionTitle, TextAction, useFocusLoad } from "../../src/components/people/kit";
+import { ErrorLine, Lead, Loading, PeopleScreen, Quiet, SafetyWords, SectionTitle, TextAction, useFocusLoad, usePreviewReload } from "../../src/components/people/kit";
 import { answerYearlyChecks, myNomineeships, type NomineeRow } from "../../src/lib/keys/nomineeStore";
 import { nomineeSelfSafetyCode } from "../../src/lib/keys/nomineeShares";
 import { inviterTitle, monthYear, peopleErrorCopy } from "../../src/lib/keys/nomineeView";
@@ -17,6 +17,7 @@ export default function Waiting() {
   const params = useLocalSearchParams<{ preview?: string }>();
   const preview = previewOf(params.preview);
   const { data, error, loading, reload } = useFocusLoad(async () => (preview ? PREVIEW_OWNERS : (await myNomineeships()).filter((n) => n.status !== "removed")));
+  usePreviewReload(preview, reload);
   const [yearly, setYearly] = useState("");
   const [shown, setShown] = useState<Record<string, string[]>>({});
   const [wordsError, setWordsError] = useState("");
@@ -44,7 +45,7 @@ export default function Waiting() {
   const who = many ? "the people who invited you" : "the person who invited you";
 
   return (
-    <PeopleScreen back={false}>
+    <PeopleScreen>
       {loading && !data ? <Loading label="Loading" /> : error && !data ? (
         <View>
           <Txt variant="title" accessibilityRole="header">Trusted contact</Txt>
@@ -77,7 +78,7 @@ export default function Waiting() {
                       <Txt variant="bodyMedium">{many ? `Invited you ${since}`.trim() : inviterTitle(null)}</Txt>
                       {since && !many ? <Txt variant="caption">{`Since ${since}`}</Txt> : null}
                     </View>
-                    <StatusPill label={verified ? "Checked" : "Waiting"} tone={verified ? "green" : "amber"} />
+                    <View><StatusPill label={verified ? "Checked" : "Waiting"} tone={verified ? "green" : "amber"} /></View>
                   </View>
                 );
               })}

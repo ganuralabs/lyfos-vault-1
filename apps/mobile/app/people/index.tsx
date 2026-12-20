@@ -7,7 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 
 import { Button, Group, Reveal, Txt, tap } from "../../src/ui";
 import { Seal } from "../../src/components/Seal";
-import { ErrorLine, Lead, Loading, PeopleScreen, PersonRow, Quiet, TextAction, useFocusLoad } from "../../src/components/people/kit";
+import { ErrorLine, Lead, Loading, PeopleScreen, PersonRow, Quiet, TextAction, useFocusLoad, usePreviewReload } from "../../src/components/people/kit";
 import { listNominees } from "../../src/lib/keys/nomineeStore";
 import { peopleErrorCopy, statusPill, visibleNominees } from "../../src/lib/keys/nomineeView";
 import { previewList, previewOf } from "../../src/lib/keys/nomineePreview";
@@ -19,6 +19,8 @@ export default function PeopleList() {
   const params = useLocalSearchParams<{ preview?: string }>();
   const preview = previewOf(params.preview);
   const { data, error, loading, reload } = useFocusLoad(async () => visibleNominees(preview ? previewList(preview) : await listNominees()));
+
+  usePreviewReload(preview, reload);
 
   const add = () => router.push({ pathname: "/people/add", params: preview ? { preview: "form" } : {} } as any);
   const open = (id: string, status: string) => { tap(); router.push({ pathname: "/people/[id]", params: preview ? { id, preview: DETAIL_PREVIEW[status] ?? "accepted" } : { id } } as any); };

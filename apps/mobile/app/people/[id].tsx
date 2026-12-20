@@ -1,7 +1,7 @@
 // One trusted person (keys v2): check it's really them (four words), choose which documents they receive,
 // see the yearly check, remove them. The words come from the owner's own keys plus the keys the person
 // registered, so a match means nothing was swapped on the way.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Alert, StyleSheet, Switch, View } from "react-native";
 import { Seal, Spinner } from "../../src/components/Seal";
 import { router, useLocalSearchParams } from "expo-router";
@@ -10,7 +10,7 @@ import { Icon } from "../../src/icons";
 import { Button, Group, Reveal, SectionLabel, StatusPill, Txt, success, thud, warn } from "../../src/ui";
 import { useTheme } from "../../src/ThemeContext";
 import { layout } from "../../src/theme";
-import { ErrorLine, Lead, Loading, PeopleScreen, Quiet, SafetyWords, SectionTitle, StatePill, TextAction, useFocusLoad } from "../../src/components/people/kit";
+import { ErrorLine, Lead, Loading, PeopleScreen, Quiet, SafetyWords, SectionTitle, StatePill, TextAction, useFocusLoad, usePreviewReload } from "../../src/components/people/kit";
 import { checkStatus, listNominees, markVerified, safetyCodeFor, sendYearlyCheck, shareDocWithNominee, type CheckStatus, type NomineeRow } from "../../src/lib/keys/nomineeStore";
 import { listDocuments, type DocSummary } from "../../src/lib/keys/docStore";
 import { removeNominee, sharedDocIdsFor } from "../../src/lib/keys/nomineeShares";
@@ -51,6 +51,8 @@ export default function PersonDetail() {
     const p = previewDetail(preview, id);
     return { nominee: p.nominee, words: p.words, wordsLocked: false, wordsFailed: false, docs: p.docs, docsLocked: false, shared: p.shared, check: p.check };
   });
+  usePreviewReload(preview, reload);
+  useEffect(() => { if (__DEV__) setStopped(preview === "mismatch"); }, [preview]);
   const patch = (fn: (d: Detail) => Detail) => setData((d) => (d ? fn(d) : d));
   const unlock = () => router.push("/unlock-v2" as any);
 
@@ -120,7 +122,7 @@ export default function PersonDetail() {
   // The stop screen: the words did not match, so nothing should be shared with this person.
   if (stopped) {
     return (
-      <PeopleScreen back={false}
+      <PeopleScreen
         footer={<View style={{ gap: 4 }}>
           <Button variant="raised" danger label="Remove" busy={busy === "remove"} onPress={confirmRemove} />
           <TextAction label="Go back" onPress={() => setStopped(false)} />

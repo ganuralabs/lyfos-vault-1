@@ -101,7 +101,7 @@ export default function AcceptInvite() {
           <Input value={text} onChangeText={(t) => { setText(groupInviteInput(t)); if (error) setError(""); }} placeholder="Enter the code"
             autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off" textContentType="oneTimeCode" keyboardType="ascii-capable"
             returnKeyType="done" multiline submitBehavior="blurAndSubmit" accessibilityLabel="Invite code" accessibilityHint="Twenty six letters and numbers"
-            style={[st.input, { fontSize: codeSize }, error ? { borderColor: c.danger } : null]} />
+            style={[st.input, { fontSize: codeSize }, text.length === 0 ? { paddingTop: Math.round((72 - codeSize * 1.25) / 2) } : null, error ? { borderColor: c.danger } : null]} />
           <ErrorLine text={error} />
         </>
       )}
