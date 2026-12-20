@@ -292,6 +292,12 @@ export async function restoreFromPhrase(phrase: string, kitBlob: string): Promis
   return adopt(d, secrets);
 }
 
+/** True when this phone holds a v2 vault (set on sign-up or restore, cleared by wipeLocalKeys). Never prompts. */
+export async function hasLocalVault(): Promise<boolean> {
+  const d = await defaults();
+  return (await d.storage.getItem(SK.e2ee)) != null;
+}
+
 export async function wipeLocalKeys(): Promise<void> {
   lockVault();
   const d = await defaults();

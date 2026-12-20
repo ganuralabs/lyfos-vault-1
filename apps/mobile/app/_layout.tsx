@@ -2,7 +2,7 @@
 // user to AuthScreen, EntryScreen, or the (tabs) group based on
 // session + storedRecord + unlocked state.
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Stack, useRouter, useSegments, useRootNavigationState } from "expo-router";
@@ -20,6 +20,8 @@ import { SessionProvider, useSession } from "../src/SessionContext";
 import { registerForPushNotifications, attachNotificationTapHandler } from "../src/lib/notifications";
 import { isSupabaseConfigured } from "../src/lib/auth";
 import { nextRoute } from "../src/lib/routing";
+import { keysV2Enabled } from "../src/lib/featureFlags";
+import { hasLocalVault } from "../src/lib/keys/keyService";
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Newsreader_300Light, Newsreader_400Regular, Newsreader_500Medium, Newsreader_400Regular_Italic });
@@ -54,6 +56,21 @@ function Routing() {
   const navState = useRootNavigationState();
   const navReady = Boolean(navState?.key);
 
+  // keys-v2: a v2 vault lives in the keystore, not in AppContext, so the legacy gate would bounce a
+  // freshly created or restored v2 user back to /create. Re-read on every top-level segment change.
+  // The answer is tagged with the segment it was read for, so a stale "false" never drives a redirect.
+  const seg0 = segments[0] ?? "";
+  const [v2Read, setV2Read] = useState<{ has: boolean; seg: string; uid: string } | null>(null);
+  const uid = session?.user?.id ?? "";
+  useEffect(() => {
+    if (!keysV2Enabled()) return;
+    let live = true;
+    hasLocalVault().then((v) => { if (live) setV2Read({ has: v, seg: seg0, uid }); }, () => { if (live) setV2Read({ has: false, seg: seg0, uid }); });
+    return () => { live = false; };
+  }, [seg0, uid]);
+  const v2Fresh = !keysV2Enabled() || (v2Read !== null && v2Read.seg === seg0 && v2Read.uid === uid);
+  const v2Local = keysV2Enabled() && v2Read?.has === true;
+
   // Register push + attach tap handler when signed in
   useEffect(() => {
     if (!session) return;
@@ -70,13 +87,13 @@ function Routing() {
   }, [navReady, localLoaded]);
 
   useEffect(() => {
-    if (!navReady || !localLoaded) return;
+    if (!navReady || !localLoaded || !v2Fresh) return;
     const target = nextRoute({
       sessionLoaded,
       supabaseConfigured: isSupabaseConfigured(),
       hasSession: Boolean(session),
       hasStoredRecord: Boolean(storedRecord),
-      unlocked,
+      unlocked: unlocked || v2Local,
       first: segments[0] ?? ""
     });
     if (!target) return;
@@ -86,7 +103,7 @@ function Routing() {
     // lands after the commit and navigates reliably.
     const id = setTimeout(() => router.replace(target as any), 0);
     return () => clearTimeout(id);
-  }, [navReady, localLoaded, sessionLoaded, session?.user?.id, storedRecord, unlocked, segments[0]]);
+  }, [navReady, localLoaded, sessionLoaded, session?.user?.id, storedRecord, unlocked, v2Local, v2Fresh, segments[0]]);
 
   // Entry screens (welcome, create, unlock) are the fixed night palette in both schemes.
   const inEntry = segments[0] === "(entry)";
