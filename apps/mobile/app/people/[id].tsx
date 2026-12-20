@@ -117,7 +117,7 @@ export default function PersonDetail() {
   // The stop screen: the words did not match, so nothing should be shared with this person.
   if (stopped) {
     return (
-      <PeopleScreen onBack={() => setStopped(false)}
+      <PeopleScreen back={false}
         footer={<View style={{ gap: 4 }}>
           <DangerButton label="Remove" busy={busy === "remove"} onPress={() => { void remove(); }} />
           <TextAction label="Go back" onPress={() => setStopped(false)} />

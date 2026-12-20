@@ -26,8 +26,10 @@ export default function AcceptInvite() {
   const preview = previewOf(params.preview);
   const { session } = useSession();
   const { width } = useWindowDimensions();
-  // One line must hold "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX" (32 characters, Menlo is 0.602 em wide): size the text to fit, 12 to 20 pt.
-  const codeSize = Math.max(12, Math.min(20, Math.floor((width - 2 * gutterFor(width) - 40) / (32 * 0.602))));
+  // 28 pt monospace when four groups ("XXXX-XXXX-XXXX-XXXX", 19 characters, Menlo 0.602 em wide) fit on a line, so the
+  // 32-character code wraps to two lines; narrower phones (320 px) drop to 24 pt and the field grows to a third line.
+  const inner = width - 2 * gutterFor(width) - 34;
+  const codeSize = inner / (19 * 0.602) >= 28 ? 28 : 24;
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -97,7 +99,7 @@ export default function AcceptInvite() {
           <Lead>Enter the code {owner === "the person who invited you" ? "they" : owner} sent you. It works once.</Lead>
           <Input value={text} onChangeText={(t) => { setText(groupInviteInput(t)); if (error) setError(""); }} placeholder="Enter the code"
             autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off" textContentType="oneTimeCode" keyboardType="ascii-capable"
-            returnKeyType="done" accessibilityLabel="Invite code" accessibilityHint="Twenty six letters and numbers"
+            returnKeyType="done" multiline submitBehavior="blurAndSubmit" accessibilityLabel="Invite code" accessibilityHint="Twenty six letters and numbers"
             style={[st.input, { fontSize: codeSize }, error ? { borderColor: c.red } : null]} />
           <ErrorLine text={error} />
         </>
@@ -108,5 +110,5 @@ export default function AcceptInvite() {
 
 const MONO = Platform.select({ ios: "Menlo", default: "monospace" });
 const st = StyleSheet.create({
-  input: { marginTop: 28, fontFamily: MONO, letterSpacing: 0, fontWeight: "600", height: 52, paddingVertical: 0, borderRadius: 18, textAlign: "center" },
+  input: { marginTop: 28, fontFamily: MONO, letterSpacing: 0, fontWeight: "600", minHeight: 72, paddingVertical: 12, borderRadius: 18, textAlign: "center", textAlignVertical: "center" },
 });
