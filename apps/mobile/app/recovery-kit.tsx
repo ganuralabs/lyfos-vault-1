@@ -129,19 +129,20 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
 
         {step === "intro" && (
           <View style={{ flex: 1 }}>
-            <View style={{ alignItems: "center", marginTop: 12 }}><Illustration c={c} w={300} /></View>
-            <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Your Recovery Page</Txt>
+            <View style={{ flex: 1, minHeight: 16 }} />
+            <View style={{ alignItems: "center" }}><Illustration c={c} w={300} /></View>
+            <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Your recovery page</Txt>
             <Text style={[st.lead, { color: c.text }]}>If you lose this phone, this page is how you open your vault on a new one. Lyfos can't open it for you. That is what keeps it private.</Text>
             <Text style={[st.body, { color: c.text3 }]}>Print it and keep it with your will and property papers.</Text>
-            <View style={{ flex: 1, minHeight: 24 }} />
-            <PrimaryButton label="Print or Save My Recovery Page" onPress={() => go("save")} />
-            <Pressable onPress={() => go("words")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Write the Words by Hand Instead</Text></Pressable>
+            <View style={{ flex: 1.2, minHeight: 24 }} />
+            <PrimaryButton label="Print or save my recovery page" onPress={() => go("save")} />
+            <Pressable onPress={() => go("words")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Write the words by hand instead</Text></Pressable>
           </View>
         )}
 
         {step === "save" && (
           <View style={{ flex: 1 }}>
-            <Txt variant="title1" accessibilityRole="header">Your Page Is Ready</Txt>
+            <Txt variant="title1" accessibilityRole="header">Your page is ready</Txt>
             <Text style={[st.body, { color: c.text3 }]}>Your 24 words and a QR code on one page. Scan the code on a new phone to open your vault. Print it, or save it to Files.</Text>
             <View style={[st.paper, { backgroundColor: c.surface, borderColor: c.hairline }]}>
               <View style={st.paperHead}>
@@ -164,15 +165,15 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
             </View>
             {pdfNote ? <Text style={[st.note, { color: c.text3 }]}>{pdfNote}</Text> : null}
             <View style={{ flex: 1, minHeight: 20 }} />
-            <PrimaryButton label={pdfFailed ? "Try Again" : "Print or Save as PDF"} busy={busy} onPress={printKit} icon="arrowUp" />
-            <Pressable onPress={() => go("words")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Show the Words</Text></Pressable>
-            <Pressable onPress={() => go("check")} style={st.linkTight} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.text3 }]}>I've Saved It</Text></Pressable>
+            <PrimaryButton label={pdfFailed ? "Try Again" : "Print or save as PDF"} busy={busy} onPress={printKit} icon="arrowUp" />
+            <Pressable onPress={() => go("words")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Show the words</Text></Pressable>
+            <Pressable onPress={() => go("check")} style={st.linkTight} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.text2, fontWeight: "600" }]}>I've saved it</Text></Pressable>
           </View>
         )}
 
         {step === "words" && (
           <View style={{ flex: 1 }}>
-            <Txt variant="title1" accessibilityRole="header">Write These Down</Txt>
+            <Txt variant="title1" accessibilityRole="header">Write these down</Txt>
             <Text style={[st.body, { color: c.text3 }]}>On paper, in order. Keep it with your will and property papers.</Text>
             <View style={st.groups}>
               {[0, 1, 2, 3, 4, 5].map((g) => (
@@ -187,16 +188,17 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
               ))}
             </View>
             <View style={{ flex: 1, minHeight: 16 }} />
-            <PrimaryButton label="I've Written Them Down" onPress={() => go("check")} />
-            <Pressable onPress={() => go("save")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Print or Save Instead</Text></Pressable>
+            <PrimaryButton label="I've written them down" onPress={() => go("check")} />
+            <Pressable onPress={() => go("save")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Print or save instead</Text></Pressable>
           </View>
         )}
 
         {step === "check" && (
           <Animated.View style={{ flex: 1, opacity: fade }}>
-            <Txt variant="title1" accessibilityRole="header">Check Your Page</Txt>
-            <Text style={[st.body, { color: c.text3 }]}>Look at your page. Question {q + 1} of 3.</Text>
-            <Animated.View style={{ marginTop: 26, transform: [{ translateX: shake }] }}>
+            <Txt variant="title1" accessibilityRole="header">Check your page</Txt>
+            <Text style={[st.body, { color: c.text3 }]}>Question {q + 1} of 3</Text>
+            <View style={{ flex: 1, minHeight: 8 }} />
+            <Animated.View style={{ transform: [{ translateX: shake }] }}>
               <Text style={[st.q, { color: c.text }]}>Which is word {asked[q] + 1}?</Text>
               <View style={st.opts}>
                 {choices[q].map((w) => {
@@ -224,22 +226,23 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
             <View accessibilityLiveRegion="polite">
               {hasWrong ? <Text style={[st.err, { color: c.red }]}>Not quite. Look at your page and try again.</Text> : null}
             </View>
-            <View style={{ flex: 1, minHeight: 20 }} />
-            {q > 0 ? <Pressable onPress={() => setQ((n) => Math.max(0, n - 1))} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.text3 }]}>Previous Question</Text></Pressable> : null}
-            <Pressable onPress={() => go("save")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Show My Page Again</Text></Pressable>
+            <View style={{ flex: 1.3, minHeight: 20 }} />
+            <Pressable disabled={q === 0} onPress={() => setQ((n) => Math.max(0, n - 1))} style={[st.link, q === 0 && { opacity: 0 }]} hitSlop={8} accessibilityRole="button" accessibilityElementsHidden={q === 0} importantForAccessibility={q === 0 ? "no-hide-descendants" : "auto"}><Text style={[st.linkText, { color: c.text3 }]}>Previous question</Text></Pressable>
+            <Pressable onPress={() => go("save")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Show my page again</Text></Pressable>
           </Animated.View>
         )}
 
         {step === "done" && (
           <View style={{ flex: 1 }}>
-            <Animated.View style={{ alignItems: "center", marginTop: 12, transform: [{ scale: pop }] }}>
+            <View style={{ flex: 0.8, minHeight: 16 }} />
+            <Animated.View style={{ alignItems: "center", transform: [{ scale: pop }] }}>
               <Illustration c={c} w={260} />
               <View style={[st.seal, { backgroundColor: c.green, borderColor: c.bg }]}><Icon name="check" size={26} color={c.onInk} /></View>
             </Animated.View>
-            <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Page Saved</Txt>
+            <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Page saved</Txt>
             <Text style={[st.lead, { color: c.text }]}>Your vault can come back on any phone.</Text>
             <Text style={[st.body, { color: c.text3 }]}>Keep the page where your family will find it.</Text>
-            <View style={{ flex: 1 }} />
+            <View style={{ flex: 1.2 }} />
             <PrimaryButton label="Continue" onPress={finish} />
           </View>
         )}
@@ -256,7 +259,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
 const st = StyleSheet.create({
   dots: { flexDirection: "row", gap: 6, marginBottom: 20 },
   dot: { height: 4, flex: 1, borderRadius: 2 },
-  seal: { position: "absolute", right: 38, bottom: 8, width: 52, height: 52, borderRadius: 26, borderWidth: 4, alignItems: "center", justifyContent: "center" },
+  seal: { position: "absolute", right: 38, bottom: 8, width: 52, height: 52, borderRadius: 26, borderWidth: 3, alignItems: "center", justifyContent: "center" },
   badge: { width: 72, height: 72, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   lead: { fontSize: 20, lineHeight: 28, fontWeight: "600", marginTop: 12 },
   body: { fontSize: 17, lineHeight: 24, marginTop: 12 },
