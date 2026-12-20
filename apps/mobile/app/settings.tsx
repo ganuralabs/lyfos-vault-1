@@ -1,5 +1,5 @@
 // Settings: one statement (the plan), then flat hairline lists. Plan,
-// Security, Appearance, Balance-sheet goal, Account, Devices, and a Danger
+// Security, Appearance, Account, Devices, and a Danger
 // section whose actions each open a confirmation sheet.
 
 import React, { useEffect, useState } from "react";
@@ -43,13 +43,13 @@ const SECTION_GAP = layout.sectionGap;
 export default function SettingsScreen() {
   const { session, subscription, entitlements, refreshSubscription, signOut } = useSession();
   const { deleteLocalVault, autoLockMs, setAutoLockMs, biometricEnabled, setBiometricEnabled,
-          vault, save } = useApp();
+          vault } = useApp();
   const { statusBar, appearance, setAppearance } = useTheme();
   const { reduce } = useMotion();
   const gutter = useGutter();
 
   const [events, setEvents] = useState<any[]>([]);
-  const [sheet, setSheet] = useState<null | "goal" | "invoices" | "deleteVault" | "deleteAccount">(null);
+  const [sheet, setSheet] = useState<null | "invoices" | "deleteVault" | "deleteAccount">(null);
   const close = () => setSheet(null);
 
   useEffect(() => { if (session) fetchMyBillingEvents().then(setEvents).catch(() => {}); }, [session]);
@@ -85,9 +85,6 @@ export default function SettingsScreen() {
     if (!r.keysWiped) Alert.alert("Couldn't remove the key", "Something went wrong removing your vault key from this phone. Please try again.");
     router.replace("/");
   }
-
-  const goal = vault?.balanceSheet?.goal ?? null;
-  const goalValue = goal ? `${formatCurrency(goal.targetNet)}${goal.targetDate ? ` by ${goal.targetDate}` : ""}` : "Not set";
 
   return (
     <Screen>
@@ -133,13 +130,6 @@ export default function SettingsScreen() {
               <AppearancePicker value={appearance} onChange={pickAppearance} />
             </View>
 
-            <View style={{ marginTop: SECTION_GAP }}>
-              <Caption>Balance sheet</Caption>
-              <FlatGroup>
-                <FlatRow title="Net worth goal" value={goalValue} onPress={() => setSheet("goal")} />
-              </FlatGroup>
-            </View>
-
             {session ? (
               <>
                 <View style={{ marginTop: SECTION_GAP }}>
@@ -176,7 +166,6 @@ export default function SettingsScreen() {
       </SafeAreaView>
       <TopScrim />
 
-      <GoalSheet visible={sheet === "goal"} onClose={close} vault={vault} onSave={save} />
       <InvoicesSheet visible={sheet === "invoices"} onClose={close} invoices={invoices} />
       <Sheet visible={sheet === "deleteVault"} onClose={close} title="Delete this phone's vault?">
         <DeleteVaultBody onClose={close} onConfirm={deleteLocalVault} />
@@ -393,73 +382,6 @@ function DevicesSection() {
 // ============================================================
 // Sheets
 // ============================================================
-function GoalSheet({ visible, onClose, vault, onSave }: { visible: boolean; onClose: () => void; vault: any; onSave: (m: (v: any) => any, label?: string) => Promise<void> }) {
-  const { c } = useTheme();
-  const goal = vault?.balanceSheet?.goal ?? null;
-  const [label, setLabel] = useState("");
-  const [target, setTarget] = useState("");
-  const [date, setDate] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [tried, setTried] = useState(false);
-
-  useEffect(() => {
-    if (!visible) return;
-    setLabel(goal?.label ?? "");
-    setTarget(goal?.targetNet ? String(goal.targetNet) : "");
-    setDate(goal?.targetDate ?? "");
-    setTried(false);
-  }, [visible]);
-
-  const n = Number(target);
-  const dateOk = !date || /^\d{4}-\d{2}-\d{2}$/.test(date);
-  const targetError = tried && !(n > 0) ? "Enter a target above zero." : "";
-  const dateError = tried && !dateOk ? "Use the format YYYY-MM-DD." : "";
-
-  async function commit() {
-    setTried(true);
-    if (!(n > 0) || !dateOk) return;
-    setBusy(true);
-    try {
-      await onSave((v) => ({
-        ...v,
-        balanceSheet: { ...(v.balanceSheet ?? { accounts: [], snapshots: [] }), goal: {
-          id: goal?.id ?? ((globalThis as any).crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)),
-          label: label.trim() || null,
-          targetNet: n,
-          targetDate: date || null,
-          createdAt: goal?.createdAt ?? new Date().toISOString()
-        } }
-      }), "Goal updated");
-      onClose();
-    } finally { setBusy(false); }
-  }
-  async function clear() {
-    await onSave((v) => ({ ...v, balanceSheet: { ...v.balanceSheet, goal: null } }), "Goal removed");
-    onClose();
-  }
-
-  return (
-    <Sheet visible={visible} onClose={onClose} title="Net worth goal">
-      <Txt variant="footnote" style={{ color: c.text2, marginBottom: 16 }}>One goal at a time. It's tracked on Home.</Txt>
-      <Field label="Label (optional)"><Input value={label} onChangeText={setLabel} placeholder="House down payment" /></Field>
-      <Field label="Target net worth">
-        <Input value={target} onChangeText={(t) => setTarget(t.replace(/[^0-9]/g, ""))} keyboardType="number-pad" placeholder="10000000" />
-        {targetError ? <Txt variant="footnote" style={{ color: c.redInk, marginTop: 6 }} accessibilityLiveRegion="polite">{targetError}</Txt> : null}
-      </Field>
-      <Field label="By (YYYY-MM-DD)">
-        <Input value={date} onChangeText={setDate} placeholder="2027-12-31" autoCapitalize="none" autoCorrect={false} />
-        {dateError ? <Txt variant="footnote" style={{ color: c.redInk, marginTop: 6 }} accessibilityLiveRegion="polite">{dateError}</Txt> : null}
-      </Field>
-      <PrimaryButton onPress={commit} busy={busy} disabled={!target} label="Save goal" style={{ marginTop: 8 }} />
-      {goal ? (
-        <View style={{ alignItems: "center", marginTop: 8, minHeight: 44, justifyContent: "center" }}>
-          <LinkText onPress={clear} style={{ color: c.redInk }}>Remove goal</LinkText>
-        </View>
-      ) : null}
-    </Sheet>
-  );
-}
-
 function InvoicesSheet({ visible, onClose, invoices }: { visible: boolean; onClose: () => void; invoices: any[] }) {
   const { c } = useTheme();
   const [error, setError] = useState("");

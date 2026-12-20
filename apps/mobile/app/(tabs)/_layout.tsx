@@ -1,4 +1,4 @@
-// Four places, one floating bar. Home · Vault · Wealth · Circle.
+// Four places, one floating bar. Home · Vault · Circle.
 // The bar is frosted paper that floats above content, with a soft
 // ink capsule sliding under the active tab.
 
@@ -18,7 +18,6 @@ import { keysV2Enabled } from "../../src/lib/featureFlags";
 const META: Record<string, { label: string; icon: IconName }> = {
   home:   { label: "Home",   icon: "home" },
   vault:  { label: "Vault",  icon: "vault" },
-  wealth: { label: "Wealth", icon: "wealth" },
   circle: { label: "Circle", icon: "circle" }
 };
 
@@ -32,7 +31,6 @@ export default function TabsLayout() {
       {/* v1 is documents + nominee only. The other tabs stay in the code, unreachable. */}
       <Tabs.Screen name="home" />
       <Tabs.Screen name="vault" options={{ href: null }} />
-      <Tabs.Screen name="wealth" options={{ href: null }} />
       <Tabs.Screen name="circle" options={{ href: null }} />
     </Tabs>
   );
