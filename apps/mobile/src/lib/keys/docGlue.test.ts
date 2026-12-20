@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { saveFromUri, saveBytes, listV2Items, openV2Document, LOCKED_MESSAGE, UPLOAD_MESSAGE, SAVE_FAILED_MESSAGE, type GlueStore } from "./docGlue";
+import { saveFromUri, saveBytes, renameFromUi, listV2Items, openV2Document, LOCKED_MESSAGE, UPLOAD_MESSAGE, SAVE_FAILED_MESSAGE, type GlueStore } from "./docGlue";
 import { VaultLockedError, DocUploadError } from "./docStore";
 
 const bytes = new Uint8Array([1, 2, 3]);
 const mk = (o: Partial<GlueStore> = {}): GlueStore => ({
   saveDocument: async () => ({ docId: "d1", version: 1, queued: false }),
   listDocuments: async () => [],
-  loadDocument: async () => ({ title: "T", fileName: "a.PDF", mime: "application/pdf", kind: "k", area: "other", bytes, version: 1 }),
+  renameDocument: async () => ({ docId: "d1", version: 2, queued: false }),
+  loadDocument: async () => ({ title: "T", fileName: "a.PDF", mime: "application/pdf", kind: "k", area: "other", createdAt: "2026-01-01T00:00:00.000Z", bytes, version: 1 }),
   ...o,
 });
 const p = { uri: "file:///x", title: "T", fileName: "a.jpg", mime: "image/jpeg", kind: "k" };
@@ -44,4 +45,18 @@ test("guessMime prefers picker mime, then extension, then fallback", () => {
   assert.equal(guessMime("Scan.PDF"), "application/pdf");
   assert.equal(guessMime("Photo", null, true), "image/jpeg");
   assert.equal(guessMime("blob"), "application/octet-stream");
+});
+test("rename maps results and errors to the plain messages", async () => {
+  let got: any;
+  const ok = await renameFromUi(mk({ renameDocument: async (i) => { got = i; return { docId: "d1", version: 2, queued: true }; } }), { docId: "d1", title: "New", area: "money" });
+  assert.deepEqual(ok, { ok: true, locked: false, queued: true, docId: "d1", message: "" });
+  assert.deepEqual(got, { docId: "d1", title: "New", area: "money" });
+  const l = await renameFromUi(mk({ renameDocument: async () => { throw new VaultLockedError(); } }), { docId: "d1", title: "x" });
+  assert.equal(l.locked, true); assert.equal(l.message, LOCKED_MESSAGE);
+  const u = await renameFromUi(mk({ renameDocument: async () => { throw new DocUploadError(); } }), { docId: "d1", title: "x" });
+  assert.equal(u.message, UPLOAD_MESSAGE);
+  const o = await renameFromUi(mk({ renameDocument: async () => { throw new Error("x"); } }), { docId: "d1", title: "x" });
+  assert.equal(o.message, SAVE_FAILED_MESSAGE);
+  const e = await renameFromUi(mk(), { docId: "d1", title: "  " });
+  assert.equal(e.ok, false);
 });

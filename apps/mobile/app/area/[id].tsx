@@ -134,7 +134,7 @@ function AreaScreenV2() {
   const [docs, setDocs] = useState<any[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [q, setQ] = useState("");
-  const { open, viewer } = useV2Opener();
+  const { open, showActions, viewer } = useV2Opener();
   useFocusEffect(React.useCallback(() => {
     let live = true;
     listV2Items(v2Store).then((l) => { if (live) { setDocs(l); setLoaded(true); } }).catch(() => { if (live) setLoaded(true); });
@@ -179,6 +179,7 @@ function AreaScreenV2() {
                 {shown.map((d, i) => (
                   <Pressable key={d.id} accessibilityRole="button" accessibilityLabel={`${d.title}. Updated ${relativeTime(d.updatedAt).toLowerCase()}.`}
                     onPress={() => { tap(); open(d.id); }}
+                    onLongPress={() => { tap(); showActions(d.id); }}
                     style={({ pressed }) => [st.row, { borderTopColor: c.hairline, borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth }, pressed && { backgroundColor: c.bgDeep }]}>
                     <View style={{ flex: 1 }}>
                       <Txt variant="folio" numberOfLines={2}>{d.title || "Untitled"}</Txt>

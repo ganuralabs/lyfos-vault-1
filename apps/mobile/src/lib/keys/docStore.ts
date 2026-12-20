@@ -116,7 +116,7 @@ async function writePending(d: Required<DocStoreDeps>, rows: DocRow[]): Promise<
 }
 const isDuplicate = (e: any) => e?.code === "23505";
 
-export interface SaveInput { docId?: string; version?: number; title: string; fileName: string; mime: string; kind: string; /** life area; missing or unknown is stored as "other" */ area?: string; bytes: Uint8Array; }
+export interface SaveInput { docId?: string; version?: number; title: string; fileName: string; mime: string; kind: string; /** life area; missing or unknown is stored as "other" */ area?: string; bytes: Uint8Array; /** ISO time to keep as the document's createdAt (rename); default is now */ createdAt?: string; }
 export interface SaveResult { docId: string; version: number; /** true when the row insert is queued for retry */ queued: boolean; }
 
 export async function saveDocument(input: SaveInput): Promise<SaveResult> {
@@ -142,7 +142,7 @@ export async function saveDocument(input: SaveInput): Promise<SaveResult> {
     const area = normalizeArea(input.area);
     const docKey = generateDocKey();
     try {
-      const env = packEnvelope({ title: input.title, fileName: input.fileName, mime: input.mime, kind: input.kind, area, createdAt: new Date(d.clock()).toISOString() }, input.bytes);
+      const env = packEnvelope({ title: input.title, fileName: input.fileName, mime: input.mime, kind: input.kind, area, createdAt: input.createdAt ?? new Date(d.clock()).toISOString() }, input.bytes);
       const object = encryptDocument(docKey, env, ctx);
       wipe(env);
       const meta = sealDocMeta(docKey, utf8(JSON.stringify({ title: input.title, mime: input.mime, kind: input.kind, area, size: input.bytes.length })), ctx);
@@ -205,7 +205,7 @@ export async function listDocuments(): Promise<DocSummary[]> {
   });
 }
 
-export interface LoadedDocument { title: string; fileName: string; mime: string; kind: string; area: DocAreaId; bytes: Uint8Array; version: number; }
+export interface LoadedDocument { title: string; fileName: string; mime: string; kind: string; area: DocAreaId; createdAt: string; bytes: Uint8Array; version: number; }
 
 export async function loadDocument(docId: string, version?: number): Promise<LoadedDocument> {
   const d = await deps();
@@ -222,5 +222,25 @@ export async function loadDocument(docId: string, version?: number): Promise<Loa
       const { header, bytes } = unpackEnvelope(env);
       return { ...header, area: normalizeArea(header.area), bytes: bytes.slice(), version: row.version };
     } finally { wipe(docKey); }
+  });
+}
+
+export interface RenameInput { docId: string; /** omitted keeps the current title */ title?: string; /** omitted keeps the current area */ area?: string; }
+
+/**
+ * Rename and/or move to another area = a NEW VERSION of the same document with a new sealed meta.
+ * The file bytes, fileName, mime, kind and createdAt are carried over; the doc key, nonce, wrapped key
+ * and object path are all fresh (saveDocument does that). Old versions stay and still open with their
+ * old titles. Failure behaviour is saveDocument's: upload failure throws, row insert retries then queues.
+ * Cost: this downloads, decrypts, re-encrypts and re-uploads the whole file even for a title change.
+ * Fine for now (correctness first); a header-only version would need a format change.
+ */
+export async function renameDocument(input: RenameInput): Promise<SaveResult> {
+  const cur = await loadDocument(input.docId); // latest version; throws "document not found" if unknown
+  const title = input.title === undefined ? cur.title : input.title.trim();
+  if (!title) throw new Error("title is empty");
+  return saveDocument({
+    docId: input.docId, version: cur.version + 1, title, area: input.area ?? cur.area,
+    fileName: cur.fileName, mime: cur.mime, kind: cur.kind, createdAt: cur.createdAt, bytes: cur.bytes,
   });
 }

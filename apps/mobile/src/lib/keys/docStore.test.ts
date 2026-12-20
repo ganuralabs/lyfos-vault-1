@@ -1,6 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { configureDocStore, saveDocument, listDocuments, loadDocument, flushPendingDocRows, packEnvelope, unpackEnvelope, VaultLockedError, DocUploadError, DocVersionError, KEY_PREFIX, type DocBackend, type DocRow } from "./docStore";
+import { configureDocStore, saveDocument, listDocuments, loadDocument, flushPendingDocRows, renameDocument, packEnvelope, unpackEnvelope, VaultLockedError, DocUploadError, DocVersionError, KEY_PREFIX, type DocBackend, type DocRow } from "./docStore";
 import { generateVaultKey } from "./vaultKeys";
 import { normalizeArea, groupByArea, searchByTitle } from "./docAreas";
 import { AREAS } from "../areas";
@@ -240,4 +240,97 @@ test("server never sees the area string (rows, objects, paths)", async () => {
 test("area ids stay in sync with AREAS", () => {
   for (const a of AREAS) assert.equal(normalizeArea(a.id), a.id);
   assert.equal(normalizeArea(undefined), "other"); assert.equal(normalizeArea(5), "other");
+});
+
+test("rename creates version 2 with the new title, same bytes, fresh key and object", async () => {
+  const { f } = setup();
+  const bytes = randomBytes(500);
+  const a = await saveDocument(doc(bytes, { area: "identity" }));
+  const before = await loadDocument(a.docId);
+  const r = await renameDocument({ docId: a.docId, title: "  Passport (new)  " });
+  assert.equal(r.version, 2); assert.equal(r.queued, false); assert.equal(r.docId, a.docId);
+  const got = await loadDocument(a.docId);
+  assert.equal(got.version, 2); assert.equal(got.title, "Passport (new)"); assert.equal(got.area, "identity");
+  assert.deepEqual(got.bytes, bytes);
+  assert.equal(got.fileName, before.fileName); assert.equal(got.mime, before.mime); assert.equal(got.kind, before.kind); assert.equal(got.createdAt, before.createdAt);
+  const [r1, r2] = f.rows;
+  assert.equal(r2.object_path, `user-1/${a.docId}/2`);
+  assert.notEqual(r1.wrapped_key, r2.wrapped_key);
+  assert.notDeepEqual(f.objects.get(r1.object_path), f.objects.get(r2.object_path));
+});
+
+test("after rename the old version still opens with the old title; listing shows the latest", async () => {
+  setup();
+  const a = await saveDocument(doc(utf8("body")));
+  await renameDocument({ docId: a.docId, title: "Renamed" });
+  assert.equal((await loadDocument(a.docId, 1)).title, "Passport SECRETTITLE");
+  assert.equal((await loadDocument(a.docId, 2)).title, "Renamed");
+  const list = await listDocuments();
+  assert.equal(list.length, 1); assert.equal(list[0].title, "Renamed"); assert.equal(list[0].latestVersion, 2);
+});
+
+test("area change persists in meta and envelope; title kept when omitted", async () => {
+  setup();
+  const a = await saveDocument(doc(utf8("x"), { area: "other" }));
+  await renameDocument({ docId: a.docId, area: "medical" });
+  const l = (await listDocuments())[0];
+  assert.equal(l.area, "medical"); assert.equal(l.title, "Passport SECRETTITLE");
+  assert.equal((await loadDocument(a.docId)).area, "medical");
+  assert.equal((await loadDocument(a.docId, 1)).area, "other");
+});
+
+test("server never sees the new title or area after a rename", async () => {
+  const { f } = setup();
+  const a = await saveDocument(doc(utf8("x")));
+  await renameDocument({ docId: a.docId, title: "NEWSECRETTITLE", area: "insurance" });
+  const hay = f.seen.join("\n");
+  assert.ok(!hay.includes("NEWSECRETTITLE")); assert.ok(!hay.includes("insurance"));
+});
+
+test("rename of an unknown doc or an empty title errors", async () => {
+  setup();
+  await assert.rejects(renameDocument({ docId: "11111111-1111-4111-8111-111111111111", title: "x" }), /not found/);
+  const a = await saveDocument(doc(utf8("x")));
+  await assert.rejects(renameDocument({ docId: a.docId, title: "   " }), /empty/);
+  assert.equal((await listDocuments())[0].latestVersion, 1);
+});
+
+test("rename refuses a gap in the history and a lost-race version", async () => {
+  const { f } = setup();
+  const a = await saveDocument(doc(utf8("v1")));
+  await saveDocument({ ...doc(utf8("v2")), docId: a.docId });
+  f.rows.splice(0, 1); // server loses version 1
+  await assert.rejects(renameDocument({ docId: a.docId, title: "x" }), /gap/);
+  const g = setup().f;
+  const b = await saveDocument(doc(utf8("v1")));
+  // another phone saves v2 into the queue after our load but before our save
+  const orig = g.backend.fetchRows; let calls = 0;
+  g.backend.fetchRows = async (id) => { const r = await orig(id); if (++calls === 2) r.push({ ...r[0], version: 2 }); return r; };
+  await assert.rejects(renameDocument({ docId: b.docId, title: "x" }), DocVersionError);
+});
+
+test("rename failure behaviour matches save: upload fails, insert queues", async () => {
+  const f1 = fake(); setup(f1);
+  const a = await saveDocument(doc(utf8("x")));
+  f1.backend.uploadObject = async () => { throw new Error("net"); };
+  await assert.rejects(renameDocument({ docId: a.docId, title: "y" }), DocUploadError);
+  assert.equal(f1.rows.length, 1);
+  const f2 = fake(); const { s } = setup(f2);
+  const b = await saveDocument(doc(utf8("x")));
+  const orig = f2.backend.insertRow; let fails = 2; f2.backend.insertRow = async (r) => { if (fails-- > 0) throw new Error("net"); return orig(r); };
+  const r = await renameDocument({ docId: b.docId, title: "z" });
+  assert.equal(r.queued, true); assert.equal(r.version, 2);
+  assert.ok(s.m.has(`${KEY_PREFIX}pendingDocRows`));
+  assert.equal(await flushPendingDocRows(), true);
+  assert.equal((await loadDocument(b.docId)).title, "z");
+});
+
+test("wrong vault key cannot rename; locked vault throws a typed error", async () => {
+  const { f } = setup();
+  const a = await saveDocument(doc(utf8("x")));
+  setup(f, generateVaultKey());
+  await assert.rejects(renameDocument({ docId: a.docId, title: "y" }));
+  setup(f, null);
+  await assert.rejects(renameDocument({ docId: a.docId, title: "y" }), VaultLockedError);
+  assert.equal(f.rows.length, 1);
 });

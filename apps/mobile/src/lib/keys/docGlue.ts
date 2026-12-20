@@ -1,6 +1,6 @@
 // Thin, testable glue between the screens and docStore (keys v2). Screens call these; the store and the
 // file system are injected so node:test can run it. Titles and bytes are never logged here.
-import { VaultLockedError, DocUploadError, type DocSummary, type LoadedDocument, type SaveInput, type SaveResult } from "./docStore";
+import { VaultLockedError, DocUploadError, type DocSummary, type LoadedDocument, type RenameInput, type SaveInput, type SaveResult } from "./docStore";
 
 export const LOCKED_MESSAGE = "Unlock Lyfos to save this.";
 export const UPLOAD_MESSAGE = "Couldn't upload. Check your connection and try again.";
@@ -11,6 +11,7 @@ export interface GlueStore {
   saveDocument(i: SaveInput): Promise<SaveResult>;
   listDocuments(): Promise<DocSummary[]>;
   loadDocument(docId: string, version?: number): Promise<LoadedDocument>;
+  renameDocument(i: RenameInput): Promise<SaveResult>;
 }
 export interface CacheFiles {
   write(name: string, bytes: Uint8Array): string; // returns a file uri
@@ -37,6 +38,16 @@ export async function saveFromUri(
 export async function saveBytes(store: GlueStore, p: { title: string; fileName: string; mime: string; kind: string; area?: string; bytes: Uint8Array }): Promise<SaveOutcome> {
   try {
     const r = await store.saveDocument(p);
+    return { ok: true, locked: false, queued: r.queued, docId: r.docId, message: "" };
+  } catch (e) {
+    return failure(e);
+  }
+}
+/** Rename and/or move a document (a new version). Same outcome shape and messages as a save. */
+export async function renameFromUi(store: GlueStore, p: { docId: string; title?: string; area?: string }): Promise<SaveOutcome> {
+  if (p.title !== undefined && !p.title.trim()) return { ok: false, locked: false, queued: false, docId: p.docId, message: "Give it a name first." };
+  try {
+    const r = await store.renameDocument(p);
     return { ok: true, locked: false, queued: r.queued, docId: r.docId, message: "" };
   } catch (e) {
     return failure(e);

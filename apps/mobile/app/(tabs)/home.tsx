@@ -48,7 +48,7 @@ export default function DocumentsHome() {
   useEffect(() => { if (keysV2Enabled()) { bumpKitNag().catch(() => undefined); flushPendingKitUpload().then(takeVaultExistsFlag).then((x) => { const n = restoreNoticeParam(x); if (n) router.push({ pathname: "/restore", params: { notice: n } } as any); }).catch(() => undefined); flushPendingDocRows().catch(() => undefined); } }, []);
   // keys-v2: documents come from docStore (encrypted), not the old vault list.
   const [v2Items, setV2Items] = useState<any[]>([]);
-  const { open: openV2, viewer } = useV2Opener();
+  const { open: openV2, showActions, viewer } = useV2Opener();
   const [areaFilter, setAreaFilter] = useState("all");
   const [query, setQuery] = useState("");
   useFocusEffect(React.useCallback(() => {
@@ -126,6 +126,7 @@ export default function DocumentsHome() {
                 <Reveal key={it.id} delay={100 + Math.min(i, 8) * 40}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`${it.title}. ${meta.label}. Updated ${ago(it.updatedAt)}.`}
                     onPress={() => { tap(); if (v2) openV2(it.id); else router.push(`/record/${it.id}`); }}
+                    onLongPress={v2 ? () => { thud(); showActions(it.id); } : undefined}
                     style={({ pressed }) => [{ width: cardW }, pressed && { transform: [{ scale: 0.975 }] }]}>
                     <View style={[st.paper, { height: cardW * 0.98, backgroundColor: c.surface, borderColor: c.hairline }]}>
                       {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : (

@@ -147,6 +147,7 @@ function Routing() {
         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
         <Stack.Screen name="record/edit" options={{ presentation: "modal" }} />
         <Stack.Screen name="add-document" options={{ presentation: "fullScreenModal", animation: "fade" }} />
+        <Stack.Screen name="edit-document" options={{ presentation: "modal" }} />
         <Stack.Screen name="nominee" options={{ presentation: "modal" }} />
         <Stack.Screen name="settings" options={{ presentation: "modal" }} />
       </Stack>
