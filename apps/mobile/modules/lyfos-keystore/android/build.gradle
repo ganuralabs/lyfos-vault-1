@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.lyfoskeystore'
+version = '0.0.1'
+
+android {
+  namespace "expo.modules.lyfoskeystore"
+  defaultConfig {
+    versionCode 1
+    versionName "0.0.1"
+  }
+}
+
+dependencies {
+  // Block Store (end-to-end encrypted cloud backup of small secrets).
+  implementation 'com.google.android.gms:play-services-auth-blockstore:16.4.0'
+  // Credential Manager Restore Credentials (TODO in module, dependency only).
+  implementation 'androidx.credentials:credentials:1.5.0'
+}

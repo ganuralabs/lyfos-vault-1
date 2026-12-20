@@ -1,0 +1,7 @@
+{
+  "name": "lyfos-keystore",
+  "version": "0.0.1",
+  "private": true,
+  "description": "SPIKE: Keychain / Secure Enclave / Android Keystore / Block Store probes for Lyfos key design v2. Not production.",
+  "main": "index.ts"
+}
