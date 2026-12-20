@@ -11,6 +11,8 @@ export interface RouteState {
   unlocked: boolean;
   /** segments[0] of the current route ("" for the index route). */
   first: string;
+  /** segments[1], when it matters (the nominee screens under /people). */
+  second?: string;
 }
 
 const PUBLIC = new Set(["invite", "claim", "release", "hold-release", "download", "admin", "auth", "restore"]);
@@ -27,6 +29,8 @@ export function nextRoute(s: RouteState): string | null {
   if (s.hasStoredRecord && !s.unlocked) {
     return s.first === "(entry)" ? null : "/(entry)/unlock";
   }
+  // A trusted person joining by invite has an account but no vault of their own: let them stay on the nominee screens.
+  if (s.hasSession && s.first === "people" && (s.second === "accept" || s.second === "waiting")) return null;
   // Fresh device: create a vault. Reachable when signed in OR in local-only
   // mode (no Supabase configured), where there is never a session to wait for.
   // (The in-memory demo vault is unlocked with nothing stored — let it in.)

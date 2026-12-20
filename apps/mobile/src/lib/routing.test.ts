@@ -81,3 +81,15 @@ test("EXHAUSTIVE: every reachable state has a destination (no dead-ends)", () =>
     }
   }
 });
+
+test("a signed-in person without a vault can stay on the nominee screens (/people/accept, /people/waiting)", () => {
+  const joined = { ...base, hasSession: true };
+  assert.equal(nextRoute({ ...joined, first: "people", second: "accept" }), null);
+  assert.equal(nextRoute({ ...joined, first: "people", second: "waiting" }), null);
+  // the owner's people screens still need an unlocked vault, and nobody gets in without an account
+  assert.equal(nextRoute({ ...joined, first: "people", second: "add" }), "/(entry)/create");
+  assert.equal(nextRoute({ ...joined, first: "people" }), "/(entry)/create");
+  assert.equal(nextRoute({ ...base, first: "people", second: "accept" }), "/(auth)/sign-in");
+  // a locked vault on this phone still asks for the unlock first
+  assert.equal(nextRoute({ ...joined, hasStoredRecord: true, first: "people", second: "accept" }), "/(entry)/unlock");
+});

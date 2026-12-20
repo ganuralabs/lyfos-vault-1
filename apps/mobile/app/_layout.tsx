@@ -108,7 +108,8 @@ function Routing() {
       hasSession: Boolean(session),
       hasStoredRecord: Boolean(storedRecord),
       unlocked: unlocked || v2Local,
-      first: segments[0] ?? ""
+      first: segments[0] ?? "",
+      second: (segments as string[])[1] ?? ""
     });
     if (!target) return;
     if (target === "/(entry)/create" && keysV2Enabled() && session
@@ -121,7 +122,7 @@ function Routing() {
     // lands after the commit and navigates reliably.
     const id = setTimeout(() => router.replace(target as any), 0);
     return () => clearTimeout(id);
-  }, [navReady, localLoaded, sessionLoaded, session?.user?.id, storedRecord, unlocked, v2Local, v2Fresh, kitPending, kitRead, segments[0]]);
+  }, [navReady, localLoaded, sessionLoaded, session?.user?.id, storedRecord, unlocked, v2Local, v2Fresh, kitPending, kitRead, segments[0], (segments as string[])[1]]);
 
   // Entry screens (welcome, create, unlock) are the fixed night palette in both schemes.
   const inEntry = segments[0] === "(entry)";

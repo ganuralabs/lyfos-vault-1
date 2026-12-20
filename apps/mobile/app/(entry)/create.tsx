@@ -311,6 +311,11 @@ export default function CreateVaultScreen() {
                 <Text maxFontSizeMultiplier={FONT_CAP} style={s.link}>Restore my vault</Text>
               </Pressable>
             ) : null}
+            {step === 0 && keysV2Enabled() ? (
+              <Pressable hitSlop={8} accessibilityRole="button" onPress={() => { tap(); router.push("/people/accept" as any); }} style={{ alignItems: "center", marginTop: 4, minHeight: 44, justifyContent: "center" }}>
+                <Text maxFontSizeMultiplier={FONT_CAP} style={s.link}>I was invited</Text>
+              </Pressable>
+            ) : null}
           </View>
         </SafeAreaView>
       </KeyboardAvoidingView>
