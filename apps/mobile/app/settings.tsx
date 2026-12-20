@@ -12,6 +12,7 @@ import * as Linking from "expo-linking";
 
 import { Screen, Txt, Field, Input, PrimaryButton, LinkText, DangerButton } from "../src/ui";
 import { useApp } from "../src/AppContext";
+import { useSession } from "../src/SessionContext";
 import { useMotion, useTheme } from "../src/ThemeContext";
 import { TopScrim } from "../src/components/TopScrim";
 import { BackButton, Caption, FlatGroup, FlatRow, SegmentedControl, SwitchRow, useGutter } from "../src/components/settings/kit";
@@ -35,8 +36,8 @@ import { motion, layout } from "../src/theme";
 const SECTION_GAP = layout.sectionGap;
 
 export default function SettingsScreen() {
-  const { session, subscription, entitlements, refreshSubscription, signOut, deleteLocalVault,
-          autoLockMs, setAutoLockMs, biometricEnabled, setBiometricEnabled,
+  const { session, subscription, entitlements, refreshSubscription, signOut } = useSession();
+  const { deleteLocalVault, autoLockMs, setAutoLockMs, biometricEnabled, setBiometricEnabled,
           vault, save } = useApp();
   const { statusBar, appearance, setAppearance } = useTheme();
   const { reduce } = useMotion();

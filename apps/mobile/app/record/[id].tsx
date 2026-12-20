@@ -10,6 +10,7 @@ import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useApp } from "../../src/AppContext";
+import { useSession } from "../../src/SessionContext";
 import { areaForType, relativeTime, TYPE_META } from "../../src/lib/areas";
 import { Icon } from "../../src/icons";
 import { Screen, NavBar, Reveal, PrimaryButton, Txt, success, tap, warn } from "../../src/ui";
@@ -33,7 +34,8 @@ async function secureCopy(value: string) {
 
 export default function RecordScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { vault, save, session } = useApp();
+  const { vault, save } = useApp();
+  const { session } = useSession();
   const { c, statusBar } = useTheme();
   const s = useStyles(styles);
   const { width } = useWindowDimensions();

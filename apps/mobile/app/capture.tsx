@@ -12,6 +12,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Screen, NavBar, Txt, Input, PrimaryButton, StatusPill, success, tap } from "../src/ui";
 import { Icon } from "../src/icons";
 import { useApp } from "../src/AppContext";
+import { useSession } from "../src/SessionContext";
 import { keysV2Enabled } from "../src/lib/featureFlags";
 import { canSaveFirstDocument } from "../src/lib/keys/firstSaveGate";
 import { guessMime, saveBytes, saveFromUri } from "../src/lib/keys/docGlue";
@@ -23,7 +24,8 @@ import { gutterFor } from "../src/theme";
 import { useTheme } from "../src/ThemeContext";
 
 export default function CaptureScreen() {
-  const { vault, save, entitlements } = useApp();
+  const { vault, save } = useApp();
+  const { entitlements } = useSession();
   const { c, statusBar } = useTheme();
   const { width } = useWindowDimensions();
   const gutter = gutterFor(width);

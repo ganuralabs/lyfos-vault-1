@@ -10,6 +10,7 @@ import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 
 import { useApp } from "../../src/AppContext";
+import { useSession } from "../../src/SessionContext";
 import { Screen, Reveal, PrimaryButton, Txt, tap } from "../../src/ui";
 import { useStyles, useTheme, Theme } from "../../src/ThemeContext";
 import { TopScrim } from "../../src/components/TopScrim";
@@ -20,7 +21,8 @@ import { ReleaseTimeline } from "../../src/components/circle/ReleaseTimeline";
 const WORDS = ["No one", "One", "Two", "Three", "Four", "Five"];
 
 export default function CircleTab() {
-  const { vault, entitlements, session } = useApp();
+  const { vault } = useApp();
+  const { entitlements, session } = useSession();
   const insets = useSafeAreaInsets();
   const { statusBar, c } = useTheme();
   const s = useStyles(styles);

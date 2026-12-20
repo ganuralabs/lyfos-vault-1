@@ -12,6 +12,7 @@ import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 
 import { useApp } from "../../src/AppContext";
+import { useSession } from "../../src/SessionContext";
 import { AREAS, TYPE_META } from "../../src/lib/areas";
 import { Icon } from "../../src/icons";
 import { Screen, IconButton, PrimaryButton, SecondaryButton, LinkText, Txt, tap } from "../../src/ui";
@@ -34,7 +35,8 @@ const STARTERS = [
 ];
 
 export default function VaultTab() {
-  const { vault, entitlements } = useApp();
+  const { vault } = useApp();
+  const { entitlements } = useSession();
   const { c, statusBar } = useTheme();
   const s = useStyles(styles);
   const { reduce } = useMotion();

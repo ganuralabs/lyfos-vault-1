@@ -1,14 +1,13 @@
 // Is the signed-in vault able to sync right now?
 //
-// AppContext does not expose a sync state yet. Until it does, this hook (a)
-// honours `syncState` / `syncError` if AppContext ever adds them and (b) falls
-// back to a light reachability probe of the Supabase host while signed in.
+// No sync state is exposed yet, so this hook uses a light reachability probe of
+// the Supabase host while signed in.
 // Local-only vaults (no session) are never offline: there is nothing to sync.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import Constants from "expo-constants";
-import { useApp } from "../../AppContext";
+import { useSession } from "../../SessionContext";
 
 const extra = (Constants?.expoConfig?.extra ?? (Constants as any)?.manifestExtra ?? {}) as any;
 const HOST: string = extra.SUPABASE_URL ?? "";
@@ -28,8 +27,8 @@ async function reachable(): Promise<boolean> {
 }
 
 export function useVaultStatus() {
-  const app = useApp() as any;
-  const signedIn = Boolean(app.session);
+  const { session } = useSession();
+  const signedIn = Boolean(session);
   const [offline, setOffline] = useState(false);
   const alive = useRef(true);
 
@@ -46,11 +45,10 @@ export function useVaultStatus() {
     return () => { alive.current = false; sub.remove(); };
   }, [probe]);
 
-  const ctxState: string | undefined = app.syncState;
-  const syncError = signedIn && (ctxState === "error" || app.syncError === true);
+  // AppContext never exposed a sync state, so only the reachability probe drives this.
   return {
-    offline: signedIn && (ctxState === "offline" || offline),
-    syncError,
-    retry: async () => { await app.retrySync?.(); await probe(); }
+    offline: signedIn && offline,
+    syncError: false,
+    retry: async () => { await probe(); }
   };
 }

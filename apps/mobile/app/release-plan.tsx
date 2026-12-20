@@ -11,7 +11,7 @@ import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
 
 import { Screen, NavBar, Txt, Field, Input, PrimaryButton, Card, StatusPill, tap } from "../src/ui";
-import { useApp } from "../src/AppContext";
+import { useSession } from "../src/SessionContext";
 import {
   listMyKeyHolders, createKeyHolderInvite, requeueKeyHolderInvite, revokeKeyHolder, sendInviteEmail, finalizeReleasePlan
 } from "../src/lib/releasePlan";
@@ -29,7 +29,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export default function ReleasePlanScreen() {
-  const { entitlements, session } = useApp();
+  const { entitlements, session } = useSession();
   const vaultKey = useVaultKey();
   const { statusBar, c } = useTheme();
   const s = useStyles(styles);

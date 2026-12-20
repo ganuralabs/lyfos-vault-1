@@ -4,17 +4,14 @@
 //   - storedRecord: the encrypted vault from SecureStore (if any)
 //   - vaultKey:    raw 32-byte key while unlocked
 //   - vault:       decrypted vault state
-//   - session:     Supabase session (or null)
-//   - subscription + entitlements
+//   (session + entitlements live in SessionContext)
 //
 // Provides actions that the screens compose:
 //   - createVault, unlockWithPassphrase, unlockWithRecovery, lock
 //   - save (re-encrypts, persists locally, fires server push)
-//   - signIn / signOut via auth.ts wrappers
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, AppStateStatus } from "react-native";
-import { Session } from "@supabase/supabase-js";
 
 import {
   createVaultRecord,
@@ -33,19 +30,11 @@ import {
   pushEncryptedRecord, fetchEncryptedRecord, reconcileLocalAndServer
 } from "./lib/vaultSync";
 import { ensureDeviceToken } from "./lib/deviceStore";
-import { registerOrTouchDevice } from "./lib/devices";
-import { getSession, onAuthStateChange, signOut as authSignOut, appendServerAuditEvent, isSupabaseConfigured } from "./lib/auth";
-import { fetchMySubscription } from "./lib/billing";
-import { entitlementsFor } from "./lib/plans";
-import { useEntitlementRefresh } from "./lib/entitlementRefresh";
+import { useSession } from "./SessionContext";
 import { createEmptyVault, appendAuditEvent } from "./lib/balanceSheet";
 import { unlockWithBiometric, biometricUnlockConfigured } from "./lib/biometric";
 
 interface AppContextValue {
-  // Auth
-  session: Session | null;
-  sessionLoaded: boolean;
-  signOut: () => Promise<void>;
   // Vault key accessor (for the release-plan finalize flow)
   getRawVaultKey: () => Uint8Array | null;
 
@@ -60,11 +49,6 @@ interface AppContextValue {
   setAutoLockMs: (ms: number) => Promise<void>;
   biometricEnabled: boolean;
   setBiometricEnabled: (b: boolean) => Promise<void>;
-
-  // Subscription
-  subscription: any | null;
-  entitlements: ReturnType<typeof entitlementsFor>;
-  refreshSubscription: () => Promise<void>;
 
   // Actions
   createVault: (input: { passphrase: string; recoveryPhrase: string; initialVault?: any }) => Promise<void>;
@@ -99,8 +83,7 @@ async function loadVaultRecordWithRetry(): Promise<any | null> {
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [sessionLoaded, setSessionLoaded] = useState(!isSupabaseConfigured());
+  const { session } = useSession();
   const [storedRecord, setStoredRecord] = useState<VaultRecord | null>(null);
   const [localLoaded, setLocalLoaded] = useState(false);
   const [vault, setVault] = useState<any | null>(null);
@@ -108,7 +91,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const isDemoRef = useRef(false);
   const [autoLockMs, setAutoLockMsState] = useState(300_000);
   const [biometricEnabled, setBiometricEnabledState] = useState(false);
-  const [subscription, setSubscription] = useState<any | null>(null);
   const lastActivityRef = useRef(Date.now());
 
   // Boot: load local state
@@ -132,34 +114,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  // Boot: hydrate Supabase session + subscribe
+  // When session arrives: reconcile vault
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
-    let mounted = true;
-    getSession()
-      .then((s) => { if (mounted) { setSession(s); setSessionLoaded(true); } })
-      .catch(() => { if (mounted) setSessionLoaded(true); });
-    const unsub = onAuthStateChange((next) => {
-      if (!mounted) return;
-      setSession(next);
-      setSessionLoaded(true);
-    });
-    return () => { mounted = false; unsub(); };
-  }, []);
-
-  // When session arrives: register device, fetch sub, reconcile vault
-  useEffect(() => {
-    if (!session) { setSubscription(null); return; }
+    if (!session) return;
     let cancelled = false;
     (async () => {
-      try {
-        const token = await ensureDeviceToken();
-        await registerOrTouchDevice({ deviceToken: token });
-      } catch {}
-      try {
-        const sub = await fetchMySubscription();
-        if (!cancelled) setSubscription(sub);
-      } catch {}
       try {
         const { record: serverRecord } = await fetchEncryptedRecord();
         if (cancelled) return;
@@ -343,21 +302,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setBiometricEnabledState(b);
   }, []);
 
-  const refreshSubscription = useCallback(async () => {
-    const fresh = await fetchMySubscription().catch(() => null);
-    setSubscription(fresh);
-  }, []);
-
-  // A purchase or refund on another channel (web, other device, store webhook) shows up here.
-  useEntitlementRefresh(session?.user?.id, refreshSubscription);
-
-  const signOut = useCallback(async () => {
-    await appendServerAuditEvent("sign_out", {}).catch(() => {});
-    await authSignOut();
-    setSession(null);
-    setSubscription(null);
-  }, []);
-
   const deleteLocalVault = useCallback(async () => {
     await clearVaultRecord();
     setStoredRecord(null);
@@ -365,24 +309,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     vaultKeyRef.current = null;
   }, []);
 
-  const entitlements = useMemo(() => entitlementsFor(subscription), [subscription]);
-
   const getRawVaultKey = useCallback(() => vaultKeyRef.current, []);
 
   const value = useMemo<AppContextValue>(() => ({
-    session, sessionLoaded, signOut, getRawVaultKey,
+    getRawVaultKey,
     storedRecord, localLoaded, vault, unlocked: Boolean(vault),
     autoLockMs, setAutoLockMs,
     biometricEnabled, setBiometricEnabled,
-    subscription, entitlements, refreshSubscription,
     createVault, enterDemoVault, unlockWithPassphrase, unlockWithRecovery, unlockWithBiometricIfReady,
     lock, save, deleteLocalVault
   }), [
-    session, sessionLoaded, signOut,
     storedRecord, localLoaded, vault,
     autoLockMs, setAutoLockMs,
     biometricEnabled, setBiometricEnabled,
-    subscription, entitlements, refreshSubscription,
     createVault, enterDemoVault, unlockWithPassphrase, unlockWithRecovery, unlockWithBiometricIfReady,
     lock, save, deleteLocalVault
   ]);

@@ -16,6 +16,7 @@ import { PrivacyCover } from "../src/components/motion/PrivacyCover";
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 import { AppProvider, useApp } from "../src/AppContext";
+import { SessionProvider, useSession } from "../src/SessionContext";
 import { registerForPushNotifications, attachNotificationTapHandler } from "../src/lib/notifications";
 import { isSupabaseConfigured } from "../src/lib/auth";
 import { nextRoute } from "../src/lib/routing";
@@ -30,9 +31,11 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <AppProvider>
-            <Routing />
-          </AppProvider>
+          <SessionProvider>
+            <AppProvider>
+              <Routing />
+            </AppProvider>
+          </SessionProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -40,7 +43,8 @@ export default function RootLayout() {
 }
 
 function Routing() {
-  const { session, sessionLoaded, storedRecord, unlocked, localLoaded } = useApp();
+  const { session, sessionLoaded } = useSession();
+  const { storedRecord, unlocked, localLoaded } = useApp();
   const { c, isDark, statusBar } = useTheme();
   const router = useRouter();
   const segments = useSegments();

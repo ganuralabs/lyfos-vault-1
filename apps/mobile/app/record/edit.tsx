@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { useApp } from "../../src/AppContext";
+import { useSession } from "../../src/SessionContext";
 import { AREAS, areaForType, TYPE_META } from "../../src/lib/areas";
 import { Icon } from "../../src/icons";
 import { Field, Input, Txt, tap, success, thud, warn } from "../../src/ui";
@@ -16,7 +17,8 @@ import { useTheme, useStyles, useMotion, Theme } from "../../src/ThemeContext";
 
 export default function EditRecord() {
   const params = useLocalSearchParams<{ id?: string; type?: string; title?: string }>();
-  const { vault, save, entitlements } = useApp();
+  const { vault, save } = useApp();
+  const { entitlements } = useSession();
   const { c, statusBar } = useTheme();
   const s = useStyles(styles);
   const { reduce } = useMotion();
