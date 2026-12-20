@@ -131,11 +131,13 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
                 <ActivityIndicator color={c.green} size="large" />
                 <Text style={[st.body, { color: c.text3, marginTop: 16 }]}>Checking your page</Text>
               </View>
-            ) : mode === "home" && signedIn === false ? (
+            ) : mode === "home" && signedIn === false && preview !== "home" ? (
               <View style={{ flex: 1 }}>
                 <Txt variant="title1" accessibilityRole="header">Restore your vault</Txt>
                 <Text style={[st.lead, { color: c.text }]}>Sign in first so we can find your vault.</Text>
-                <View style={{ flex: 1, minHeight: 32 }} />
+                <View style={{ flex: 1, minHeight: 16 }} />
+                <View style={{ alignItems: "center" }}><KitIllustration c={c} w={260} glow={isDark} /></View>
+                <View style={{ flex: 1, minHeight: 16 }} />
                 <PrimaryButton label="Sign in" onPress={() => { tap(); router.push("/(auth)/sign-in" as any); }} />
               </View>
             ) : mode === "home" ? (
