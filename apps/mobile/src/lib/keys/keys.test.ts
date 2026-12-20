@@ -144,11 +144,11 @@ test("nominee box: low-order nominee public key refused at seal time", () => {
 });
 
 // ---------- safety code ----------
-test("safety code is symmetric, 6 words, 12 digits, and key-sensitive", () => {
+test("safety code is symmetric, 8 words, 12 digits, and key-sensitive", () => {
   const a = generateIdentityKeyPair().publicKey, b = generateIdentityKeyPair().publicKey, c = generateIdentityKeyPair().publicKey;
   const ab = deriveSafetyCode(a, b), ba = deriveSafetyCode(b, a);
   assert.deepEqual(ab, ba);
-  assert.equal(ab.words.length, 6);
+  assert.equal(ab.words.length, 8);
   assert.match(ab.digits, /^\d{4} \d{4} \d{4}$/);
   assert.ok(ab.words.every((w) => SAFETY_WORDLIST.includes(w)));
   assert.equal(SAFETY_WORDLIST.length, 256);

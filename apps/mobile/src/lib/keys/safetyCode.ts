@@ -19,7 +19,7 @@ export function safetyDigest(pubA: Uint8Array, pubB: Uint8Array): Uint8Array {
 }
 
 export interface SafetyCode {
-  words: string[];   // 6 words, compare out loud
+  words: string[];   // 8 words (64 bits), compare out loud
   digits: string;    // 12 digits, grouped 4-4-4
   qr: string;        // payload for QR scan; carries the full 256-bit digest
 }
@@ -27,9 +27,9 @@ export interface SafetyCode {
 export function deriveSafetyCode(pubA: Uint8Array, pubB: Uint8Array): SafetyCode {
   if (equal(pubA, pubB)) throw new Error("safety code needs two different keys");
   const d = safetyDigest(pubA, pubB);
-  const words = Array.from(d.subarray(0, 6), (b) => WORDS[b]);
+  const words = Array.from(d.subarray(0, 8), (b) => WORDS[b]);
   let n = 0n;
-  for (const b of d.subarray(6, 14)) n = (n << 8n) | BigInt(b);
+  for (const b of d.subarray(8, 16)) n = (n << 8n) | BigInt(b);
   const digits = (n % 1_000_000_000_000n).toString().padStart(12, "0");
   return {
     words,
