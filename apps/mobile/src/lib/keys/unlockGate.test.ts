@@ -36,14 +36,14 @@ test("no-local-key offers recovery at once; red line only on failures", () => {
   assert.equal(showsFailureLine("failed-biometric"), true);
   assert.equal(showsFailureLine(null), false);
 });
-test("Android BiometricPrompt / Keystore names (forward-compatible; the Kotlin has no biometric path yet)", () => {
+test("Android BiometricPrompt / Keystore names", () => {
   for (const m of ["ERROR_USER_CANCELED", "BiometricPrompt error 10: ERROR_USER_CANCELED", "ERROR_NEGATIVE_BUTTON", "ERROR_CANCELED", "Negative button pressed"])
     assert.equal(classifyUnlockError(new Error(m)), "cancelled", m);
   for (const m of ["ERROR_LOCKOUT", "ERROR_LOCKOUT_PERMANENT", "Too many attempts. Try again later.", "Authentication failed", "ERROR_TIMEOUT"])
     assert.equal(classifyUnlockError(new Error(m)), "failed-biometric", m);
   for (const m of ["android.security.keystore.KeyPermanentlyInvalidatedException: Key permanently invalidated", "KeyPermanentlyInvalidatedException"])
     assert.equal(classifyUnlockError(new Error(m)), "no-local-key", m);
-  // Today's Android module rejects with this; it cannot be told apart, so it stays unknown.
+  // iOS-only calls still reject like this on Android (setSynced/getSynced); not classifiable, stays unknown.
   assert.equal(classifyUnlockError(new Error("unsupported: iOS Keychain is iOS-only")), "unknown");
 });
 test("invalidated key offers recovery at once and never counts as a failure line", async () => {

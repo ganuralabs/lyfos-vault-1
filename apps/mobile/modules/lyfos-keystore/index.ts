@@ -1,5 +1,6 @@
 // SPIKE (KEY-DESIGN-v2 section 10). Throwaway probes; not production crypto.
 import { requireOptionalNativeModule } from "expo-modules-core";
+import { readTestBuildFlag } from "./testBuild";
 
 export type DeviceKeyInfo = { hardwareBacked: boolean; strongBox?: boolean; level?: string };
 export type DeviceKey = { publicKey: string; hardwareBacked: boolean; strongBox?: boolean };
@@ -13,6 +14,8 @@ export type RestoreResult =
 export const RESTORE_RP_ID = "lyfos.in";
 
 type Native = {
+  /** Android constant: true only in a LYFOS_TEST_BUILD build (keys without user auth). Absent on iOS. */
+  isTestBuild?: boolean;
   setLocalLocked(key: string, b64: string): Promise<void>;
   getLocalLocked(key: string): Promise<string | null>;
   setSynced(key: string, b64: string): Promise<void>;
@@ -33,6 +36,9 @@ type Native = {
 const native = requireOptionalNativeModule<Native>("LyfosKeystore");
 
 export const hasKeystoreModule = Boolean(native);
+
+/** True only in a build made with LYFOS_TEST_BUILD=1. NOT SAFE FOR RELEASE; the app shows a TEST BUILD label. */
+export const isTestBuild = (): boolean => readTestBuildFlag(native);
 
 function mod(): Native {
   if (!native) throw new Error("LyfosKeystore native module is not in this build");

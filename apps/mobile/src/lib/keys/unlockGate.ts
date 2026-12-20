@@ -14,12 +14,11 @@ export interface EnsureUnlockedDeps {
 
 /**
  * Maps a thrown keystore error to an outcome. Never logs the message.
- * iOS: messages carry "OSStatus <n>". Android: LyfosKeystoreModule.kt has NO biometric path today
- * (getLocalLocked/setLocalLocked reject with "unsupported: iOS Keychain is iOS-only", classified "unknown"),
- * so the Android patterns below are the AndroidX BiometricPrompt / Keystore names a future native
- * unlock must put in the error message or code: ERROR_USER_CANCELED(10), ERROR_NEGATIVE_BUTTON(13),
- * ERROR_CANCELED(5) -> cancelled; ERROR_LOCKOUT(7), ERROR_LOCKOUT_PERMANENT(9), ERROR_TIMEOUT -> failed-biometric;
- * KeyPermanentlyInvalidatedException (biometrics re-enrolled) -> no-local-key (needs the Recovery Page).
+ * iOS: messages carry "OSStatus <n>". Android (LyfosKeystoreModule.kt) rejects with messages that START with
+ * their code: E_BIOMETRIC_CANCELLED: ERROR_USER_CANCELED|ERROR_NEGATIVE_BUTTON|ERROR_CANCELED (...) -> cancelled;
+ * E_BIOMETRIC_LOCKOUT: ERROR_LOCKOUT|ERROR_LOCKOUT_PERMANENT|ERROR_TIMEOUT, E_BIOMETRIC_ERROR -> failed-biometric;
+ * E_KEY_INVALIDATED: KeyPermanentlyInvalidatedException (biometrics re-enrolled) -> no-local-key (Recovery Page);
+ * E_KEYSTORE / E_NO_ACTIVITY -> unknown. Keep the Kotlin message formats and these patterns in step (unlockGate.test.ts).
  */
 export function classifyUnlockError(e: unknown): UnlockOutcome {
   const raw = e instanceof Error ? `${e.name} ${e.message}` : typeof e === "string" ? e : String((e as any)?.message ?? "");
