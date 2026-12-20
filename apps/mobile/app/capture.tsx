@@ -72,7 +72,7 @@ export default function CaptureScreen() {
         ? await saveFromUri(v2Store, readFileBytes, { uri: attachment.uri, title, fileName: attachment.name, mime: guessMime(attachment.name, null, true), kind })
         : await saveBytes(v2Store, { title, fileName: "note.txt", mime: "text/plain", kind, bytes: new TextEncoder().encode(text) });
       setBusy(false);
-      if (!r.ok) { setError(r.message); return; }
+      if (!r.ok) { setError(r.message); if (r.locked) router.push("/unlock-v2" as any); return; }
       success();
       router.replace("/(tabs)/home");
       return;

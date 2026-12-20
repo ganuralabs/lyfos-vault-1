@@ -58,7 +58,10 @@ export default function DocumentsHome() {
       const o = await openV2Document(v2Store, cacheFiles, id);
       if (o.isImage) setOpened(o);
       else { try { await Sharing.shareAsync(o.uri, { mimeType: o.mime }); } finally { o.close(); } }
-    } catch { Alert.alert("Couldn't open", OPEN_FAILED_MESSAGE); }
+    } catch (e) {
+      if ((e as any)?.name === "VaultLockedError") router.push("/unlock-v2" as any);
+      else Alert.alert("Couldn't open", OPEN_FAILED_MESSAGE);
+    }
   }
   const collapse = Math.min(1, Math.max(0, (y - 36) / 40));
   const gap = 14;

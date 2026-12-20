@@ -87,7 +87,7 @@ export default function AddDocument() {
         saveFromUri(v2Store, readFileBytes, { uri: picked.uri, title: title.trim(), fileName: picked.name, mime: guessMime(picked.name, picked.mime, picked.isImage), kind }),
         new Promise((res) => setTimeout(res, 2300))
       ]);
-      if (!r.ok) { setStep("name"); setError(r.message); return; }
+      if (!r.ok) { setStep("name"); setError(r.message); if (r.locked) router.push("/unlock-v2" as any); return; }
       setPhase("open"); success();
       setTimeout(() => router.replace("/(tabs)/home"), 2600);
       return;
