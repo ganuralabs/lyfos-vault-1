@@ -162,7 +162,7 @@ export default function AddDocument() {
             </>
           ) : (
             <>
-              <Txt variant="title1" style={{ marginTop: 6 }} accessibilityRole="header">Name It</Txt>
+              <Txt variant="title1" style={{ marginTop: 6 }} accessibilityRole="header">Name it</Txt>
               <View style={[st.preview, { backgroundColor: c.surface, borderColor: c.hairline }]}>
                 {picked?.isImage ? <Image source={{ uri: picked.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Icon name="documents" size={40} color={c.text3} />}
               </View>
@@ -177,11 +177,15 @@ export default function AddDocument() {
                 </View>
                 <View style={[st.sw, { backgroundColor: share ? c.green : c.bgDeep }]}><View style={[st.knob, share && { alignSelf: "flex-end" }]} /></View>
               </Pressable>
-              {error ? <Text style={[st.err, { color: c.redInk }]}>{error}</Text> : null}
-              <PrimaryButton label="Seal It" icon="lock" onPress={seal} disabled={!title.trim()} style={{ marginTop: 28 }} />
             </>
           )}
         </ScrollView>
+        {step === "name" ? (
+          <View style={[st.footer, { paddingHorizontal: gutter, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: c.bg, borderTopColor: c.hairline }]}>
+            {error ? <Text style={[st.err, { color: c.redInk, marginTop: 0, marginBottom: 10 }]}>{error}</Text> : null}
+            <PrimaryButton label="Seal it" icon="lock" onPress={seal} disabled={!title.trim()} />
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
       {picking ? (
         <View style={[StyleSheet.absoluteFill, st.picking, { backgroundColor: c.bg }]} accessibilityLiveRegion="polite" accessibilityLabel="Opening">
@@ -219,7 +223,8 @@ const st = StyleSheet.create({
   picking: { alignItems: "center", justifyContent: "center" },
   note: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 28 },
   err: { fontSize: 14, marginTop: 16 },
-  preview: { height: 200, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, marginTop: 20, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  footer: { paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  preview: { height: 200, maxHeight: 240, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, marginTop: 20, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   name: { fontSize: 22, fontWeight: "600", letterSpacing: 0.35, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 14, marginTop: 20 },
   kinds: { flexDirection: "row", gap: 8, marginTop: 20, flexWrap: "wrap" },
   kind: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
