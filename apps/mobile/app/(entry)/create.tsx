@@ -14,7 +14,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 
 import { useApp } from "../../src/AppContext";
 import { generateRecoveryPhrase } from "../../src/lib/vaultRecord";
-import { LockSeal } from "../../src/components/Seal";
+import { Seal } from "../../src/components/Seal";
 import { keysV2Enabled } from "../../src/lib/featureFlags";
 import { createVaultOnSignup, markKitConfirmed, wipeLocalKeys } from "../../src/lib/keys/keyService";
 import { createKit, hasServerKit } from "../../src/lib/keys/kitStore";
@@ -200,7 +200,7 @@ export default function CreateVaultScreen() {
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 24, flexGrow: 1 }}>
             {step === 0 && (
               <View key="s0" style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingTop: 20 }}>
-                <Reveal><LockSeal phase="idle" size={150} /></Reveal>
+                <Reveal><Seal state="idle" size={168} scheme="dark" /></Reveal>
                 <Reveal delay={120}><Text maxFontSizeMultiplier={FONT_CAP} style={[s.title, { textAlign: "center", marginTop: 40 }]}>{"Everything your\u00A0family will one\u00A0day\u00A0need."}</Text></Reveal>
                 <Reveal delay={220}>
                   <Text maxFontSizeMultiplier={FONT_CAP} style={[s.sub, { textAlign: "center" }]}>
@@ -339,7 +339,7 @@ export default function CreateVaultScreen() {
       </KeyboardAvoidingView>
       {seal ? (
         <Animated.View entering={FadeIn.duration(380)} style={s.ceremony}>
-          <LockSeal phase={seal} size={208} />
+          <Seal state={seal === "open" ? "sealed" : "loading"} size={168} scheme="dark" />
           <Animated.Text maxFontSizeMultiplier={FONT_CAP} key={seal} entering={FadeIn.duration(300)} style={s.ceremonyTitle}>
             {seal === "open" ? "Sealed." : "Sealing your vault"}
           </Animated.Text>

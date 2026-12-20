@@ -1,7 +1,8 @@
 // Shared pieces of the "Trusted people" screens: the page frame, a load-on-focus hook, the status pill,
 // the four safety words, a quiet text action. Everything reads the theme; nothing here knows about the network.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Seal, Spinner } from "../Seal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { BlurView } from "expo-blur";
@@ -70,7 +71,7 @@ export function Loading({ label }: { label: string }) {
   const { c } = useTheme();
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 48 }} accessible accessibilityLabel={label} accessibilityLiveRegion="polite">
-      <ActivityIndicator color={c.green} size="large" />
+      <Seal state="loading" size={56} />
     </View>
   );
 }
@@ -84,7 +85,7 @@ export function TextAction({ label, onPress, tone = "default", disabled, busy, a
   return (
     <Pressable onPress={() => { tap(); onPress(); }} disabled={disabled || busy} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       style={({ pressed }) => [st.action, { alignSelf: align === "center" ? "center" : "flex-start", marginLeft: align === "center" ? 0 : -12, opacity: pressed ? 0.5 : disabled ? 0.4 : 1 }]}>
-      {busy ? <ActivityIndicator color={color} /> : <Text maxFontSizeMultiplier={1.3} style={[st.actionText, { color }]}>{label}</Text>}
+      {busy ? <Spinner color={color} /> : <Text maxFontSizeMultiplier={1.3} style={[st.actionText, { color }]}>{label}</Text>}
     </Pressable>
   );
 }

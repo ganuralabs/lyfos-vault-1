@@ -2,7 +2,8 @@
 // see the yearly check, remove them. The words come from the owner's own keys plus the keys the person
 // registered, so a match means nothing was swapped on the way.
 import React, { useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, StyleSheet, Switch, Text, View } from "react-native";
+import { Spinner } from "../../src/components/Seal";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { Icon } from "../../src/icons";
@@ -198,7 +199,7 @@ export default function PersonDetail() {
                     {isShared ? (
                       <Text maxFontSizeMultiplier={1.4} style={[st.sharedText, { color: c.greenInk }]} accessibilityLabel={`${d.title} is shared with ${first}`}>Shared</Text>
                     ) : docBusy === d.docId ? (
-                      <ActivityIndicator color={c.green} accessibilityLabel="Sharing" />
+                      <Spinner label="Sharing" />
                     ) : (
                       <Switch value={false} disabled={docBusy !== null || stage === "recheck"} onValueChange={(on) => { if (on) { thud(); toggle(d); } }}
                         trackColor={{ true: c.green, false: c.track }} ios_backgroundColor={c.track} accessibilityLabel={`Share ${d.title} with ${first}`} />

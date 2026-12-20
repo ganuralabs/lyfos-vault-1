@@ -3,7 +3,8 @@
 // copy names the route; the button is pinned to the thumb.
 
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, View, useWindowDimensions } from "react-native";
+import { View, useWindowDimensions } from "react-native";
+import { Spinner } from "./components/Seal";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router, usePathname } from "expo-router";
@@ -99,7 +100,7 @@ export default function RecoveryWebHandoff() {
             accessibilityState={{ busy }}
             style={{ backgroundColor: c.nightText, minHeight: 54, borderRadius: 9999, paddingHorizontal: 24, paddingVertical: 14, alignItems: "center", justifyContent: "center" }}
           >
-            {busy ? <ActivityIndicator color={c.night} /> : (
+            {busy ? <Spinner color={c.night} /> : (
               <View style={{ flexDirection: "row", alignItems: "center" }}>
                 <Txt variant="callout" maxFontSizeMultiplier={1.6} style={{ color: c.night, fontWeight: "600", letterSpacing: -0.3 }}>Continue on Lyfos web</Txt>
                 <Icon name="arrowUp" size={18} color={c.night} style={{ marginLeft: 8, transform: [{ rotate: "45deg" }] }} />

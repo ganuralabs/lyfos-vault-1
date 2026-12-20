@@ -199,9 +199,3 @@ export function LyfosGlyph({ size = 40, color: colorProp, open }: { size?: numbe
     </Animated.View>
   );
 }
-
-/** Temporary alias for unmigrated screens (removed with the retire step). */
-export function LockSeal({ phase, size = 168 }: { phase: "idle" | "working" | "open" | "error"; size?: number }) {
-  const state: SealState = phase === "working" ? "loading" : phase === "open" ? "sealed" : phase;
-  return <Seal state={state} size={size} scheme="dark" />;
-}

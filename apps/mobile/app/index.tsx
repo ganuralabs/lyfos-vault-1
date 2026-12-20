@@ -4,7 +4,8 @@
 // URL always matches a screen instead of showing "Unmatched Route".
 
 import React from "react";
-import { View, ActivityIndicator } from "react-native";
+import { View } from "react-native";
+import { Spinner } from "../src/components/Seal";
 import { Eyebrow } from "../src/ui";
 import { useColors } from "../src/ThemeContext";
 
@@ -13,7 +14,7 @@ export default function Index() {
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, gap: 18 }}>
       <Eyebrow>Lyfos</Eyebrow>
-      <ActivityIndicator color={colors.text3} />
+      <Spinner />
     </View>
   );
 }

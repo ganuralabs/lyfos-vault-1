@@ -11,7 +11,7 @@ import { router } from "expo-router";
 
 import { useApp } from "../../src/AppContext";
 import { biometricUnlockConfigured } from "../../src/lib/biometric";
-import { LockSeal } from "../../src/components/Seal";
+import { Seal } from "../../src/components/Seal";
 import { Icon } from "../../src/icons";
 import { success, warn, tap } from "../../src/ui";
 import { colors, fonts, type } from "../../src/theme";
@@ -84,7 +84,7 @@ export default function UnlockScreen() {
           </View>
 
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <LockSeal phase={phase} size={kb ? 112 : 236} />
+            <Seal state={phase === "working" ? "loading" : phase === "open" ? "restored" : phase === "error" ? "error" : "idle"} size={kb ? 96 : 168} scheme="dark" />
             <Text style={[st.title, kb && { fontSize: 30, lineHeight: 34, marginTop: 18 }]} maxFontSizeMultiplier={1.2}>
               {phase === "open" ? "Welcome Back" : phase === "working" ? "Opening Your Vault" : kb ? "Your Vault Is Sealed" : "Your Vault\nIs Sealed"}
             </Text>

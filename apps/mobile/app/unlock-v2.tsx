@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 
-import { KitIllustration } from "../src/components/KitIllustration";
+import { Seal } from "../src/components/Seal";
 import { PrimaryButton, Txt, tap, success, warn, useReducedMotion } from "../src/ui";
 import { gutterFor } from "../src/theme";
 import { useTheme } from "../src/ThemeContext";
@@ -65,7 +65,7 @@ export default function UnlockV2Screen() {
         <Txt variant="title1" accessibilityRole="header">Unlock Lyfos</Txt>
         <Text style={[st.lead, { color: c.text }]}>Use Face ID or your passcode to open your vault.</Text>
         <View style={{ flex: 1, minHeight: 16 }} />
-        <View style={{ alignItems: "center" }}><KitIllustration c={c} w={260} glow={isDark} /></View>
+        <View style={{ alignItems: "center" }}><Seal state="idle" size={112} /></View>
         <View style={{ flex: 1, minHeight: 16 }} />
         <View accessibilityLiveRegion="polite" style={st.errBox}>
           {failed ? <Text style={[st.err, { color: c.red }]}>That didn't work. Try again.</Text> : null}

@@ -7,7 +7,7 @@
 import React, { useCallback, useState } from "react";
 import {
   Pressable, PressableProps, Text, TextInput, TextProps, View, ViewStyle, TextStyle,
-  StyleSheet, ActivityIndicator, Switch
+  StyleSheet, Switch
 } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
@@ -15,6 +15,7 @@ import { router, useFocusEffect } from "expo-router";
 import { radii, type, fontCaps, motion, layout, AreaState } from "./theme";
 import { useTheme, useStyles, easings, Theme } from "./ThemeContext";
 import { Icon, IconName } from "./icons";
+import { Spinner } from "./components/Seal";
 
 // Dynamic Type: let text grow with the user's setting, but cap it so fixed
 // chrome (tab bar, chips, buttons) doesn't break. Callers can override.
@@ -147,11 +148,8 @@ export function Press({ children, style, pressedStyle, scaleTo = motion.pressSca
 /** 2 pt accent outline, offset 2 (inset for rows inside a clipped group). */
 export const focusRing = (color: string, inset = false): ViewStyle => ({ outlineWidth: 2, outlineColor: color, outlineOffset: inset ? -2 : 2, outlineStyle: "solid" });
 
-/** One loading indicator for every busy state. (Swaps to the sealing ring when `Seal` lands.) */
-export function Spinner({ color, size = 24 }: { color?: string; size?: number }) {
-  const { c } = useTheme();
-  return <ActivityIndicator color={color ?? c.text2} size={size > 24 ? "large" : "small"} />;
-}
+/** One loading indicator for every busy state: the ring, comet running. */
+export { Spinner };
 
 // ── Buttons ───────────────────────────────────────────────────────
 

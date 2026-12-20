@@ -2,7 +2,7 @@
 // closes around it. Calm, final, a little ceremonial.
 
 import React, { useEffect, useState } from "react";
-import { View, Text, Pressable, Image, ScrollView, ActivityIndicator, TextInput, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
+import { View, Text, Pressable, Image, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
@@ -18,7 +18,7 @@ import { Icon, IconName } from "../src/icons";
 import { Txt, PrimaryButton, tap, thud, success } from "../src/ui";
 import { fonts, gutterFor } from "../src/theme";
 import { useTheme } from "../src/ThemeContext";
-import { LockSeal } from "../src/components/Seal";
+import { Seal, Spinner } from "../src/components/Seal";
 import { Glass } from "../src/components/Glass";
 import { AreaChips } from "../src/components/vault/AreaChips";
 import { DOC_AREA_CHOICES } from "../src/lib/areas";
@@ -123,7 +123,7 @@ export default function AddDocument() {
       <View style={[st.fill, { backgroundColor: c.night, alignItems: "center", justifyContent: "center" }]}>
         <StatusBar style="light" />
         <View>
-          <LockSeal phase={phase} size={228} />
+          <Seal state={phase === "open" ? "sealed" : "loading"} size={112} scheme="dark" />
           {picked?.isImage ? <Image source={{ uri: picked.uri }} style={st.sealThumb} /> : null}
         </View>
         <Text style={[st.sealTitle, { color: c.nightText }]}>{phase === "open" ? "Sealed." : "Sealing…"}</Text>
@@ -189,7 +189,7 @@ export default function AddDocument() {
       </KeyboardAvoidingView>
       {picking ? (
         <View style={[StyleSheet.absoluteFill, st.picking, { backgroundColor: c.bg }]} accessibilityLiveRegion="polite" accessibilityLabel="Opening">
-          <ActivityIndicator color={c.text3} />
+          <Spinner size={56} />
           <Txt variant="footnote" style={{ color: c.text3, marginTop: 14 }}>Opening…</Txt>
         </View>
       ) : null}

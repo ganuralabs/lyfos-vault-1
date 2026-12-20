@@ -3,7 +3,7 @@
 // Props come from route params in the real flow; the preview route generates a demo phrase.
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions, ActivityIndicator, Animated, Easing } from "react-native";
+import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions, Animated } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
@@ -16,7 +16,7 @@ import { useTheme } from "../src/ThemeContext";
 import { generateRecoveryPhrase, pickChallengeIndexes } from "../src/lib/keys/recoveryKit";
 import { randomInt } from "../src/lib/keys/bytes";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
-import { KitIllustration as Illustration } from "../src/components/KitIllustration";
+import { Seal } from "../src/components/Seal";
 import { QRCode } from "../src/components/QRCode";
 import { makeKitPdf, shareKitPdf } from "../src/lib/keys/kitPdf";
 import { useSecureScreen } from "../src/lib/useSecureScreen";
@@ -45,7 +45,6 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
   const [step, setStep] = useState<Step>(preview === "selected" ? "check" : preview === "preparing" ? "save" : "intro");
   const [picked, setPicked] = useState<(string | null)[]>([null, null, null]);
   const introIn = useRef(new Animated.Value(0)).current;
-  const seal = useRef(new Animated.Value(0.6)).current;
   const [checked, setChecked] = useState(false);
   const [q, setQ] = useState(0);
   const reduced = useReducedMotion();
@@ -58,13 +57,10 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
   }, [step, q, reduced, fade]);
   useEffect(() => {
     if (step !== "intro" && step !== "done") return;
-    if (reduced) { introIn.setValue(1); seal.setValue(1); return; }
-    introIn.setValue(0); seal.setValue(0.6);
+    if (reduced) { introIn.setValue(1); return; }
+    introIn.setValue(0);
     Animated.timing(introIn, { toValue: 1, duration: 420, useNativeDriver: true }).start();
-    if (step === "done") {
-      Animated.sequence([Animated.delay(260), Animated.timing(seal, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start();
-    }
-  }, [step, reduced, introIn, seal]);
+  }, [step, reduced, introIn]);
   useEffect(() => { if (preview === "selected") setPicked([words[asked[0]], null, null]); }, [preview, words, asked]);
   function doShake() {
     if (reduced) return;
@@ -111,7 +107,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
         {step === "intro" && (
           <View style={{ flex: 1 }}>
             <View style={{ flex: 1, minHeight: 16 }} />
-            <Animated.View style={{ alignItems: "center", opacity: introIn, transform: [{ translateY: introIn.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }, { scale: introIn.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}><Illustration c={c} w={300} glow={isDark} /></Animated.View>
+            <Animated.View style={{ alignItems: "center", opacity: introIn, transform: [{ translateY: introIn.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }, { scale: introIn.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}><Seal state="idle" size={112} /></Animated.View>
             <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Your recovery page</Txt>
             <Text style={[st.lead, { color: c.text }]}>If you lose this phone, this page is how you open your vault on a new one. Lyfos can't open it for you. That is what keeps it private.</Text>
             <Text style={[st.body, { color: c.text3 }]}>Print it and keep it with your will and property papers.</Text>
@@ -217,8 +213,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
           <View style={{ flex: 1 }}>
             <View style={{ flex: 0.8, minHeight: 16 }} />
             <View style={{ alignItems: "center" }}>
-              <Animated.View style={{ opacity: introIn }}><Illustration c={c} w={280} glow={isDark} /></Animated.View>
-              <Animated.View style={[st.seal, { backgroundColor: c.green, borderColor: c.bg, opacity: seal.interpolate({ inputRange: [0.6, 1], outputRange: [0, 1] }), transform: [{ scale: seal }] }]}><Icon name="check" size={26} color={c.onInk} /></Animated.View>
+              <Seal state="sealed" size={112} />
             </View>
             <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Page saved</Txt>
             <Text style={[st.lead, { color: c.text }]}>Your vault can come back on any phone.</Text>
@@ -230,7 +225,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
       </ScrollView>
       {sensitive && covered ? (
         <BlurView intensity={90} tint={statusBar === "light" ? "dark" : "light"} style={StyleSheet.absoluteFill} pointerEvents="none">
-          <View style={st.coverCenter}><ActivityIndicator animating={false} /><Icon name="lock" size={28} color={c.text3} /></View>
+          <View style={st.coverCenter}><Icon name="lock" size={28} color={c.text3} /></View>
         </BlurView>
       ) : null}
     </View>
@@ -240,7 +235,6 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
 const st = StyleSheet.create({
   dots: { flexDirection: "row", gap: 6, marginBottom: 20 },
   dot: { height: 4, flex: 1, borderRadius: 2 },
-  seal: { position: "absolute", right: 38, bottom: 8, width: 52, height: 52, borderRadius: 26, borderWidth: 3, alignItems: "center", justifyContent: "center" },
   badge: { width: 72, height: 72, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   lead: { fontSize: 18, lineHeight: 26, fontWeight: "500", marginTop: 12 },
   body: { fontSize: 17, lineHeight: 24, marginTop: 12 },
