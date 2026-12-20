@@ -337,8 +337,10 @@ export function Chip({ label, selected, onPress, icon, style }: { label: string;
 }
 
 /** List row, 56 pt minimum. Icon sits bare in a 24 pt box, 12 pt gap to the label. */
-export function Row({ icon, iconTint, title, subtitle, value, onPress, chevron = true, trailing, destructive }: {
+export function Row({ icon, iconTint, title, subtitle, value, onPress, chevron = true, trailing, destructive, wrap }: {
   icon?: IconName; iconTint?: string; title: string; subtitle?: string; value?: string; onPress?: () => void; chevron?: boolean; trailing?: React.ReactNode; destructive?: boolean;
+  /** Let the title and subtitle wrap instead of truncating (long copy, large text sizes). */
+  wrap?: boolean;
 }) {
   const s = useStyles(uiStyles);
   const { c } = useTheme();
@@ -346,8 +348,8 @@ export function Row({ icon, iconTint, title, subtitle, value, onPress, chevron =
     <View style={s.rowItem}>
       {icon ? <View style={s.rowIcon}><Icon name={icon} size={24} color={destructive ? c.danger : iconTint ?? c.text2} /></View> : null}
       <View style={{ flex: 1 }}>
-        <Text maxFontSizeMultiplier={fontCaps.body} style={[s.rowTitle, destructive && { color: c.danger }]} numberOfLines={1}>{title}</Text>
-        {subtitle ? <Text maxFontSizeMultiplier={fontCaps.body} style={s.rowSub} numberOfLines={2}>{subtitle}</Text> : null}
+        <Text maxFontSizeMultiplier={fontCaps.body} style={[s.rowTitle, destructive && { color: c.danger }]} numberOfLines={wrap ? undefined : 1}>{title}</Text>
+        {subtitle ? <Text maxFontSizeMultiplier={fontCaps.body} style={s.rowSub} numberOfLines={wrap ? undefined : 2}>{subtitle}</Text> : null}
       </View>
       {value ? <Text maxFontSizeMultiplier={fontCaps.body} style={s.rowValue} numberOfLines={1}>{value}</Text> : null}
       {trailing}
@@ -362,10 +364,10 @@ export function Row({ icon, iconTint, title, subtitle, value, onPress, chevron =
   );
 }
 
-export function ToggleRow({ title, subtitle, value, onValueChange, icon, iconTint }: { title: string; subtitle?: string; value: boolean; onValueChange: (v: boolean) => void; icon?: IconName; iconTint?: string }) {
+export function ToggleRow({ title, subtitle, value, onValueChange, icon, iconTint, wrap }: { wrap?: boolean; title: string; subtitle?: string; value: boolean; onValueChange: (v: boolean) => void; icon?: IconName; iconTint?: string }) {
   const { c } = useTheme();
   return (
-    <Row icon={icon} iconTint={iconTint} title={title} subtitle={subtitle} chevron={false}
+    <Row icon={icon} iconTint={iconTint} title={title} subtitle={subtitle} chevron={false} wrap={wrap}
       trailing={<Switch value={value} onValueChange={(v) => { thud(); onValueChange(v); }} trackColor={{ true: c.accent, false: c.track }} thumbColor="#FFFFFF" ios_backgroundColor={c.track} />} />
   );
 }

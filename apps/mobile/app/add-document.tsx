@@ -182,7 +182,7 @@ export default function AddDocument() {
               <Txt variant="captionMedium" accessibilityRole="header" style={{ marginBottom: 8 }}>{add.areaLabel}</Txt>
               <AreaGrid value={area} onChange={setArea} />
               <Group style={{ marginTop: 24 }}>
-                <ToggleRow title={add.shareTitle} subtitle={add.shareSub} value={share} onValueChange={setShare} />
+                <ToggleRow title={add.shareTitle} subtitle={add.shareSub} wrap value={share} onValueChange={setShare} />
               </Group>
             </>
           )}
