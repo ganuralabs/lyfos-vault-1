@@ -3,19 +3,22 @@
 // gone (app restarted) it cannot be shown again: key service has no way to make a fresh
 // kit yet, so we say so plainly instead of showing a made-up phrase.
 import React, { useState } from "react";
-import { View, Text } from "react-native";
+import { View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RecoveryKitScreen from "./recovery-kit";
 import { peekKitPhrase, clearKitPhrase, holdKitPhrase, holdRotation, takeRotation } from "../src/lib/keys/kitSession";
 import { markKitConfirmed, rotateKit } from "../src/lib/keys/keyService";
 import { rotateKitUpload } from "../src/lib/keys/kitStore";
-import { PrimaryButton } from "../src/ui";
+import { Button, Txt } from "../src/ui";
 import { useTheme } from "../src/ThemeContext";
+import { gutterFor } from "../src/theme";
 
 export default function KitGate() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const gutter = gutterFor(width);
   const [phrase, setPhrase] = useState<string | null>(() => peekKitPhrase());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -47,7 +50,7 @@ export default function KitGate() {
             if (r !== "rotated") {
               clearKitPhrase(); setPhrase(null);
               setErr(r === "conflict"
-                ? "Your Recovery Page changed on another phone. Nothing was replaced. Please try again."
+                ? "Your recovery page changed on another phone. Nothing was replaced. Please try again."
                 : "We couldn't save your new page. Your old page still works. Please try again when you're online.");
               return;
             }
@@ -60,17 +63,16 @@ export default function KitGate() {
     );
   }
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingHorizontal: 28, paddingTop: insets.top + 48, paddingBottom: insets.bottom + 16 }}>
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingHorizontal: gutter, paddingTop: insets.top + 48, paddingBottom: insets.bottom + 16 }}>
       <View style={{ flex: 1, justifyContent: "center" }}>
-        <Text style={{ fontSize: 28, fontWeight: "700", color: c.text, letterSpacing: -0.5 }}>Your Recovery Page isn't confirmed yet.</Text>
-        <Text style={{ fontSize: 16, lineHeight: 23, color: c.text2, marginTop: 12 }}>
+        <Txt variant="heading" accessibilityRole="header">Your recovery page isn't confirmed yet</Txt>
+        <Txt variant="body" style={{ color: c.text2, marginTop: 12 }}>
           For your safety, Lyfos shows the 24 words only once. They are no longer on this phone, so this page can't be reopened here. You can make a new one. The old page will stop working.
-        </Text>
-        {err ? <Text style={{ fontSize: 16, lineHeight: 23, color: c.red, marginTop: 12 }} accessibilityLiveRegion="polite">{err}</Text> : null}
+        </Txt>
+        {err ? <Txt variant="body" style={{ color: c.danger, marginTop: 12 }} accessibilityLiveRegion="polite">{err}</Txt> : null}
       </View>
-      <PrimaryButton label="Make a new Recovery Page" busy={busy} onPress={makeNew} />
-      <View style={{ height: 12 }} />
-      <PrimaryButton label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} />
+      <Button label="Make a new recovery page" busy={busy} onPress={makeNew} />
+      <Button variant="text" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={{ alignSelf: "center", marginTop: 4 }} />
     </View>
   );
 }
