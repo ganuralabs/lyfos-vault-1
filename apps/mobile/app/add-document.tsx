@@ -1,8 +1,8 @@
 // Add a document. Three ways in, a name, then the signature moment: the seal
 // closes around it. Calm, final, a little ceremonial.
 
-import React, { useEffect, useState } from "react";
-import { View, Text, Pressable, Image, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
+import React, { useRef, useState } from "react";
+import { View, Text, Pressable, Image, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
@@ -15,19 +15,19 @@ import { canSaveFirstDocument } from "../src/lib/keys/firstSaveGate";
 import { guessMime, saveFromUri } from "../src/lib/keys/docGlue";
 import { v2Store, readFileBytes } from "../src/lib/keys/docNative";
 import { Icon, IconName } from "../src/icons";
-import { Txt, PrimaryButton, tap, thud, success } from "../src/ui";
-import { fonts, gutterFor } from "../src/theme";
+import { Button, Field, Group, Input, Press, ToggleRow, Txt, tap, thud } from "../src/ui";
+import { fontCaps, gutterFor, layout, radii, type } from "../src/theme";
+import { add } from "../src/lib/screenCopy";
 import { useTheme } from "../src/ThemeContext";
 import { Seal, Spinner } from "../src/components/Seal";
-import { Glass } from "../src/components/Glass";
-import { AreaChips } from "../src/components/vault/AreaChips";
+import { AreaGrid } from "../src/components/vault/AreaGrid";
 import { DOC_AREA_CHOICES } from "../src/lib/areas";
 
 type Picked = { uri: string; name: string; isImage: boolean; mime?: string };
 
 export default function AddDocument() {
   const { save, vault } = useApp();
-  const { c, statusBar } = useTheme();
+  const { c, statusBar, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const gutter = gutterFor(width);
@@ -36,13 +36,17 @@ export default function AddDocument() {
   const [title, setTitle] = useState("");
   const [area, setArea] = useState("other");
   const kind = DOC_AREA_CHOICES.find((a) => a.id === area)?.kind ?? "important_document"; // legacy kind, derived from the area
-  const [share, setShare] = useState(true);
+  // Sharing with trusted people is off until the person turns it on.
+  const [share, setShare] = useState(false);
   const [phase, setPhase] = useState<"working" | "open">("working");
   const [error, setError] = useState("");
   // True from tapping a source until its picker returns. The picker can take a moment to appear; this keeps our
   // own themed screen calm (never a bare white frame) and ignores a second tap.
   const [picking, setPicking] = useState(false);
   const first = vault?.releaseSettings?.mainNominee?.split(" ")[0] as string | undefined;
+  const [gating, setGating] = useState(false);
+  const handedOff = useRef(false);
+  const goHome = () => { if (handedOff.current) return; handedOff.current = true; setTimeout(() => router.replace("/(tabs)/home"), 600); };
 
   const done = (p: Picked | null) => {
     if (!p) return;
@@ -85,18 +89,22 @@ export default function AddDocument() {
   }
 
   async function seal() {
-    if (!picked || !title.trim()) return;
-    if (keysV2Enabled() && !(await canSaveFirstDocument()).allowed) { router.push("/kit-gate"); return; }
+    if (!picked || !title.trim() || gating) return;
+    if (keysV2Enabled()) {
+      setGating(true);
+      const gate = await canSaveFirstDocument();
+      setGating(false);
+      if (!gate.allowed) { router.push("/kit-gate"); return; }
+    }
     thud(); setStep("seal"); setPhase("working");
     if (keysV2Enabled()) {
       // v2: encrypt on the phone and store through docStore. Queued rows sync later and count as saved.
       const [r] = await Promise.all([
         saveFromUri(v2Store, readFileBytes, { uri: picked.uri, title: title.trim(), fileName: picked.name, mime: guessMime(picked.name, picked.mime, picked.isImage), kind, area }),
-        new Promise((res) => setTimeout(res, 2300))
+        new Promise((res) => setTimeout(res, 1200))
       ]);
       if (!r.ok) { setStep("name"); setError(r.message); if (r.locked) router.push("/unlock-v2" as any); return; }
-      setPhase("open"); success();
-      setTimeout(() => router.replace("/(tabs)/home"), 2600);
+      setPhase("open"); // the ring plays its sealing sequence (and the success haptic), then hands off to home
       return;
     }
     const now = new Date().toISOString();
@@ -109,10 +117,9 @@ export default function AddDocument() {
     try {
       await Promise.all([
         save((v) => ({ ...v, items: [record, ...(v.items ?? [])] }), `Added document: ${record.title}`),
-        new Promise((r) => setTimeout(r, 2300))
+        new Promise((r) => setTimeout(r, 1200))
       ]);
-      setPhase("open"); success();
-      setTimeout(() => router.replace("/(tabs)/home"), 2600);
+      setPhase("open");
     } catch {
       setStep("name"); setError("Couldn't save that. Try again.");
     }
@@ -120,119 +127,108 @@ export default function AddDocument() {
 
   if (step === "seal") {
     return (
-      <View style={[st.fill, { backgroundColor: c.night, alignItems: "center", justifyContent: "center" }]}>
-        <StatusBar style="light" />
-        <View>
-          <Seal state={phase === "open" ? "sealed" : "loading"} size={112} scheme="dark" />
-          {picked?.isImage ? <Image source={{ uri: picked.uri }} style={st.sealThumb} /> : null}
-        </View>
-        <Text style={[st.sealTitle, { color: c.nightText }]}>{phase === "open" ? "Sealed." : "Sealing…"}</Text>
-        <Text style={[st.sealSub, { color: c.nightText2 }]}>
+      <View style={[st.fill, { backgroundColor: c.bg, alignItems: "center", justifyContent: "center", paddingHorizontal: gutter }]}>
+        <StatusBar style={statusBar} />
+        <Seal state={phase === "open" ? "sealed" : "loading"} size={112} onDone={phase === "open" ? goHome : undefined} />
+        <Txt variant="title" style={{ marginTop: 32, textAlign: "center" }} accessibilityRole="header" accessibilityLiveRegion="polite">{phase === "open" ? add.sealed : add.sealing}</Txt>
+        <Txt variant="body" style={{ color: c.text2, marginTop: 8, textAlign: "center", maxWidth: 300 }}>
           {phase === "open" ? `Only you${share && first ? ` and ${first}, when the time comes,` : ""} can open it.` : "Locking it on this phone."}
-        </Text>
+        </Txt>
       </View>
     );
   }
+
+  const inkSub = isDark ? "rgba(11,11,10,0.70)" : "rgba(244,243,240,0.70)";
 
   return (
     <View style={[st.fill, { backgroundColor: c.bg }]}>
       <StatusBar style={statusBar} />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={st.fill}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: gutter, paddingBottom: insets.bottom + 24 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: gutter, paddingBottom: layout.fabScrollPad }}>
           <View style={st.bar}>
-            <Pressable hitSlop={12} onPress={() => (step === "name" ? setStep("choose") : router.back())} accessibilityRole="button" accessibilityLabel={step === "name" ? "Back" : "Close"} style={st.barBtn}>
-              <Icon name={step === "name" ? "chevronLeft" : "close"} size={22} color={c.text} />
+            <Pressable hitSlop={8} onPress={() => (step === "name" ? setStep("choose") : router.back())} accessibilityRole="button" accessibilityLabel={step === "name" ? "Back" : "Close"} style={st.barBtn}>
+              <Icon name={step === "name" ? "chevronLeft" : "close"} size={24} color={c.text} />
             </Pressable>
           </View>
 
           {step === "choose" ? (
             <>
-              <Txt variant="title1" style={{ marginTop: 6 }} accessibilityRole="header">Add Document</Txt>
-              <Txt variant="body" style={{ color: c.text2, marginTop: 2, fontSize: 15 }}>Choose how to bring it in.</Txt>
-              <View style={{ gap: 12, marginTop: 36 }}>
-                <Way icon="documents" title="Scan with Camera" sub="The clearest way for paper" onPress={camera} big />
-                <Way icon="sparkle" title="Choose a Photo" sub="From your library" onPress={photo} />
-                <Way icon="cloud" title="Choose a File" sub="PDF or image from Files" onPress={file} />
+              <Txt variant="title" style={{ marginTop: 8 }} accessibilityRole="header">{add.title}</Txt>
+              <Txt variant="body" style={{ color: c.text2, marginTop: 4 }}>{add.chooseSub}</Txt>
+              <View style={{ gap: 12, marginTop: 32 }}>
+                <Way icon="camera" title={add.camera} sub={add.cameraSub} onPress={camera} ink inkSub={inkSub} />
+                <Way icon="image" title={add.photo} sub={add.photoSub} onPress={photo} />
+                <Way icon="documents" title={add.file} sub={add.fileSub} onPress={file} />
               </View>
-              {error ? <Text style={[st.err, { color: c.redInk }]} accessibilityLiveRegion="polite">{error}</Text> : null}
+              {error ? <Txt variant="caption" style={{ color: c.danger, marginTop: 16 }} accessibilityLiveRegion="polite">{error}</Txt> : null}
               <View style={st.note}>
-                <Icon name="lock" size={14} color={c.text3} />
-                <Txt variant="footnote" style={{ color: c.text3, flex: 1 }}>It is locked on this phone before it goes anywhere.</Txt>
+                <Icon name="lock" size={16} color={c.text3} />
+                <Txt variant="caption" style={{ flex: 1, marginLeft: 8 }}>It is locked on this phone before it goes anywhere.</Txt>
               </View>
             </>
           ) : (
             <>
-              <Txt variant="title1" style={{ marginTop: 6 }} accessibilityRole="header">Name it</Txt>
+              <Txt variant="title" style={{ marginTop: 8 }} accessibilityRole="header">{add.nameTitle}</Txt>
               <View style={[st.preview, { backgroundColor: c.surface, borderColor: c.hairline }]}>
                 {picked?.isImage ? <Image source={{ uri: picked.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Icon name="documents" size={40} color={c.text3} />}
               </View>
-              <TextInput value={title} onChangeText={setTitle} placeholder="Document name" placeholderTextColor={c.placeholder} autoFocus={false}
-                style={[st.name, { color: c.text, borderColor: c.hairline }]} returnKeyType="done" accessibilityLabel="Document name" />
-              <View style={st.kinds}><AreaChips value={area} onChange={setArea} /></View>
-              <Pressable onPress={() => { tap(); setShare((s) => !s); }} accessibilityRole="switch" accessibilityState={{ checked: share }}
-                style={[st.shareRow, { backgroundColor: c.surface, borderColor: c.hairline }]}>
-                <View style={{ flex: 1 }}>
-                  <Txt variant="body" style={{ fontWeight: "600", color: c.text }}>{first ? `Goes to ${first}` : "Goes to your nominee"}</Txt>
-                  <Txt variant="footnote" style={{ color: c.text2, marginTop: 2 }}>If something happens to you.</Txt>
-                </View>
-                <View style={[st.sw, { backgroundColor: share ? c.green : c.bgDeep }]}><View style={[st.knob, share && { alignSelf: "flex-end" }]} /></View>
-              </Pressable>
+              {picked ? <Txt variant="caption" numberOfLines={1} style={{ marginTop: 8 }}>{picked.name}</Txt> : null}
+              <View style={{ marginTop: 24 }}>
+                <Field label={add.nameLabel}>
+                  <Input value={title} onChangeText={setTitle} placeholder={add.namePlaceholder} returnKeyType="done" accessibilityLabel={add.namePlaceholder} />
+                </Field>
+              </View>
+              <Txt variant="captionMedium" accessibilityRole="header" style={{ marginBottom: 8 }}>{add.areaLabel}</Txt>
+              <AreaGrid value={area} onChange={setArea} />
+              <Group style={{ marginTop: 24 }}>
+                <ToggleRow title={add.shareTitle} subtitle={add.shareSub} value={share} onValueChange={setShare} />
+              </Group>
             </>
           )}
         </ScrollView>
         {step === "name" ? (
-          <View style={[st.footer, { paddingHorizontal: gutter, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: c.bg, borderTopColor: c.hairline }]}>
-            {error ? <Text style={[st.err, { color: c.redInk, marginTop: 0, marginBottom: 10 }]}>{error}</Text> : null}
-            <PrimaryButton label="Seal it" icon="lock" onPress={seal} disabled={!title.trim()} />
+          <View style={[st.footer, { paddingHorizontal: gutter, paddingBottom: insets.bottom + layout.bottomInset, backgroundColor: c.bg, borderTopColor: c.hairline }]}>
+            {error ? <Txt variant="caption" style={{ color: c.danger, marginBottom: 8 }} accessibilityLiveRegion="polite">{error}</Txt> : null}
+            <Button variant="seal" label={add.seal} icon="lock" busy={gating} onPress={seal} disabled={!title.trim()} />
           </View>
         ) : null}
       </KeyboardAvoidingView>
       {picking ? (
-        <View style={[StyleSheet.absoluteFill, st.picking, { backgroundColor: c.bg }]} accessibilityLiveRegion="polite" accessibilityLabel="Opening">
+        <View style={[StyleSheet.absoluteFill, st.picking, { backgroundColor: c.bg }]} accessibilityLiveRegion="polite" accessibilityLabel={add.opening}>
           <Spinner size={56} />
-          <Txt variant="footnote" style={{ color: c.text3, marginTop: 14 }}>Opening…</Txt>
+          <Txt variant="caption" style={{ marginTop: 16 }}>{add.opening}</Txt>
         </View>
       ) : null}
     </View>
   );
 }
 
-function Way({ icon, title, sub, onPress, big }: { icon: IconName; title: string; sub: string; onPress: () => void; big?: boolean }) {
+/** One way in. The first (camera) is the ink card: ink fill with onInk text, legible in both schemes. */
+function Way({ icon, title, sub, onPress, ink, inkSub }: { icon: IconName; title: string; sub: string; onPress: () => void; ink?: boolean; inkSub?: string }) {
   const { c } = useTheme();
+  const fg = ink ? c.onInk : c.text;
+  const fg2 = ink ? inkSub! : c.text3;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`}
-      style={({ pressed }) => [st.way, { backgroundColor: big ? c.inkBtn : c.surface, borderColor: c.hairline, minHeight: big ? 108 : 76 }, pressed && { transform: [{ scale: 0.98 }] }]}>
-      <View style={[st.wayIcon, { backgroundColor: big ? "rgba(255,255,255,0.12)" : c.bgDeep }]}><Icon name={icon} size={24} color={big ? c.onInk : c.text} /></View>
-      <View style={{ flex: 1 }}>
-        <Text style={[st.wayT, { color: big ? c.onInk : c.text, fontSize: big ? 20 : 17 }]}>{title}</Text>
-        <Text style={[st.wayS, { color: big ? "rgba(255,255,255,0.6)" : c.text2 }]}>{sub}</Text>
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`}
+      pressedStyle={ink ? undefined : { backgroundColor: c.raised }}
+      style={[st.way, ink ? { backgroundColor: c.ink } : { backgroundColor: c.surface, borderColor: c.hairline, borderWidth: StyleSheet.hairlineWidth }, { minHeight: ink ? 96 : 76 }]}>
+      <Icon name={icon} size={24} color={ink ? c.onInk : c.text2} />
+      <View style={{ flex: 1, marginLeft: 16 }}>
+        <Text maxFontSizeMultiplier={fontCaps.body} style={[type.bodyMedium, { color: fg }]}>{title}</Text>
+        <Text maxFontSizeMultiplier={fontCaps.body} style={[type.caption, { color: fg2, marginTop: 2 }]}>{sub}</Text>
       </View>
-      <Icon name="chevronRight" size={18} color={big ? "rgba(255,255,255,0.5)" : c.textFaint} />
-    </Pressable>
+      <Icon name="chevronRight" size={20} color={ink ? inkSub! : c.faint} />
+    </Press>
   );
 }
 
 const st = StyleSheet.create({
   fill: { flex: 1 },
-  bar: { height: 48, justifyContent: "center" },
+  bar: { height: layout.header, justifyContent: "center" },
   barBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -10 },
-  way: { flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 22, borderWidth: 0, paddingHorizontal: 18 },
-  wayIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  wayT: { fontWeight: "600", letterSpacing: -0.4 },
-  wayS: { fontSize: 14, marginTop: 2 },
+  way: { flexDirection: "row", alignItems: "center", borderRadius: radii.card, paddingHorizontal: 20 },
   picking: { alignItems: "center", justifyContent: "center" },
-  note: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 28 },
-  err: { fontSize: 14, marginTop: 16 },
+  note: { flexDirection: "row", alignItems: "center", marginTop: 32 },
   footer: { paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  preview: { height: 200, maxHeight: 240, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, marginTop: 20, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  name: { fontSize: 22, fontWeight: "600", letterSpacing: 0.35, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 14, marginTop: 20 },
-  kinds: { flexDirection: "row", gap: 8, marginTop: 20, flexWrap: "wrap" },
-  kind: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  kindT: { fontSize: 15, fontWeight: "500" },
-  shareRow: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 16, marginTop: 24, minHeight: 68 },
-  sw: { width: 52, height: 32, borderRadius: 16, padding: 3, justifyContent: "center" },
-  knob: { width: 26, height: 26, borderRadius: 13, backgroundColor: "#fff" },
-  sealThumb: { position: "absolute", left: 114 - 22, top: 114 - 22 + 0, width: 0, height: 0 },
-  sealTitle: { fontSize: 34, fontWeight: "700", letterSpacing: 0.37, marginTop: 40 },
-  sealSub: { fontSize: 17, marginTop: 10, textAlign: "center", maxWidth: 290, lineHeight: 22, letterSpacing: -0.4 }
+  preview: { height: 200, borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, marginTop: 24, overflow: "hidden", alignItems: "center", justifyContent: "center" }
 });

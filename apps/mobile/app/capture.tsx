@@ -3,13 +3,13 @@
 // v1: a photo is kept as an attachment, the text is what gets read.
 
 import React, { useState } from "react";
-import { ScrollView, View, Pressable, Alert, useWindowDimensions } from "react-native";
+import { ScrollView, View, Pressable, Alert, StyleSheet, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 
-import { Screen, NavBar, Txt, Input, PrimaryButton, StatusPill, success, tap } from "../src/ui";
+import { Screen, NavBar, Txt, Input, Button, StatusPill, success, tap } from "../src/ui";
 import { Icon } from "../src/icons";
 import { useApp } from "../src/AppContext";
 import { useSession } from "../src/SessionContext";
@@ -20,7 +20,7 @@ import { v2Store, readFileBytes } from "../src/lib/keys/docNative";
 import { analyzeMessyInput } from "../src/lib/extract";
 import { areaForType, TYPE_META } from "../src/lib/areas";
 import { AreaMark } from "../src/components/vault/AreaMark";
-import { AreaChips } from "../src/components/vault/AreaChips";
+import { AreaGrid } from "../src/components/vault/AreaGrid";
 import { DOC_AREA_CHOICES } from "../src/lib/areas";
 import { gutterFor } from "../src/theme";
 import { useTheme } from "../src/ThemeContext";
@@ -114,8 +114,8 @@ export default function CaptureScreen() {
       <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1 }}>
         <NavBar />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 96 }} showsVerticalScrollIndicator={false}>
-          <Txt variant="title1" accessibilityRole="header">Drop in the mess.</Txt>
-          <Txt variant="italic" style={{ marginTop: 8, color: c.text2 }}>
+          <Txt variant="title" accessibilityRole="header">Drop in the mess</Txt>
+          <Txt variant="body" style={{ marginTop: 4, color: c.text2 }}>
             Paste a note or attach a photo. We propose a draft; you decide what becomes a record.
           </Txt>
 
@@ -132,27 +132,27 @@ export default function CaptureScreen() {
 
           <Pressable onPress={pickAttachment} accessibilityRole="button" accessibilityLabel={attachment ? `Photo attached: ${attachment.name}. Choose another.` : "Attach a photo"}
             style={({ pressed }) => [{ minHeight: 44, flexDirection: "row", alignItems: "center", marginTop: 8 }, pressed && { opacity: 0.5 }]}>
-            <Icon name={attachment ? "check" : "plus"} size={17} color={attachment ? c.greenInk : c.text2} />
-            <Txt variant="callout" numberOfLines={1} style={{ marginLeft: 8, color: attachment ? c.greenInk : c.text2, flexShrink: 1 }}>
+            <Icon name={attachment ? "check" : "plus"} size={20} color={attachment ? c.accent : c.text2} />
+            <Txt variant="body" numberOfLines={1} style={{ marginLeft: 8, color: attachment ? c.accent : c.text2, flexShrink: 1 }}>
               {attachment ? `Attached · ${attachment.name}` : "Attach a photo"}
             </Txt>
           </Pressable>
 
           <View style={{ marginTop: 16 }}>
-            <PrimaryButton onPress={structure} disabled={!text.trim()} label="Structure this" />
+            <Button onPress={structure} disabled={!text.trim()} label="Structure this" />
           </View>
 
           {draft && meta && area ? (
             <View style={{ marginTop: 40 }} accessibilityLiveRegion="polite">
-              <View style={{ height: 0.5, backgroundColor: c.hairline, marginBottom: 24 }} />
+              <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.hairline, marginBottom: 24 }} />
               <View style={{ flexDirection: "row", alignItems: "center" }}>
                 <AreaMark areaId={area.id} size={28} />
-                <Txt variant="caption" style={{ marginLeft: 10, flexShrink: 1 }}>{area.label} · {meta.label}</Txt>
+                <Txt variant="caption" style={{ marginLeft: 12, flexShrink: 1 }}>{area.label} · {meta.label}</Txt>
               </View>
               {keysV2Enabled() ? (
-                <View style={{ marginTop: 16 }}><AreaChips value={areaPick ?? area.id} onChange={setAreaPick} /></View>
+                <View style={{ marginTop: 16 }}><AreaGrid value={areaPick ?? area.id} onChange={setAreaPick} /></View>
               ) : null}
-              <Txt variant="title2" style={{ marginTop: 14 }}>{draft.title}</Txt>
+              <Txt variant="heading" style={{ marginTop: 16 }}>{draft.title}</Txt>
               <View style={{ marginTop: 10 }}>
                 <StatusPill label={draft.emergencyEligible ? "Shared on release" : "Private"} tone={draft.emergencyEligible ? "green" : "neutral"} />
               </View>
@@ -166,22 +166,22 @@ export default function CaptureScreen() {
                 ))}
               </View>
               {!found ? (
-                <Txt variant="footnote" style={{ color: c.text3, marginTop: 12 }}>
+                <Txt variant="caption" style={{ marginTop: 12 }}>
                   We couldn't pick out an identifier, so your note will be saved as written. You can edit it afterwards.
                 </Txt>
               ) : null}
 
               <View style={{ marginTop: 24 }}>
-                <PrimaryButton onPress={saveDraft} busy={busy} label="Save as protected record" />
+                <Button onPress={saveDraft} busy={busy} label="Save as protected record" />
               </View>
-              <Txt variant="footnote" style={{ marginTop: 10, textAlign: "center", color: c.text3 }}>
+              <Txt variant="caption" style={{ marginTop: 12, textAlign: "center" }}>
                 Lyfos never saves anything without your confirmation.
               </Txt>
             </View>
           ) : null}
 
           {error ? (
-            <Txt variant="callout" accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: c.redInk, fontSize: 14, lineHeight: 20, marginTop: 20 }}>{error}</Txt>
+            <Txt variant="caption" accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: c.danger, marginTop: 20 }}>{error}</Txt>
           ) : null}
         </ScrollView>
       </SafeAreaView>
@@ -192,9 +192,9 @@ export default function CaptureScreen() {
 function DraftRow({ label, value, dim }: { label: string; value: string; dim?: boolean }) {
   const { c } = useTheme();
   return (
-    <View style={{ minHeight: 52, paddingVertical: 10, borderBottomWidth: 0.5, borderBottomColor: c.hairline, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-      <Txt variant="label" style={{ color: c.text3, flexShrink: 1, marginRight: 12 }}>{label}</Txt>
-      <Txt variant="callout" style={{ flexShrink: 1, textAlign: "right", color: dim ? c.text3 : c.text, fontVariant: ["tabular-nums"] }}>{value}</Txt>
+    <View style={{ minHeight: 52, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.hairline, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <Txt variant="caption" style={{ flexShrink: 1, marginRight: 12 }}>{label}</Txt>
+      <Txt variant="body" style={{ flexShrink: 1, textAlign: "right", color: dim ? c.text3 : c.text, fontVariant: ["tabular-nums"] }}>{value}</Txt>
     </View>
   );
 }

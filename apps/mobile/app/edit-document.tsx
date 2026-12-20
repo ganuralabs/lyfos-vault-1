@@ -1,8 +1,8 @@
 // Edit details of a v2 document: rename and/or move to another area. Saved as a new version
-// (the file itself is unchanged; old versions stay). Same look as the Name It step of Add Document.
+// (the file itself is unchanged; old versions stay). Same look as the Name this document step of Add document.
 
 import React, { useEffect, useState } from "react";
-import { Alert, View, Text, Pressable, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
+import { Alert, View, Pressable, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
@@ -10,10 +10,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { listV2Items, renameFromUi } from "../src/lib/keys/docGlue";
 import { v2Store } from "../src/lib/keys/docNative";
 import { Icon } from "../src/icons";
-import { Txt, PrimaryButton, success } from "../src/ui";
-import { gutterFor } from "../src/theme";
+import { Button, Field, Input, Txt, success } from "../src/ui";
+import { gutterFor, layout } from "../src/theme";
+import { add } from "../src/lib/screenCopy";
 import { useTheme } from "../src/ThemeContext";
-import { AreaChips } from "../src/components/vault/AreaChips";
+import { AreaGrid } from "../src/components/vault/AreaGrid";
 import { startBackgroundRename } from "../src/lib/keys/renameOverlay";
 import { normalizeArea } from "../src/lib/keys/docAreas";
 
@@ -72,23 +73,27 @@ export default function EditDocument() {
     <View style={[st.fill, { backgroundColor: c.bg }]}>
       <StatusBar style={statusBar} />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={st.fill}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: gutter, paddingBottom: insets.bottom + 24 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: gutter, paddingBottom: insets.bottom + layout.bottomInset + 24 }}>
           <View style={st.bar}>
-            <Pressable hitSlop={12} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" style={st.barBtn}>
-              <Icon name="close" size={22} color={c.text} />
+            <Pressable hitSlop={8} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" style={st.barBtn}>
+              <Icon name="close" size={24} color={c.text} />
             </Pressable>
           </View>
-          <Txt variant="title1" style={{ marginTop: 6 }} accessibilityRole="header">Edit Details</Txt>
+          <Txt variant="title" style={{ marginTop: 8 }} accessibilityRole="header">{add.edit}</Txt>
           {missing ? (
             <Txt variant="body" style={{ color: c.text2, marginTop: 16 }} accessibilityLiveRegion="polite">We couldn't find that document.</Txt>
           ) : ready ? (
             <>
-              <TextInput value={title} onChangeText={setTitle} placeholder="Document name" placeholderTextColor={c.placeholder}
-                style={[st.name, { color: c.text, borderColor: c.hairline }]} returnKeyType="done" accessibilityLabel="Document name" />
-              <View style={st.kinds}><AreaChips value={area} onChange={setArea} /></View>
-              <Txt variant="footnote" style={{ color: c.text3, marginTop: 20 }}>The file stays the same. Earlier versions are kept.</Txt>
-              {error ? <Text style={[st.err, { color: c.redInk }]} accessibilityLiveRegion="polite">{error}</Text> : null}
-              <PrimaryButton label={busy ? "Saving…" : "Save"} onPress={save} disabled={busy || !changed || !title.trim()} style={{ marginTop: 28 }} />
+              <View style={{ marginTop: 24 }}>
+                <Field label={add.nameLabel}>
+                  <Input value={title} onChangeText={setTitle} placeholder={add.namePlaceholder} returnKeyType="done" accessibilityLabel={add.namePlaceholder} />
+                </Field>
+              </View>
+              <Txt variant="captionMedium" accessibilityRole="header" style={{ marginBottom: 8 }}>{add.areaLabel}</Txt>
+              <AreaGrid value={area} onChange={setArea} />
+              <Txt variant="caption" style={{ marginTop: 20 }}>The file stays the same. Earlier versions are kept.</Txt>
+              {error ? <Txt variant="caption" style={{ color: c.danger, marginTop: 16 }} accessibilityLiveRegion="polite">{error}</Txt> : null}
+              <Button label="Save" busy={busy} onPress={save} disabled={busy || !changed || !title.trim()} style={{ marginTop: 32 }} />
             </>
           ) : null}
         </ScrollView>
@@ -99,9 +104,6 @@ export default function EditDocument() {
 
 const st = StyleSheet.create({
   fill: { flex: 1 },
-  bar: { height: 48, justifyContent: "center" },
-  barBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -10 },
-  name: { fontSize: 22, fontWeight: "600", letterSpacing: 0.35, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 14, marginTop: 20 },
-  kinds: { flexDirection: "row", gap: 8, marginTop: 20, flexWrap: "wrap" },
-  err: { fontSize: 14, marginTop: 16 },
+  bar: { height: layout.header, justifyContent: "center" },
+  barBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -10 }
 });
