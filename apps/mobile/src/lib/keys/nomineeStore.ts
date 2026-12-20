@@ -524,3 +524,6 @@ export async function wipeNomineeData(): Promise<void> {
   await d.storage.removeItem(PINS);
   await d.storage.removeItem(PENDING_BOXES);
 }
+
+// Read access for nomineeShares.ts (the people screens). Exports only; behaviour is unchanged.
+export { deps as nomineeDeps, withKeys as withNomineeKeys, resolveOwnerPub as resolveNomineeOwnerPub };
