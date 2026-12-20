@@ -34,7 +34,7 @@ export default function AreaScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const gutter = gutterFor(width);
-  const pillPad = usePillScrollPad();
+  const { pad: pillPad, onZone: onPillZone } = usePillScrollPad();
   const v2 = keysV2Enabled();
   const area = areaById(id);
 
@@ -123,7 +123,7 @@ export default function AreaScreen() {
       </ScrollView>
 
       {viewer}
-      <AddPill onPress={add} />
+      <AddPill onPress={add} onZone={onPillZone} />
     </Screen>
   );
 }

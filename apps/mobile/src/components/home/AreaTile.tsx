@@ -3,7 +3,7 @@
 // hairline border and invites the first document. Min height 112, radius 20.
 
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { Icon } from "../../icons";
 import { Press } from "../../ui";
@@ -27,8 +27,10 @@ export function SegmentGlyph({ index, filled, size = 16 }: { index: number; fill
   );
 }
 
-export function AreaTile({ areaId, count, onPress }: { areaId: string; count: number; onPress: () => void }) {
+export function AreaTile({ areaId, count, onPress, compact }: { areaId: string; count: number; onPress: () => void; compact?: boolean }) {
   const { c } = useTheme();
+  // Read the live text scale so a Dynamic Type change re-lays out the tile without a relaunch.
+  const { fontScale } = useWindowDimensions();
   const s = useStyles(styles);
   const index = Math.max(0, AREAS.findIndex((a) => a.id === areaId));
   const area = AREAS[index];
@@ -38,12 +40,12 @@ export function AreaTile({ areaId, count, onPress }: { areaId: string; count: nu
     <Press onPress={onPress} accessibilityRole="button"
       accessibilityLabel={empty ? `${area.label}. Empty. Add the first document.` : `${area.label}. ${caption}.`}
       pressedStyle={{ backgroundColor: c.raised }}
-      style={[s.tile, empty ? s.tileEmpty : s.tileFilled]}>
+      style={[s.tile, empty ? s.tileEmpty : s.tileFilled, { minHeight: Math.round((compact ? 96 : 112) * Math.min(Math.max(fontScale, 1), 1.5)) }]}>
       <View style={s.top}>
         <Icon name={area.icon} size={24} color={empty ? c.text3 : c.text2} />
         <SegmentGlyph index={index} filled={!empty} />
       </View>
-      <View>
+      <View key={fontScale}>
         <Text maxFontSizeMultiplier={fontCaps.body} style={[s.name, { color: empty ? c.text2 : c.text }]}>{area.label}</Text>
         <Text maxFontSizeMultiplier={fontCaps.caption} style={s.caption}>{caption}</Text>
       </View>

@@ -47,7 +47,7 @@ export default function VaultHome() {
   const { c, statusBar } = useTheme();
   const reduced = useReducedMotion();
   const gutter = gutterFor(width);
-  const pillPad = usePillScrollPad();
+  const { pad: pillPad, onZone: onPillZone } = usePillScrollPad();
   const v2 = keysV2Enabled();
 
   // keys-v2 (flag): count one more reminder per home open; flush anything queued while offline.
@@ -135,7 +135,7 @@ export default function VaultHome() {
                 <View key={r} style={{ flexDirection: "row", gap: TILE_GAP }}>
                   {pair.map((id, k) => (
                     <Reveal key={id} delay={reduced ? 0 : (r * 2 + k) * motion.duration.stagger} style={{ width: tileW }}>
-                      <AreaTile areaId={id} count={counts[id] ?? 0} onPress={() => ((counts[id] ?? 0) > 0 ? router.push(`/area/${id}` as any) : addIn(id))} />
+                      <AreaTile areaId={id} count={counts[id] ?? 0} compact={allItems.length === 0} onPress={() => ((counts[id] ?? 0) > 0 ? router.push(`/area/${id}` as any) : addIn(id))} />
                     </Reveal>
                   ))}
                 </View>
@@ -162,7 +162,7 @@ export default function VaultHome() {
 
       {viewer}
 
-      <AddPill onPress={() => router.push("/add-document")} />
+      <AddPill onPress={() => router.push("/add-document")} onZone={onPillZone} />
     </Screen>
   );
 }
