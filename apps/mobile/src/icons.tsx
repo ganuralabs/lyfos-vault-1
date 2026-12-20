@@ -11,7 +11,7 @@ export type IconName =
   | "chevronLeft" | "chevronRight" | "chevronDown" | "close" | "check" | "copy" | "eye" | "eyeOff"
   | "faceid" | "key" | "identity" | "money" | "access" | "insurance" | "documents" | "emergency"
   | "shield" | "person" | "bell" | "trash" | "edit" | "sparkle" | "arrowUp" | "arrowRight" | "arrowDown" | "cloud" | "device" | "info"
-  | "bank" | "card" | "pin" | "mail" | "password";
+  | "bank" | "card" | "pin" | "mail" | "password" | "property" | "medical" | "vehicle";
 
 const SF: Partial<Record<IconName, string>> = {
   home: "house", vault: "lock.rectangle.stack", lock: "lock.fill", unlock: "lock.open.fill", plus: "plus", close: "xmark",
@@ -20,7 +20,7 @@ const SF: Partial<Record<IconName, string>> = {
   check: "checkmark", copy: "doc.on.doc", shield: "checkmark.shield.fill", trash: "trash", edit: "pencil", cloud: "icloud",
   arrowRight: "arrow.right", arrowUp: "arrow.up", arrowDown: "arrow.down", identity: "person.text.rectangle", bank: "building.columns",
   card: "creditcard", insurance: "umbrella", info: "info.circle", mail: "envelope", bell: "bell", sparkle: "photo",
-  search: "magnifyingglass", emergency: "exclamationmark.circle", money: "banknote", access: "lock.shield", password: "key", pin: "number.square", device: "iphone", wealth: "chart.line.uptrend.xyaxis", circle: "person.3"
+  search: "magnifyingglass", emergency: "exclamationmark.circle", money: "banknote", access: "lock.shield", password: "key", pin: "number.square", device: "iphone", wealth: "chart.line.uptrend.xyaxis", circle: "person.3", property: "building.2", medical: "cross.case", vehicle: "car"
 };
 
 export function Icon({ name, size = 22, color = "#17150F", style, strokeWidth = 1.6 }: { name: IconName; size?: number; color?: string; style?: ViewStyle; strokeWidth?: number }) {
@@ -39,6 +39,9 @@ export function Icon({ name, size = 22, color = "#17150F", style, strokeWidth = 
       case "pin": return <><Circle cx="7.5" cy="8" r="1" {...p} /><Circle cx="12" cy="8" r="1" {...p} /><Circle cx="16.5" cy="8" r="1" {...p} /><Circle cx="7.5" cy="12.5" r="1" {...p} /><Circle cx="12" cy="12.5" r="1" {...p} /><Circle cx="16.5" cy="12.5" r="1" {...p} /><Circle cx="12" cy="17" r="1" {...p} /></>;
       case "mail": return <><Rect x="3.5" y="5.5" width="17" height="13" rx="2.6" {...p} /><Path d="m4.5 7.5 7.5 5.5 7.5-5.5" {...p} /></>;
       case "password": return <><Rect x="3" y="8" width="18" height="8" rx="2.6" {...p} /><Path d="M7.5 12h.01M11 12h.01M14.5 12h.01" {...p} strokeWidth={2.4} /><Path d="M18 10.5v3" {...p} /></>;
+      case "property": return <><Path d="M4 20.5h16M6 20.5V8.5l6-4 6 4v12" {...p} /><Path d="M10 20.5v-5h4v5M9.5 11.5h.01M14.5 11.5h.01" {...p} /></>;
+      case "medical": return <><Rect x="3.5" y="7.5" width="17" height="12" rx="2.6" {...p} /><Path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M12 11v5M9.5 13.5h5" {...p} /></>;
+      case "vehicle": return <><Path d="M5 16.5v-4l1.6-4.2A1.6 1.6 0 0 1 8.1 7.2h7.8a1.6 1.6 0 0 1 1.5 1.1L19 12.5v4" {...p} /><Path d="M3.8 12.5h16.4v4H3.8zM7 16.5v2M17 16.5v2M7.5 14.5h.01M16.5 14.5h.01" {...p} /></>;
       case "plus": return <Path d="M12 5v14M5 12h14" {...p} />;
       case "search": return <><Circle cx="11" cy="11" r="6.5" {...p} /><Path d="m16 16 4 4" {...p} /></>;
       case "settings": return <><Circle cx="12" cy="12" r="3" {...p} /><Path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6" {...p} /></>;

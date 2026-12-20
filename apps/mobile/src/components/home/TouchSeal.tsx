@@ -92,7 +92,7 @@ export function TouchSeal({ areas, percent, size = 260, empty = false, loading =
   const aPct = useAnimatedStyle(() => ({ opacity: 1 - sel.value }));
   const aArea = useAnimatedStyle(() => ({ opacity: sel.value }));
 
-  const summary = loading ? "Loading your vault" : empty ? "Your vault is empty. Six areas to fill." : `${percent} percent protected`;
+  const summary = loading ? "Loading your vault" : empty ? "Your vault is empty. Eight areas to fill." : `${percent} percent protected`;
 
   const stateLine = (a: RingArea) => {
     if (a.count === 0) return { text: "Nothing saved yet", color: c.text2 };
@@ -124,7 +124,7 @@ export function TouchSeal({ areas, percent, size = 260, empty = false, loading =
                 <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: fonts.serifLight, fontSize: size * 0.1, lineHeight: size * 0.13, color: c.text3, marginTop: size * 0.035, marginLeft: 2 }}>%</Text>
               </View>
             )}
-            <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1.1, color: c.text3, marginTop: 2 }}>{empty ? "SIX AREAS" : "PROTECTED"}</Text>
+            <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1.1, color: c.text3, marginTop: 2 }}>{empty ? "EIGHT AREAS" : "PROTECTED"}</Text>
           </Animated.View>
           <Animated.View style={[{ position: "absolute", alignItems: "center", width: size * 0.56 }, aArea]}>
             {shownArea ? (

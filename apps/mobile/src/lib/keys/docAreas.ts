@@ -1,12 +1,16 @@
 // The fixed list of life areas a document can be filed under. The area lives only inside the encrypted
 // envelope header and sealed meta, never in a server column. Ids match AREAS in ../areas.ts.
-export const DOC_AREA_IDS = ["identity", "money", "access", "insurance", "property", "instructions", "other"] as const;
+export const DOC_AREA_IDS = ["identity", "property", "money", "insurance", "medical", "vehicle", "emergency", "other"] as const;
 export type DocAreaId = (typeof DOC_AREA_IDS)[number];
 export const DEFAULT_DOC_AREA: DocAreaId = "other";
 
-/** Anything missing or unknown (old documents, tampered meta) reads as "other". */
+const LEGACY_AREAS: Record<string, DocAreaId> = { access: "other", instructions: "emergency" };
+
+/** Legacy ids map forward; anything missing or unknown (old documents, tampered meta) reads as "other". */
 export function normalizeArea(a: unknown): DocAreaId {
-  return typeof a === "string" && (DOC_AREA_IDS as readonly string[]).includes(a) ? (a as DocAreaId) : DEFAULT_DOC_AREA;
+  if (typeof a !== "string") return DEFAULT_DOC_AREA;
+  if ((DOC_AREA_IDS as readonly string[]).includes(a)) return a as DocAreaId;
+  return LEGACY_AREAS[a] ?? DEFAULT_DOC_AREA;
 }
 
 /** Case-insensitive title search over decrypted list items. Empty query returns everything. */

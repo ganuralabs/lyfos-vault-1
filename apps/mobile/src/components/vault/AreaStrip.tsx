@@ -70,7 +70,7 @@ export function AreaStrip({ counts, selected, onSelect, pulse }: {
 const st = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between" },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 },
-  cell: { width: 44, minHeight: 52, alignItems: "center", justifyContent: "center" },
+  cell: { flex: 1, maxWidth: 44, minHeight: 52, alignItems: "center", justifyContent: "center" },
   cellLabel: { width: "33%", minHeight: 72, paddingVertical: 6 },
   caption: { minHeight: 32, alignItems: "center", justifyContent: "center", marginTop: 4 }
 });

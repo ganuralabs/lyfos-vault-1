@@ -17,29 +17,37 @@ export interface Area {
 
 export const AREAS: Area[] = [
   { id: "identity", label: "Identity", icon: "identity", types: ["identity_document"],
-    promise: "IDs, certificates, legal proof",
-    description: "The proof of who you are and where official identity documents can be found.",
-    suggested: ["Passport", "Aadhaar / national ID", "Birth or marriage certificate"] },
-  { id: "money", label: "Money", icon: "money", types: ["bank_account", "card"],
+    promise: "Aadhaar, PAN, passport",
+    description: "The proof of who you are: Aadhaar, PAN, passport and other official identity documents.",
+    suggested: ["Aadhaar", "PAN card", "Passport"] },
+  { id: "property", label: "Property", icon: "property", types: ["important_document"],
+    promise: "Deeds, papers, ownership",
+    description: "The papers behind the places and assets you own: deeds, agreements, lockers.",
+    suggested: ["Home papers", "Locker inventory", "Investment folio documents"] },
+  { id: "money", label: "Money & Bank", icon: "money", types: ["bank_account", "card"],
     promise: "Accounts, cards, balances, obligations",
     description: "The accounts, cards, balances, and obligations your nominee must understand first.",
     suggested: ["Primary bank account", "Credit cards", "Loan or EMI account"] },
-  { id: "access", label: "Access", icon: "key", types: ["password", "pin", "email_account"],
-    promise: "Passwords, PINs, recovery routes",
-    description: "The digital access routes that make recovery possible without panic.",
-    suggested: ["Primary email", "Apple / Google account", "Phone and device PINs"] },
   { id: "insurance", label: "Insurance", icon: "insurance", types: ["insurance_policy"],
     promise: "Policies, claims, nominee evidence",
     description: "The claimable protection your family should be able to activate cleanly.",
     suggested: ["Term insurance", "Health policy", "Vehicle or property cover"] },
-  { id: "property", label: "Documents", icon: "documents", types: ["important_document"],
-    promise: "Assets, papers, locations",
-    description: "The documents and instructions behind physical assets, lockers, and ownership.",
-    suggested: ["Home papers", "Locker inventory", "Investment folio documents"] },
-  { id: "instructions", label: "Emergency", icon: "emergency", types: ["emergency_instruction"],
+  { id: "medical", label: "Medical", icon: "medical", types: [],
+    promise: "Records, prescriptions, reports",
+    description: "Health records, prescriptions and reports your family may need in a hurry.",
+    suggested: ["Medical history", "Prescriptions", "Vaccination records"] },
+  { id: "vehicle", label: "Vehicle", icon: "vehicle", types: [],
+    promise: "RC, licence, insurance papers",
+    description: "Registration, licence and papers for the vehicles you own.",
+    suggested: ["Registration certificate", "Driving licence", "Vehicle insurance"] },
+  { id: "emergency", label: "Emergency", icon: "emergency", types: ["emergency_instruction"],
     promise: "What your family must do first",
     description: "The human sequence: who to call, what not to touch, and the first decisions to avoid.",
-    suggested: ["First 72 hours", "People to call", "Do-not-sell instructions"] }
+    suggested: ["First 72 hours", "People to call", "Do-not-sell instructions"] },
+  { id: "other", label: "Other", icon: "documents", types: ["password", "pin", "email_account"],
+    promise: "Everything else that matters",
+    description: "Anything that does not fit elsewhere, including passwords, PINs and recovery routes.",
+    suggested: ["Primary email", "Apple / Google account", "Phone and device PINs"] }
 ];
 
 export const TYPE_META: Record<string, { label: string; idLabel: string; secretLabel: string; idPlaceholder: string; titlePlaceholder: string }> = {
@@ -62,12 +70,12 @@ export const TYPE_ICON: Record<string, IconName> = {
 export function areaById(id?: string | null): Area | null {
   if (!id) return null;
   // Accept the older mobile ids too.
-  const alias: Record<string, string> = { documents: "property", emergency: "instructions" };
+  const alias: Record<string, string> = { documents: "property", access: "other", instructions: "emergency" };
   return AREAS.find((a) => a.id === (alias[id] ?? id)) ?? null;
 }
 
 export function areaForType(type: string): Area {
-  return AREAS.find((a) => a.types.includes(type)) ?? AREAS[4];
+  return AREAS.find((a) => a.types.includes(type)) ?? AREAS.find((a) => a.id === "property")!;
 }
 
 const DAY = 86_400_000;
@@ -133,9 +141,11 @@ export function relativeTime(iso?: string) {
   return `${Math.floor(m / 12)} yr ago`;
 }
 
-/** Areas a v2 document can be filed under: the six areas plus "other". `kind` is the legacy type stored with it. */
-export const DOC_AREA_CHOICES: { id: string; label: string; kind: string }[] = [
-  ...AREAS.map((a) => ({ id: a.id, label: a.label, kind: a.types[0] })),
-  { id: "other", label: "Other", kind: "important_document" }
-];
+/** Areas a v2 document can be filed under: exactly AREAS. `kind` is the legacy type stored with it. */
+const AREA_KIND: Record<string, string> = {
+  identity: "identity_document", property: "important_document", money: "bank_account", insurance: "insurance_policy",
+  medical: "important_document", vehicle: "important_document", emergency: "emergency_instruction", other: "important_document"
+};
+export const DOC_AREA_CHOICES: { id: string; label: string; kind: string }[] =
+  AREAS.map((a) => ({ id: a.id, label: a.label, kind: AREA_KIND[a.id] ?? "important_document" }));
 export function docAreaLabel(id: string): string { return DOC_AREA_CHOICES.find((a) => a.id === id)?.label ?? "Other"; }

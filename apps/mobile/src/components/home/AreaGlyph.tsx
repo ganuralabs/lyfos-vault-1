@@ -6,8 +6,9 @@ import React from "react";
 import { View } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
 import { useTheme } from "../../ThemeContext";
+import { AREAS } from "../../lib/areas";
 
-const SEGMENTS = 6;
+const SEGMENTS = AREAS.length;
 const GAP_DEG = 9;
 
 export function AreaGlyph({ index, size = 28, color, dim = false }: { index: number; size?: number; color?: string; dim?: boolean }) {

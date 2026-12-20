@@ -42,7 +42,7 @@ function AreaScreenLegacy() {
           <NavBar />
           <View style={{ paddingHorizontal: gutter, marginTop: 48 }} accessibilityLiveRegion="polite">
             <Txt variant="title2">We couldn't find that area.</Txt>
-            <Txt variant="body" style={{ color: c.text2, marginTop: 10 }}>It may have moved. Your six areas are on Home.</Txt>
+            <Txt variant="body" style={{ color: c.text2, marginTop: 10 }}>It may have moved. Your areas are on Home.</Txt>
             <PrimaryButton label="Back to Home" onPress={() => router.replace("/(tabs)/home")} style={{ marginTop: 28 }} />
           </View>
         </SafeAreaView>

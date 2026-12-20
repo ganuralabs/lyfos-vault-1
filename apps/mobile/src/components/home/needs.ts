@@ -4,7 +4,7 @@
 import type { Health } from "../../lib/areas";
 
 const DAY = 86_400_000;
-const WORDS = ["zero", "one", "two", "three", "four", "five", "six"];
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"];
 
 export type NeedsItem = {
   area: Health["areas"][number];
@@ -54,8 +54,8 @@ export function buildNeeds(vault: any, health: Health, excludeAreaId?: string, n
 
 /** "Four areas protected, one to review, one missing." Zero counts are left out. */
 export function ringSentence(health: Health): string {
-  if (health.itemCount === 0) return "Six areas to fill. Start with any one.";
-  if (health.protectedCount === health.totalAreas) return "All six areas are protected.";
+  if (health.itemCount === 0) return "Eight areas to fill. Start with any one.";
+  if (health.protectedCount === health.totalAreas) return "All eight areas are protected.";
   const parts: string[] = [];
   if (health.protectedCount) parts.push(`${WORDS[health.protectedCount]} ${plural(health.protectedCount, "area", "areas")} protected`);
   if (health.reviewCount) parts.push(`${WORDS[health.reviewCount]} to review`);

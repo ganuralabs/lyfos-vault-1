@@ -1,5 +1,5 @@
-// The six-arc figure. One arc per life area, drawn from 12 o'clock clockwise
-// (Identity, Money, Access, Insurance, Documents, Emergency). A mark lights the
+// The eight-arc figure. One arc per life area, drawn from 12 o'clock clockwise
+// (Identity, Property, Money & Bank, Insurance, Medical, Vehicle, Emergency, Other). A mark lights the
 // arc of its own area, so identity comes from position, never from colour.
 
 import React from "react";
@@ -7,15 +7,17 @@ import Svg, { Path } from "react-native-svg";
 import { AREAS } from "../../lib/areas";
 import { useColors } from "../../ThemeContext";
 
-const GAP = 14; // degrees between arcs
+const GAP = 10; // degrees between arcs
 
 export function areaIndex(areaId: string): number {
   return AREAS.findIndex((a) => a.id === areaId);
 }
 
+const SEG = 360 / AREAS.length;
+
 function arcPath(cx: number, r: number, i: number) {
-  const start = ((-90 + i * 60 + GAP / 2) * Math.PI) / 180;
-  const end = ((-90 + (i + 1) * 60 - GAP / 2) * Math.PI) / 180;
+  const start = ((-90 + i * SEG + GAP / 2) * Math.PI) / 180;
+  const end = ((-90 + (i + 1) * SEG - GAP / 2) * Math.PI) / 180;
   const a = { x: cx + r * Math.cos(start), y: cx + r * Math.sin(start) };
   const b = { x: cx + r * Math.cos(end), y: cx + r * Math.sin(end) };
   return `M ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${r} ${r} 0 0 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
