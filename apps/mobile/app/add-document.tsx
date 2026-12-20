@@ -2,7 +2,7 @@
 // closes around it. Calm, final, a little ceremonial.
 
 import React, { useEffect, useState } from "react";
-import { View, Text, Pressable, Image, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
+import { View, Text, Pressable, Image, ScrollView, ActivityIndicator, TextInput, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
@@ -39,6 +39,9 @@ export default function AddDocument() {
   const [share, setShare] = useState(true);
   const [phase, setPhase] = useState<"working" | "open">("working");
   const [error, setError] = useState("");
+  // True from tapping a source until its picker returns. The picker can take a moment to appear; this keeps our
+  // own themed screen calm (never a bare white frame) and ignores a second tap.
+  const [picking, setPicking] = useState(false);
   const first = vault?.releaseSettings?.mainNominee?.split(" ")[0] as string | undefined;
 
   const done = (p: Picked | null) => {
@@ -48,23 +51,29 @@ export default function AddDocument() {
     setStep("name");
   };
   async function camera() {
-    tap(); setError("");
+    if (picking) return;
+    tap(); setError(""); setPicking(true);
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) { setError("Allow the camera in Settings to scan a document."); return; }
       const r = await ImagePicker.launchCameraAsync({ quality: 0.85 });
       if (!r.canceled && r.assets[0]) done({ uri: r.assets[0].uri, name: r.assets[0].fileName ?? "Scan", isImage: true });
     } catch { setError("The camera isn't available here. Try a photo or a file."); }
+    finally { setPicking(false); }
   }
   async function photo() {
-    tap(); setError("");
+    if (picking) return;
+    tap(); setError(""); setPicking(true);
     try {
-      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.9 });
+      // "current" skips the system's re-encode of the chosen photo, which is what made the picker linger.
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.9, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current });
       if (!r.canceled && r.assets[0]) done({ uri: r.assets[0].uri, name: r.assets[0].fileName ?? "Photo", isImage: true });
     } catch { setError("Couldn't open your photos. Allow access in Settings."); }
+    finally { setPicking(false); }
   }
   async function file() {
-    tap(); setError("");
+    if (picking) return;
+    tap(); setError(""); setPicking(true);
     try {
       const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
       if (!r.canceled && r.assets[0]) {
@@ -72,6 +81,7 @@ export default function AddDocument() {
         done({ uri: a.uri, name: a.name, isImage: (a.mimeType ?? "").startsWith("image/"), mime: a.mimeType ?? undefined });
       }
     } catch { setError("Couldn't open that file."); }
+    finally { setPicking(false); }
   }
 
   async function seal() {
@@ -173,6 +183,12 @@ export default function AddDocument() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      {picking ? (
+        <View style={[StyleSheet.absoluteFill, st.picking, { backgroundColor: c.bg }]} accessibilityLiveRegion="polite" accessibilityLabel="Opening">
+          <ActivityIndicator color={c.text3} />
+          <Txt variant="footnote" style={{ color: c.text3, marginTop: 14 }}>Opening…</Txt>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -200,6 +216,7 @@ const st = StyleSheet.create({
   wayIcon: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   wayT: { fontWeight: "600", letterSpacing: -0.4 },
   wayS: { fontSize: 14, marginTop: 2 },
+  picking: { alignItems: "center", justifyContent: "center" },
   note: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 28 },
   err: { fontSize: 14, marginTop: 16 },
   preview: { height: 200, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, marginTop: 20, overflow: "hidden", alignItems: "center", justifyContent: "center" },
