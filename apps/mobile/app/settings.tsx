@@ -22,14 +22,14 @@ import { fetchMyBillingEvents, fetchInvoiceUrl } from "../src/lib/billing";
 import {
   storePurchasesAvailable, loadVaultPrice, buyVault, restorePurchases, listenForPurchases
 } from "../src/lib/storePurchase";
-import { listDevices, renameDevice, revokeDevice } from "../src/lib/vaultSync";
+import { listDevices, renameDevice, revokeDevice } from "../src/lib/devices";
 import { planFor, daysLeftFor } from "../src/lib/plans";
 import {
   isBiometricAvailable, enableBiometricUnlock, disableBiometricUnlock, biometricUnlockConfigured
 } from "../src/lib/biometric";
 import { deleteAccount } from "../src/lib/auth";
 import { formatCurrency } from "../src/lib/currency";
-import { getDeviceToken } from "../src/lib/storage";
+import { getDeviceToken } from "../src/lib/deviceStore";
 import { motion, layout } from "../src/theme";
 
 const SECTION_GAP = layout.sectionGap;

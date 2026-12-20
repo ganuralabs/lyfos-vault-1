@@ -56,57 +56,5 @@ export function reconcileLocalAndServer({ localRecord, serverRecord }: { localRe
   return { winner: "tie" as const, record: localRecord, needsPush: false, needsReplaceLocal: false };
 }
 
-// ============================================================
-// Devices
-// ============================================================
-export async function listDevices() {
-  if (!isSupabaseConfigured()) return [];
-  const sb = getSupabase()!;
-  const { data, error } = await sb
-    .from("devices")
-    .select("id, device_token, label, user_agent, created_at, last_seen_at, revoked_at")
-    .is("revoked_at", null)
-    .order("last_seen_at", { ascending: false });
-  if (error) throw error;
-  return data ?? [];
-}
-
-export async function registerOrTouchDevice({ deviceToken, label }: { deviceToken: string; label?: string }) {
-  if (!isSupabaseConfigured()) return null;
-  if (!deviceToken) return null;
-  const sb = getSupabase()!;
-  const { data: userData } = await sb.auth.getUser();
-  if (!userData?.user?.id) return null;
-
-  const ua = `Lyfos Mobile / ${process.env.EXPO_PUBLIC_PLATFORM ?? "unknown"}`;
-  const { data, error } = await sb
-    .from("devices")
-    .upsert(
-      {
-        user_id: userData.user.id,
-        device_token: deviceToken,
-        label: label ?? "Lyfos Mobile",
-        user_agent: ua,
-        last_seen_at: new Date().toISOString()
-      },
-      { onConflict: "user_id,device_token" }
-    )
-    .select()
-    .single();
-  if (error) return null;
-  return data;
-}
-
-export async function renameDevice(deviceId: string, label: string) {
-  if (!isSupabaseConfigured()) return;
-  const sb = getSupabase()!;
-  const { error } = await sb.from("devices").update({ label }).eq("id", deviceId);
-  if (error) throw error;
-}
-
-export async function revokeDevice(deviceId: string) {
-  if (!isSupabaseConfigured()) return;
-  const sb = getSupabase()!;
-  const { error } = await sb.from("devices").update({ revoked_at: new Date().toISOString() }).eq("id", deviceId);
-  if (error) throw error;
-}
+// Device functions moved to ./devices (re-exported for old importers).
+export { listDevices, registerOrTouchDevice, renameDevice, revokeDevice } from "./devices";

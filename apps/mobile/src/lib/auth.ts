@@ -1,5 +1,5 @@
 import { getSupabase, isSupabaseConfigured } from "./supabase";
-import { ensureDeviceToken, getDeviceToken } from "./storage";
+import { ensureDeviceToken, getDeviceToken } from "./deviceStore";
 
 export async function getSession() {
   const sb = getSupabase();

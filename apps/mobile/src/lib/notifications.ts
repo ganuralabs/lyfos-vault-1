@@ -17,7 +17,7 @@ import * as Linking from "expo-linking";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { getSupabase, isSupabaseConfigured } from "./supabase";
-import { ensureDeviceToken } from "./storage";
+import { ensureDeviceToken } from "./deviceStore";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({

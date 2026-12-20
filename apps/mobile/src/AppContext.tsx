@@ -25,14 +25,15 @@ import {
 } from "./lib/vaultRecord";
 import {
   loadVaultRecord, saveVaultRecord, clearVaultRecord,
-  ensureDeviceToken, loadAutoLockMs, saveAutoLockMs,
+  loadAutoLockMs, saveAutoLockMs,
   loadPendingAuditEvents, savePendingAuditEvents, drainPendingAuditEvents,
   loadBiometricEnabled, saveBiometricEnabled
 } from "./lib/storage";
 import {
-  pushEncryptedRecord, fetchEncryptedRecord, reconcileLocalAndServer,
-  registerOrTouchDevice
+  pushEncryptedRecord, fetchEncryptedRecord, reconcileLocalAndServer
 } from "./lib/vaultSync";
+import { ensureDeviceToken } from "./lib/deviceStore";
+import { registerOrTouchDevice } from "./lib/devices";
 import { getSession, onAuthStateChange, signOut as authSignOut, appendServerAuditEvent, isSupabaseConfigured } from "./lib/auth";
 import { fetchMySubscription } from "./lib/billing";
 import { entitlementsFor } from "./lib/plans";

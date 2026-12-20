@@ -21,7 +21,6 @@ const CHUNK_SIZE = 1800; // bytes — keep well under iOS SecureStore 2KB limit
 const BACKUP_HEALTH_KEY = "lyfos-backup-health-v1";
 const AUTO_LOCK_KEY     = "lyfos-auto-lock-v1";
 const PENDING_AUDIT_KEY = "lyfos-pending-audit-v1";
-const DEVICE_TOKEN_KEY  = "lyfos-device-token-v1";
 const BIOMETRIC_KEY     = "lyfos-biometric-enabled-v1";
 
 // ============================================================
@@ -97,15 +96,9 @@ export const saveBackupHealth = (h: any) => set(BACKUP_HEALTH_KEY, h);
 export const loadAutoLockMs = () => get(AUTO_LOCK_KEY, 300_000); // 5 min default
 export const saveAutoLockMs = (ms: number) => set(AUTO_LOCK_KEY, ms);
 
-export async function ensureDeviceToken(): Promise<string> {
-  const existing = await AsyncStorage.getItem(DEVICE_TOKEN_KEY);
-  if (existing) return existing;
-  // Generate UUID v4 using crypto polyfill (loaded at App entry)
-  const id = (globalThis as any).crypto?.randomUUID?.() ?? makeFallbackUuid();
-  await AsyncStorage.setItem(DEVICE_TOKEN_KEY, id);
-  return id;
-}
-export const getDeviceToken = () => AsyncStorage.getItem(DEVICE_TOKEN_KEY);
+// Device token + appearance moved to ./deviceStore (re-exported for old importers).
+export { ensureDeviceToken, getDeviceToken, loadAppearance, saveAppearance } from "./deviceStore";
+export type { AppearancePref } from "./deviceStore";
 
 export const loadBiometricEnabled  = () => get(BIOMETRIC_KEY, false);
 export const saveBiometricEnabled  = (v: boolean) => set(BIOMETRIC_KEY, v);
@@ -117,22 +110,3 @@ export async function drainPendingAuditEvents(): Promise<any[]> {
   await savePendingAuditEvents([]);
   return arr ?? [];
 }
-
-function makeFallbackUuid() {
-  // Last-resort UUID v4 if crypto polyfill missed for some reason
-  const bytes = new Uint8Array(16);
-  for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
-}
-
-// Appearance preference: "system" (default) | "light" | "dark". Non-secret.
-export type AppearancePref = "system" | "light" | "dark";
-const APPEARANCE_KEY = "lyfos.appearance";
-export const loadAppearance = async (): Promise<AppearancePref> => {
-  const v = await get<string>(APPEARANCE_KEY, "system");
-  return v === "light" || v === "dark" ? v : "system";
-};
-export const saveAppearance = (v: AppearancePref) => set(APPEARANCE_KEY, v);

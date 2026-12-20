@@ -7,9 +7,9 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { AccessibilityInfo, Appearance, ImageStyle, StyleSheet, TextStyle, ViewStyle, useColorScheme } from "react-native";
 import { Easing, useReducedMotion } from "react-native-reanimated";
 import { palettes, shadows, stateToneFor, motion, Palette, Scheme, Shadows } from "./theme";
-import { AppearancePref, loadAppearance, saveAppearance } from "./lib/storage";
+import { AppearancePref, loadAppearance, saveAppearance } from "./lib/deviceStore";
 
-export type { AppearancePref } from "./lib/storage";
+export type { AppearancePref } from "./lib/deviceStore";
 
 export type Theme = {
   scheme: Scheme;
