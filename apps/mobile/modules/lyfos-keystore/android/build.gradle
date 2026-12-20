@@ -6,11 +6,22 @@ plugins {
 group = 'expo.modules.lyfoskeystore'
 version = '0.0.1'
 
+// TEST-BUILD flag. NOT SAFE FOR RELEASE: when true, Keystore keys are created WITHOUT user authentication
+// and no BiometricPrompt is shown (for testers on devices where the prompt cannot be exercised).
+// Set with the environment variable LYFOS_TEST_BUILD=1 (e.g. an EAS build profile env) or the Gradle
+// property -PlyfosTestBuild=1. Default is false, so a normal/production build is fully protected.
+def lyfosTestBuild = [System.getenv("LYFOS_TEST_BUILD"), project.findProperty("lyfosTestBuild")?.toString()]
+  .any { it == "1" || it == "true" }
+
 android {
   namespace "expo.modules.lyfoskeystore"
   defaultConfig {
     versionCode 1
     versionName "0.0.1"
+    buildConfigField "boolean", "LYFOS_TEST_BUILD", lyfosTestBuild.toString()
+  }
+  buildFeatures {
+    buildConfig true
   }
 }
 
@@ -19,4 +30,7 @@ dependencies {
   implementation 'com.google.android.gms:play-services-auth-blockstore:16.4.0'
   // Credential Manager Restore Credentials (TODO in module, dependency only).
   implementation 'androidx.credentials:credentials:1.5.0'
+  // BiometricPrompt (Face / fingerprint / device credential) for the locked local items and the device key.
+  // 1.1.0 is the last stable release (the 1.2.x line is alpha); it supports setAllowedAuthenticators and CryptoObject.
+  implementation 'androidx.biometric:biometric:1.1.0'
 }

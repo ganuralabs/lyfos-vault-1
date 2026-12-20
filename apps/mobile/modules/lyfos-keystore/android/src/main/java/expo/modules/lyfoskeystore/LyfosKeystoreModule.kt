@@ -5,10 +5,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import android.os.CancellationSignal
 import android.util.Base64
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CreateCredentialResponse
 import androidx.credentials.CreateRestoreCredentialRequest
@@ -38,6 +42,7 @@ import java.util.concurrent.Executors
 import com.google.android.gms.auth.blockstore.Blockstore
 import com.google.android.gms.auth.blockstore.RetrieveBytesRequest
 import com.google.android.gms.auth.blockstore.StoreBytesData
+import androidx.fragment.app.FragmentActivity
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
@@ -45,9 +50,18 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.ProviderException
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import java.security.PrivateKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+
+// Carries one of our E_* codes out of the BiometricPrompt callback. The message ALWAYS starts with the code,
+// because Expo drops the code on the JS side and src/lib/keys/unlockGate.ts classifies by message text.
+private class PromptFailure(val code: String, message: String) : Exception(message)
 
 // SPIKE (KEY-DESIGN-v2 section 10). Throwaway probes, not production crypto.
 class LyfosKeystoreModule : Module() {
@@ -115,14 +129,155 @@ class LyfosKeystoreModule : Module() {
   }
   private fun a(alias: String) = "in.lyfos.spike.$alias"
 
+  // ---------------------------------------------------------------------------------------------------
+  // Locked local items + device key (KEY-DESIGN-v2 sections 1-3, 7).
+  // ---------------------------------------------------------------------------------------------------
+
+  // NOT SAFE FOR RELEASE when true: keys get no user authentication and no prompt is shown. Set at build time
+  // (see android/build.gradle, LYFOS_TEST_BUILD). Also exported to JS as the constant isTestBuild.
+  private val testBuild: Boolean get() = BuildConfig.LYFOS_TEST_BUILD
+
+  private fun itemAlias(name: String) = "lyfos.item.$name"
+  private fun itemPrefs() = ctx.getSharedPreferences("lyfos_keystore_items", Context.MODE_PRIVATE)
+  private fun itemPrefKey(name: String) = "item.$name"
+  private fun hasStrongBox(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+    ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
+
+  // Requires the user to authenticate for EVERY use of the key (no time window).
+  //  - API 30+: setUserAuthenticationParameters(0, BIOMETRIC_STRONG | DEVICE_CREDENTIAL). Timeout 0 = per use,
+  //    and a screen-lock PIN/pattern/password is accepted as well as a strong biometric.
+  //  - API 24-29: setUserAuthenticationValidityDurationSeconds(-1) = per use, but biometric ONLY (the old API
+  //    cannot express "or device credential", and androidx.biometric rejects BIOMETRIC_STRONG|DEVICE_CREDENTIAL
+  //    together with a CryptoObject on API 28-29). Key creation then needs an enrolled biometric.
+  // invalidateOnEnrol: key becomes unusable (KeyPermanentlyInvalidatedException) when a biometric is added.
+  private fun applyAuth(b: KeyGenParameterSpec.Builder, invalidateOnEnrol: Boolean): KeyGenParameterSpec.Builder {
+    if (testBuild) return b // NOT SAFE FOR RELEASE: no auth at all
+    b.setUserAuthenticationRequired(true)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      b.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
+    } else {
+      @Suppress("DEPRECATION")
+      b.setUserAuthenticationValidityDurationSeconds(-1)
+    }
+    b.setInvalidatedByBiometricEnrollment(invalidateOnEnrol)
+    return b
+  }
+
+  private fun genAesKey(alias: String, strongBox: Boolean): SecretKey {
+    val b = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+      .setKeySize(256)
+      .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+      .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+    applyAuth(b, true)
+    if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) b.setIsStrongBoxBacked(true)
+    val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+    g.init(b.build())
+    return g.generateKey()
+  }
+
+  // StrongBox when the device has it; StrongBoxUnavailableException (a ProviderException) -> retry in the TEE.
+  private fun genAesKeyBestEffort(alias: String): SecretKey {
+    if (hasStrongBox()) {
+      try { return genAesKey(alias, true) } catch (e: ProviderException) { /* fall through to TEE */ }
+    }
+    return genAesKey(alias, false)
+  }
+
   private fun gen(alias: String, strongBox: Boolean): java.security.KeyPair {
     val b = KeyGenParameterSpec.Builder(a(alias), KeyProperties.PURPOSE_SIGN)
       .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
       .setDigests(KeyProperties.DIGEST_SHA256)
+    // Per-signature user auth. Not invalidated by a new fingerprint: the iOS key has no biometric binding
+    // at all, and a dead signing key would block every destructive action until the device is re-registered.
+    applyAuth(b, false)
     if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) b.setIsStrongBoxBacked(true)
     val g = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore")
     g.initialize(b.build())
     return g.generateKeyPair()
+  }
+
+  // ---- BiometricPrompt ----
+
+  // Error names/codes are from androidx.biometric.BiometricPrompt. The text goes into the message so that
+  // unlockGate.classifyUnlockError can tell cancel / lockout / other apart (it matches ERROR_USER_CANCELED,
+  // ERROR_NEGATIVE_BUTTON, ERROR_CANCELED, "cancelled", "lockout", "biometric", ...).
+  private fun promptFailure(errorCode: Int, text: CharSequence): PromptFailure {
+    val name = when (errorCode) {
+      BiometricPrompt.ERROR_USER_CANCELED -> "ERROR_USER_CANCELED"
+      BiometricPrompt.ERROR_NEGATIVE_BUTTON -> "ERROR_NEGATIVE_BUTTON"
+      BiometricPrompt.ERROR_CANCELED -> "ERROR_CANCELED"
+      BiometricPrompt.ERROR_LOCKOUT -> "ERROR_LOCKOUT"
+      BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> "ERROR_LOCKOUT_PERMANENT"
+      BiometricPrompt.ERROR_TIMEOUT -> "ERROR_TIMEOUT"
+      BiometricPrompt.ERROR_NO_BIOMETRICS -> "ERROR_NO_BIOMETRICS"
+      BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL -> "ERROR_NO_DEVICE_CREDENTIAL"
+      BiometricPrompt.ERROR_HW_NOT_PRESENT -> "ERROR_HW_NOT_PRESENT"
+      BiometricPrompt.ERROR_HW_UNAVAILABLE -> "ERROR_HW_UNAVAILABLE"
+      else -> "ERROR_$errorCode"
+    }
+    val code = when (errorCode) {
+      BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_CANCELED ->
+        "E_BIOMETRIC_CANCELLED"
+      BiometricPrompt.ERROR_LOCKOUT, BiometricPrompt.ERROR_LOCKOUT_PERMANENT, BiometricPrompt.ERROR_TIMEOUT ->
+        "E_BIOMETRIC_LOCKOUT"
+      else -> "E_BIOMETRIC_ERROR"
+    }
+    return PromptFailure(code, "$code: $name ($errorCode): $text")
+  }
+
+  private fun promptInfo(title: String): BiometricPrompt.PromptInfo {
+    val b = BiometricPrompt.PromptInfo.Builder().setTitle(title).setConfirmationRequired(false)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      // Device credential allowed => a negative button must NOT be set (the system supplies Cancel/back).
+      b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+    } else {
+      // Matches the biometric-only per-use key made by applyAuth on API < 30.
+      b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+      b.setNegativeButtonText("Cancel")
+    }
+    return b.build()
+  }
+
+  // Maps any failure to a rejected promise whose message classifyUnlockError understands.
+  private fun failItem(promise: Promise, e: Throwable) {
+    when (e) {
+      is PromptFailure -> promise.reject(e.code, e.message ?: e.code, e)
+      // Biometrics re-enrolled (or screen lock removed): the key is gone for good -> Recovery Page.
+      is KeyPermanentlyInvalidatedException -> promise.reject("E_KEY_INVALIDATED", "E_KEY_INVALIDATED: ${describe(e)}", e)
+      else -> promise.reject("E_KEYSTORE", "E_KEYSTORE: ${describe(e)}", e)
+    }
+  }
+
+  // Runs op(cryptoObject) once the user has authenticated, then resolves the promise with its result
+  // (or rejects through failItem). Test builds skip the prompt and run op immediately.
+  private fun runAuthed(promise: Promise, crypto: BiometricPrompt.CryptoObject, title: String, op: (BiometricPrompt.CryptoObject) -> Any?) {
+    fun settle(co: BiometricPrompt.CryptoObject) {
+      try { promise.resolve(op(co)) } catch (e: Throwable) { failItem(promise, e) }
+    }
+    if (testBuild) { settle(crypto); return } // NOT SAFE FOR RELEASE: no prompt
+    val activity = appContext.currentActivity as? FragmentActivity
+    if (activity == null) {
+      failItem(promise, PromptFailure("E_NO_ACTIVITY", "E_NO_ACTIVITY: no foreground activity to show the unlock prompt"))
+      return
+    }
+    // BiometricPrompt must be created and started on the main thread.
+    activity.runOnUiThread {
+      try {
+        val callback = object : BiometricPrompt.AuthenticationCallback() {
+          override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+            val co = result.cryptoObject
+            if (co == null) failItem(promise, PromptFailure("E_KEYSTORE", "E_KEYSTORE: prompt returned no crypto object"))
+            else settle(co)
+          }
+          override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+            failItem(promise, promptFailure(errorCode, errString))
+          }
+          // onAuthenticationFailed (wrong finger) is not terminal: the system prompt stays up and retries,
+          // and ends with ERROR_LOCKOUT after too many attempts. Nothing to do here.
+        }
+        BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), callback).authenticate(promptInfo(title), crypto)
+      } catch (e: Throwable) { failItem(promise, e) }
+    }
   }
 
   private fun info(alias: String): Map<String, Any> {
@@ -148,24 +303,73 @@ class LyfosKeystoreModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("LyfosKeystore")
 
-    // iOS-only calls reject on Android.
-    for (n in listOf("setLocalLocked", "setSynced")) {
-      AsyncFunction(n) { _: String, _: String -> unsupportedIos() }
+    // NOT SAFE FOR RELEASE when true: see testBuild above. JS reads it as the module constant isTestBuild.
+    Constants("isTestBuild" to BuildConfig.LYFOS_TEST_BUILD)
+
+    // iOS-only calls reject on Android (the synced / iCloud Keychain copy has no Android equivalent here).
+    AsyncFunction("setSynced") { _: String, _: String -> unsupportedIos() }
+    AsyncFunction("getSynced") { _: String -> unsupportedIos() }
+
+    // Locked local item: AES-256-GCM key in AndroidKeyStore (alias lyfos.item.<name>), user auth per use,
+    // ciphertext (iv:ct, base64) in app-private SharedPreferences. Same contract as the iOS Keychain item.
+    AsyncFunction("setLocalLocked") { name: String, b64: String, promise: Promise ->
+      try {
+        val plain = Base64.decode(b64, Base64.NO_WRAP)
+        val s = ks()
+        val alias = itemAlias(name)
+        // A fresh key per write (like iOS delete + add). If the prompt is then cancelled the old item is gone.
+        if (s.containsAlias(alias)) s.deleteEntry(alias)
+        val key = genAesKeyBestEffort(alias)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        runAuthed(promise, BiometricPrompt.CryptoObject(cipher), "Unlock Lyfos") { co ->
+          val c = co.cipher ?: throw IllegalStateException("no cipher")
+          val ct = c.doFinal(plain)
+          val stored = Base64.encodeToString(c.iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(ct, Base64.NO_WRAP)
+          if (!itemPrefs().edit().putString(itemPrefKey(name), stored).commit()) throw IllegalStateException("could not store item")
+          null
+        }
+      } catch (e: Throwable) { failItem(promise, e) }
     }
-    for (n in listOf("getLocalLocked", "getSynced")) {
-      AsyncFunction(n) { _: String -> unsupportedIos() }
+
+    AsyncFunction("getLocalLocked") { name: String, promise: Promise ->
+      try {
+        val stored = itemPrefs().getString(itemPrefKey(name), null)
+        val key = ks().getKey(itemAlias(name), null) as? SecretKey
+        // No ciphertext, or no key (e.g. app data restored from backup without the Keystore): nothing to unlock.
+        if (stored == null || key == null) return@AsyncFunction promise.resolve(null)
+        val parts = stored.split(":")
+        if (parts.size != 2) throw IllegalStateException("stored item is malformed")
+        val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+        val ct = Base64.decode(parts[1], Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        // Throws KeyPermanentlyInvalidatedException here if biometrics were re-enrolled.
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+        runAuthed(promise, BiometricPrompt.CryptoObject(cipher), "Unlock Lyfos") { co ->
+          val c = co.cipher ?: throw IllegalStateException("no cipher")
+          Base64.encodeToString(c.doFinal(ct), Base64.NO_WRAP)
+        }
+      } catch (e: Throwable) { failItem(promise, e) }
     }
-    AsyncFunction("deleteItem") { _: String -> unsupportedIos() }
+
+    // Removes the local item (ciphertext and key). Missing item is not an error, as on iOS.
+    AsyncFunction("deleteItem") { name: String, promise: Promise ->
+      try {
+        itemPrefs().edit().remove(itemPrefKey(name)).commit()
+        val s = ks()
+        if (s.containsAlias(itemAlias(name))) s.deleteEntry(itemAlias(name))
+        promise.resolve(null)
+      } catch (e: Throwable) { failItem(promise, e) }
+    }
 
     AsyncFunction("createDeviceKey") { alias: String ->
       val s = ks()
       if (s.containsAlias(a(alias))) s.deleteEntry(a(alias))
-      val hasSb = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-        ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
+      val hasSb = hasStrongBox()
       var strongRequested = false
       val kp = try {
         if (hasSb) { strongRequested = true; gen(alias, true) } else gen(alias, false)
-      } catch (e: StrongBoxUnavailableException) {
+      } catch (e: ProviderException) { // StrongBoxUnavailableException is a ProviderException
         strongRequested = false
         gen(alias, false)
       }
@@ -180,12 +384,20 @@ class LyfosKeystoreModule : Module() {
       )
     }
 
-    AsyncFunction("sign") { alias: String, b64: String ->
-      val priv = ks().getKey(a(alias), null) as? PrivateKey ?: throw CodedException("device key not found")
-      val sig = Signature.getInstance("SHA256withECDSA")
-      sig.initSign(priv)
-      sig.update(Base64.decode(b64, Base64.NO_WRAP))
-      Base64.encodeToString(sig.sign(), Base64.NO_WRAP) // DER
+    // DER ECDSA(SHA-256), same as iOS .ecdsaSignatureMessageX962SHA256. Shows the prompt per signature (not in test builds).
+    AsyncFunction("sign") { alias: String, b64: String, promise: Promise ->
+      try {
+        val priv = ks().getKey(a(alias), null) as? PrivateKey
+          ?: return@AsyncFunction promise.reject("E_KEYSTORE", "E_KEYSTORE: device key not found", null)
+        val data = Base64.decode(b64, Base64.NO_WRAP)
+        val sig = Signature.getInstance("SHA256withECDSA")
+        sig.initSign(priv) // throws KeyPermanentlyInvalidatedException if the key was invalidated
+        runAuthed(promise, BiometricPrompt.CryptoObject(sig), "Confirm with Lyfos") { co ->
+          val s = co.signature ?: throw IllegalStateException("no signature")
+          s.update(data)
+          Base64.encodeToString(s.sign(), Base64.NO_WRAP)
+        }
+      } catch (e: Throwable) { failItem(promise, e) }
     }
 
     AsyncFunction("deviceKeyInfo") { alias: String ->
