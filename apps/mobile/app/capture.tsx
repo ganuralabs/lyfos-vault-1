@@ -14,6 +14,8 @@ import { Icon } from "../src/icons";
 import { useApp } from "../src/AppContext";
 import { keysV2Enabled } from "../src/lib/featureFlags";
 import { canSaveFirstDocument } from "../src/lib/keys/firstSaveGate";
+import { guessMime, saveBytes, saveFromUri } from "../src/lib/keys/docGlue";
+import { v2Store, readFileBytes } from "../src/lib/keys/docNative";
 import { analyzeMessyInput } from "../src/lib/extract";
 import { areaForType, TYPE_META } from "../src/lib/areas";
 import { AreaMark } from "../src/components/vault/AreaMark";
@@ -62,6 +64,19 @@ export default function CaptureScreen() {
     if (keysV2Enabled() && !(await canSaveFirstDocument()).allowed) { router.push("/kit-gate"); return; }
     setBusy(true);
     setError("");
+    if (keysV2Enabled()) {
+      // v2: save the photo (or the pasted note as text) encrypted through docStore.
+      const title = String(draft.title ?? "").trim() || "Captured note";
+      const kind = String(draft.type ?? "important_document");
+      const r = attachment
+        ? await saveFromUri(v2Store, readFileBytes, { uri: attachment.uri, title, fileName: attachment.name, mime: guessMime(attachment.name, null, true), kind })
+        : await saveBytes(v2Store, { title, fileName: "note.txt", mime: "text/plain", kind, bytes: new TextEncoder().encode(text) });
+      setBusy(false);
+      if (!r.ok) { setError(r.message); return; }
+      success();
+      router.replace("/(tabs)/home");
+      return;
+    }
     try {
       const id = (globalThis as any).crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
       const now = new Date().toISOString();

@@ -2,7 +2,7 @@
 // Everything else (areas, wealth, orbit) is out of v1.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ScrollView, View, Pressable, Image, Text, StyleSheet, useWindowDimensions } from "react-native";
+import { ScrollView, View, Pressable, Image, Text, Modal, Alert, StyleSheet, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { BlurView } from "expo-blur";
@@ -14,6 +14,10 @@ import { useApp } from "../../src/AppContext";
 import { keysV2Enabled } from "../../src/lib/featureFlags";
 import { bumpKitNag } from "../../src/lib/keys/keyService";
 import { flushPendingKitUpload } from "../../src/lib/keys/kitStore";
+import { listV2Items, openV2Document, OPEN_FAILED_MESSAGE, type OpenedDoc } from "../../src/lib/keys/docGlue";
+import { v2Store, cacheFiles, flushPendingDocRows } from "../../src/lib/keys/docNative";
+import * as Sharing from "expo-sharing";
+import { useFocusEffect } from "expo-router";
 import { Icon } from "../../src/icons";
 import { Screen, Txt, Reveal, tap, thud } from "../../src/ui";
 import { gutterFor, fonts } from "../../src/theme";
@@ -38,12 +42,30 @@ export default function DocumentsHome() {
   const gutter = gutterFor(width);
   const [y, setY] = useState(0);
   // keys-v2 (flag): count one more reminder per home open; the nag UI reads this count.
-  useEffect(() => { if (keysV2Enabled()) { bumpKitNag().catch(() => undefined); flushPendingKitUpload().catch(() => undefined); } }, []);
+  useEffect(() => { if (keysV2Enabled()) { bumpKitNag().catch(() => undefined); flushPendingKitUpload().catch(() => undefined); flushPendingDocRows().catch(() => undefined); } }, []);
+  // keys-v2: documents come from docStore (encrypted), not the old vault list.
+  const [v2Items, setV2Items] = useState<any[]>([]);
+  const [opened, setOpened] = useState<OpenedDoc | null>(null);
+  useFocusEffect(React.useCallback(() => {
+    if (!keysV2Enabled()) return;
+    let live = true;
+    listV2Items(v2Store).then((l) => { if (live) setV2Items(l); }).catch(() => undefined);
+    return () => { live = false; };
+  }, []));
+  useEffect(() => () => { opened?.close(); }, [opened]);
+  async function openV2(id: string) {
+    try {
+      const o = await openV2Document(v2Store, cacheFiles, id);
+      if (o.isImage) setOpened(o);
+      else { try { await Sharing.shareAsync(o.uri, { mimeType: o.mime }); } finally { o.close(); } }
+    } catch { Alert.alert("Couldn't open", OPEN_FAILED_MESSAGE); }
+  }
   const collapse = Math.min(1, Math.max(0, (y - 36) / 40));
   const gap = 14;
   const cardW = (width - gutter * 2 - gap) / 2;
 
-  const items: any[] = useMemo(() => (Array.isArray(vault?.items) ? [...vault.items].sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt)) : []), [vault]);
+  const v2 = keysV2Enabled();
+  const items: any[] = useMemo(() => v2 ? v2Items : (Array.isArray(vault?.items) ? [...vault.items].sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt)) : []), [vault, v2, v2Items]);
   const nominee: string | undefined = vault?.releaseSettings?.mainNominee;
   const first = nominee ? nominee.split(" ")[0] : null;
 
@@ -89,7 +111,7 @@ export default function DocumentsHome() {
               return (
                 <Reveal key={it.id} delay={100 + Math.min(i, 8) * 40}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`${it.title}. ${meta.label}. Updated ${ago(it.updatedAt)}.`}
-                    onPress={() => { tap(); router.push(`/record/${it.id}`); }}
+                    onPress={() => { tap(); if (v2) openV2(it.id); else router.push(`/record/${it.id}`); }}
                     style={({ pressed }) => [{ width: cardW }, pressed && { transform: [{ scale: 0.975 }] }]}>
                     <View style={[st.paper, { height: cardW * 0.98, backgroundColor: c.surface, borderColor: c.hairline }]}>
                       {photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : (
@@ -127,6 +149,15 @@ export default function DocumentsHome() {
       </View>
 
       <TopScrim />
+
+      <Modal visible={!!opened} animationType="fade" onRequestClose={() => setOpened(null)}>
+        <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top + 8 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} onPress={() => setOpened(null)} style={{ alignSelf: "flex-start", marginLeft: gutter }}>
+            <Glass style={st.glassBtn}><Icon name="close" size={19} color={c.text} /></Glass>
+          </Pressable>
+          {opened ? <Image source={{ uri: opened.uri }} resizeMode="contain" accessibilityLabel="Document" style={{ flex: 1, margin: gutter }} /> : null}
+        </View>
+      </Modal>
 
       {/* Fade so cards slide under the action, not through it */}
       <LinearGradient pointerEvents="none" colors={[c.scrimClear, c.scrimTop]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 150 }} />

@@ -12,6 +12,8 @@ import * as DocumentPicker from "expo-document-picker";
 import { useApp } from "../src/AppContext";
 import { keysV2Enabled } from "../src/lib/featureFlags";
 import { canSaveFirstDocument } from "../src/lib/keys/firstSaveGate";
+import { guessMime, saveFromUri } from "../src/lib/keys/docGlue";
+import { v2Store, readFileBytes } from "../src/lib/keys/docNative";
 import { Icon, IconName } from "../src/icons";
 import { Txt, PrimaryButton, tap, thud, success } from "../src/ui";
 import { fonts, gutterFor } from "../src/theme";
@@ -19,7 +21,7 @@ import { useTheme } from "../src/ThemeContext";
 import { LockSeal } from "../src/components/Seal";
 import { Glass } from "../src/components/Glass";
 
-type Picked = { uri: string; name: string; isImage: boolean };
+type Picked = { uri: string; name: string; isImage: boolean; mime?: string };
 const KINDS: { id: string; label: string }[] = [
   { id: "identity_document", label: "ID" },
   { id: "insurance_policy", label: "Insurance" },
@@ -70,7 +72,7 @@ export default function AddDocument() {
       const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
       if (!r.canceled && r.assets[0]) {
         const a = r.assets[0];
-        done({ uri: a.uri, name: a.name, isImage: (a.mimeType ?? "").startsWith("image/") });
+        done({ uri: a.uri, name: a.name, isImage: (a.mimeType ?? "").startsWith("image/"), mime: a.mimeType ?? undefined });
       }
     } catch { setError("Couldn't open that file."); }
   }
@@ -79,6 +81,17 @@ export default function AddDocument() {
     if (!picked || !title.trim()) return;
     if (keysV2Enabled() && !(await canSaveFirstDocument()).allowed) { router.push("/kit-gate"); return; }
     thud(); setStep("seal"); setPhase("working");
+    if (keysV2Enabled()) {
+      // v2: encrypt on the phone and store through docStore. Queued rows sync later and count as saved.
+      const [r] = await Promise.all([
+        saveFromUri(v2Store, readFileBytes, { uri: picked.uri, title: title.trim(), fileName: picked.name, mime: guessMime(picked.name, picked.mime, picked.isImage), kind }),
+        new Promise((res) => setTimeout(res, 2300))
+      ]);
+      if (!r.ok) { setStep("name"); setError(r.message); return; }
+      setPhase("open"); success();
+      setTimeout(() => router.replace("/(tabs)/home"), 2600);
+      return;
+    }
     const now = new Date().toISOString();
     const record = {
       id: (globalThis as any).crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2),
