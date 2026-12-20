@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { ICONS, ICON_NAMES } from "../iconPaths";
 import { AREAS, DOC_AREA_CHOICES, areaById, areaForType, docAreaLabel } from "./areas";
 import { DOC_AREA_IDS, normalizeArea, groupByArea } from "./keys/docAreas";
 
@@ -39,9 +39,8 @@ test("every legacy record type still maps to an area; kinds are sensible", () =>
 });
 
 test("every area icon exists in IconName and has a drawing", () => {
-  const src = readFileSync("src/icons.tsx", "utf8");
   for (const a of AREAS) {
-    assert.ok(new RegExp(`\\| "${a.icon}"|"${a.icon}" \\|`).test(src), `IconName ${a.icon}`);
-    assert.ok(src.includes(`case "${a.icon}":`), `drawing ${a.icon}`);
+    assert.ok((ICON_NAMES as readonly string[]).includes(a.icon), `IconName ${a.icon}`);
+    assert.ok(ICONS[a.icon].length > 0, `drawing ${a.icon}`);
   }
 });
