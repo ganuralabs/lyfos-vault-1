@@ -56,7 +56,8 @@ export const emailAuth = {
   toSignUp: "Create an account",
   toSignIn: "Sign in instead",
   toMagic: "Email me a link instead",
-  toPassword: "Use a password instead"
+  toPassword: "Use a password instead",
+  agree: "By continuing you agree to the Terms, Privacy and Product disclaimer."
 } as const;
 
 export function emailTitle(mode: "sign-in" | "sign-up" | "magic"): string {

@@ -109,6 +109,8 @@ function EmailView() {
                 <Button variant="text" label={mode === "sign-up" ? emailAuth.toSignIn : emailAuth.toSignUp} onPress={() => switchMode(mode === "sign-up" ? "sign-in" : "sign-up")} />
                 <Button variant="text" label={mode === "magic" ? emailAuth.toPassword : emailAuth.toMagic} onPress={() => switchMode(mode === "magic" ? "sign-in" : "magic")} />
               </View>
+
+              <Txt variant="caption" style={{ textAlign: "center", marginTop: 8 }}>{emailAuth.agree}</Txt>
             </View>
           </ScrollView>
         </SafeAreaView>

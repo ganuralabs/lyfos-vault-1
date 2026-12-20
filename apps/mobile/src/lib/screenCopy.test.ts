@@ -51,3 +51,8 @@ test("email sign-in: sign-up never says welcome back", () => {
   assert.ok(!/welcome back/i.test(emailTitle("magic")));
   assert.ok(!/welcome back/i.test(emailAuth.signUpSub));
 });
+
+test("email sign-in keeps the Terms caption, kept out of shortStrings because it is a full sentence", () => {
+  assert.equal(emailAuth.agree, "By continuing you agree to the Terms, Privacy and Product disclaimer.");
+  assert.ok(!shortStrings.includes(emailAuth.agree));
+});
