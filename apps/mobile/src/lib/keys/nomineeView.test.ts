@@ -120,3 +120,25 @@ test("error copy is calm and never leaks a code or a class name", () => {
   assert.equal(acceptErrorCopy(err("InviteError")), INVITE_REJECTED_COPY);
   assert.equal(acceptErrorCopy(new Error("boom")), "That code didn't work. Check it and try again.");
 });
+
+// ---- layout budgets
+import { wordlist } from "@scure/bip39/wordlists/english.js";
+import { WORD_FONT_SIZE, WORD_MIN_SCALE, balancedRows, wordWidthBudget, wordWidthNeeded } from "./nomineeView";
+import { layout } from "../../theme";
+
+test("the longest BIP39 word fits the word card at 320 px at the fixed size", () => {
+  const longest = Math.max(...wordlist.map((w) => w.length));
+  assert.equal(longest, 8);
+  const budget = wordWidthBudget(320, layout.gutterSmall);
+  assert.ok(wordWidthNeeded(longest) <= budget, `needs ${wordWidthNeeded(longest)} of ${budget}`);
+  assert.equal(WORD_FONT_SIZE, 28);
+  assert.ok(WORD_MIN_SCALE >= 0.8);
+});
+
+test("invite code groups split into balanced rows with no orphan", () => {
+  assert.deepEqual(balancedRows([1, 2, 3, 4, 5, 6, 7], 3).map((r) => r.length), [3, 2, 2]);
+  assert.deepEqual(balancedRows([1, 2, 3, 4, 5, 6], 3).map((r) => r.length), [3, 3]);
+  assert.deepEqual(balancedRows([1, 2, 3, 4], 3).map((r) => r.length), [2, 2]);
+  assert.deepEqual(balancedRows([], 3), []);
+  assert.deepEqual(codeGroups("ABCD-EFGH-IJKL-MNPQ-RSTV-WXYZ-01"), ["ABCD", "EFGH", "IJKL", "MNPQ", "RSTV", "WXYZ", "01"]);
+});

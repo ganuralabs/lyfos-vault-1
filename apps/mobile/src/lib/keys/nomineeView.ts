@@ -180,3 +180,29 @@ export function acceptErrorCopy(e: unknown): string {
     default: return INVITE_REJECTED_COPY;
   }
 }
+
+// ---------------------------------------------------------------- layout budgets (pure, so a test can pin them)
+/** The four safety words are always drawn at this size. adjustsFontSizeToFit is only a safety net (min scale 0.8). */
+export const WORD_FONT_SIZE = 28;
+export const WORD_MIN_SCALE = 0.8;
+/** Horizontal space the word card takes besides the word itself: card padding both sides + number gutter. */
+export const WORD_CARD_PAD_X = 22;
+export const WORD_NUM_WIDTH = 28;
+/** Widest a semibold system-font letter gets, as a share of the font size (a conservative "w"/"m"). */
+export const WORD_MAX_EM_PER_CHAR = 0.85;
+/** Width left for the word at a given screen width and gutter. */
+export function wordWidthBudget(screenWidth: number, gutter: number): number {
+  return screenWidth - 2 * gutter - 2 * WORD_CARD_PAD_X - WORD_NUM_WIDTH;
+}
+/** Widest the word can get in points, for a word of `chars` letters. */
+export function wordWidthNeeded(chars: number): number { return chars * WORD_FONT_SIZE * WORD_MAX_EM_PER_CHAR; }
+
+/** Splits invite-code groups into balanced rows of at most `maxPerRow` (7 groups, 3 -> 3,2,2). Never a lone orphan unless there is 1 group. */
+export function balancedRows<T>(items: T[], maxPerRow = 3): T[][] {
+  if (items.length === 0) return [];
+  const rows = Math.ceil(items.length / maxPerRow);
+  const base = Math.floor(items.length / rows), extra = items.length % rows;
+  const out: T[][] = []; let at = 0;
+  for (let r = 0; r < rows; r++) { const n = base + (r < extra ? 1 : 0); out.push(items.slice(at, at + n)); at += n; }
+  return out;
+}

@@ -12,7 +12,7 @@ import { StatusPill, Txt, tap } from "../../ui";
 import { gutterFor } from "../../theme";
 import { useTheme } from "../../ThemeContext";
 import { useSecureScreen } from "../../lib/useSecureScreen";
-import type { Pill } from "../../lib/keys/nomineeView";
+import { WORD_FONT_SIZE, WORD_MIN_SCALE, WORD_CARD_PAD_X, WORD_NUM_WIDTH, type Pill } from "../../lib/keys/nomineeView";
 
 /** The page: back chevron, scrolling body, and an optional footer pinned above the home indicator. */
 export function PeopleScreen({ children, footer, back = true, onBack, secure = false, backLabel = "Back" }: {
@@ -27,8 +27,10 @@ export function PeopleScreen({ children, footer, back = true, onBack, secure = f
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={statusBar} />
+      {/* Opaque status-bar region: the scroll view starts below it, so nothing ever scrolls under the clock. */}
+      <View pointerEvents="none" style={{ height: insets.top, backgroundColor: c.bg }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 16, paddingHorizontal: gutter, paddingBottom: (footer ? 16 : insets.bottom + 24) }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: 16, paddingHorizontal: gutter, paddingBottom: (footer ? 16 : insets.bottom + 24) }}>
           {back ? (
             <Pressable onPress={goBack} hitSlop={8} accessibilityRole="button" accessibilityLabel={backLabel} style={st.back}>
               <Icon name="chevronLeft" size={22} color={c.text2} /><Text maxFontSizeMultiplier={1.3} style={[st.backText, { color: c.text2 }]}>{backLabel}</Text>
@@ -81,7 +83,7 @@ export function TextAction({ label, onPress, tone = "default", disabled, busy, a
   const color = tone === "danger" ? c.redInk : tone === "accent" ? c.green : c.text2;
   return (
     <Pressable onPress={() => { tap(); onPress(); }} disabled={disabled || busy} hitSlop={8} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, busy: !!busy }}
-      style={({ pressed }) => [st.action, { alignSelf: align === "center" ? "center" : "flex-start", opacity: pressed ? 0.5 : disabled ? 0.4 : 1 }]}>
+      style={({ pressed }) => [st.action, { alignSelf: align === "center" ? "center" : "flex-start", marginLeft: align === "center" ? 0 : -12, opacity: pressed ? 0.5 : disabled ? 0.4 : 1 }]}>
       {busy ? <ActivityIndicator color={color} /> : <Text maxFontSizeMultiplier={1.3} style={[st.actionText, { color }]}>{label}</Text>}
     </Pressable>
   );
@@ -107,7 +109,7 @@ export function SafetyWords({ words }: { words: string[] }) {
       {words.map((w, i) => (
         <View key={i} style={[st.wordRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.hairline }]}>
           <Text maxFontSizeMultiplier={1.2} style={[st.wordNum, { color: c.text3 }]}>{i + 1}</Text>
-          <Text maxFontSizeMultiplier={1.2} style={[st.word, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit>{w}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={[st.word, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={WORD_MIN_SCALE}>{w}</Text>
         </View>
       ))}
     </View>
@@ -144,10 +146,10 @@ const st = StyleSheet.create({
   cover: { flex: 1, alignItems: "center", justifyContent: "center" },
   action: { minHeight: 52, justifyContent: "center", paddingHorizontal: 12 },
   actionText: { fontSize: 17, fontWeight: "500" },
-  words: { borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 22, paddingVertical: 6, marginTop: 20 },
+  words: { borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: WORD_CARD_PAD_X, paddingVertical: 6, marginTop: 20 },
   wordRow: { flexDirection: "row", alignItems: "center", minHeight: 62 },
-  wordNum: { width: 28, fontSize: 15, fontWeight: "500", fontVariant: ["tabular-nums"] },
-  word: { flex: 1, fontSize: 30, lineHeight: 36, fontWeight: "600", letterSpacing: 0.2 },
+  wordNum: { width: WORD_NUM_WIDTH, fontSize: 15, fontWeight: "500", fontVariant: ["tabular-nums"] },
+  word: { flex: 1, fontSize: WORD_FONT_SIZE, lineHeight: 34, fontWeight: "600", letterSpacing: 0.2 },
   lead: { fontSize: 18, lineHeight: 26, fontWeight: "500", marginTop: 12 },
   body: { fontSize: 17, lineHeight: 24, marginTop: 12 },
   err: { fontSize: 17, lineHeight: 24, fontWeight: "500" },
