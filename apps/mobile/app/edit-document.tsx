@@ -2,7 +2,7 @@
 // (the file itself is unchanged; old versions stay). Same look as the Name It step of Add Document.
 
 import React, { useEffect, useState } from "react";
-import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
+import { Alert, View, Text, Pressable, ScrollView, TextInput, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
@@ -14,6 +14,7 @@ import { Txt, PrimaryButton, success } from "../src/ui";
 import { gutterFor } from "../src/theme";
 import { useTheme } from "../src/ThemeContext";
 import { AreaChips } from "../src/components/vault/AreaChips";
+import { startBackgroundRename } from "../src/lib/keys/renameOverlay";
 import { normalizeArea } from "../src/lib/keys/docAreas";
 
 export default function EditDocument() {
@@ -49,11 +50,22 @@ export default function EditDocument() {
   async function save() {
     if (busy || !changed || !title.trim()) return;
     setBusy(true); setError("");
-    const r = await renameFromUi(v2Store, { docId: String(docId), title: title.trim(), area });
-    setBusy(false);
-    if (!r.ok) { setError(r.message); if (r.locked) router.push("/unlock-v2" as any); return; }
+    // Re-sealing the file takes a few seconds, so it runs in the background: the lists show the new name at
+    // once (renameOverlay) and we close now. A failure comes back as an alert and the list reverts.
+    const docIdStr = String(docId), newTitle = title.trim();
     success();
-    router.back(); // the list screens refresh on focus
+    router.back();
+    void startBackgroundRename(
+      async (i) => {
+        const r = await renameFromUi(v2Store, { docId: i.docId, title: i.title, area: i.area });
+        if (!r.ok) throw Object.assign(new Error(r.message), { locked: r.locked });
+      },
+      { docId: docIdStr, title: newTitle, area },
+      (e) => {
+        const locked = !!(e as any)?.locked;
+        Alert.alert("Couldn't save the new name", (e as Error)?.message || "Try again.", locked ? [{ text: "Unlock", onPress: () => router.push("/unlock-v2" as any) }, { text: "Not now", style: "cancel" }] : [{ text: "OK" }]);
+      }
+    );
   }
 
   return (

@@ -19,6 +19,7 @@ import { restoreNoticeParam } from "../../src/lib/keys/restoreNotice";
 import { listV2Items } from "../../src/lib/keys/docGlue";
 import { searchByTitle, normalizeArea } from "../../src/lib/keys/docAreas";
 import { v2Store, flushPendingDocRows } from "../../src/lib/keys/docNative";
+import { onRenameSettled } from "../../src/lib/keys/renameOverlay";
 import { useV2Opener } from "../../src/components/vault/useV2Opener";
 import { AreaChips } from "../../src/components/vault/AreaChips";
 import { useFocusEffect } from "expo-router";
@@ -55,8 +56,10 @@ export default function DocumentsHome() {
   useFocusEffect(React.useCallback(() => {
     if (!keysV2Enabled()) return;
     let live = true;
-    listV2Items(v2Store).then((l) => { if (live) setV2Items(l); }).catch(() => undefined);
-    return () => { live = false; };
+    const load = () => listV2Items(v2Store).then((l) => { if (live) setV2Items(l); }).catch(() => undefined);
+    load();
+    const off = onRenameSettled(load);
+    return () => { live = false; off(); };
   }, []));
   const collapse = Math.min(1, Math.max(0, (y - 36) / 40));
   const gap = 14;

@@ -1,5 +1,6 @@
 // Thin, testable glue between the screens and docStore (keys v2). Screens call these; the store and the
 // file system are injected so node:test can run it. Titles and bytes are never logged here.
+import { applyRenameOverlay } from "./renameOverlay";
 import { VaultLockedError, DocUploadError, type DocSummary, type LoadedDocument, type RenameInput, type SaveInput, type SaveResult } from "./docStore";
 
 export const LOCKED_MESSAGE = "Unlock Lyfos to save this.";
@@ -63,7 +64,7 @@ function failure(e: unknown): SaveOutcome {
 export interface V2ListItem { id: string; type: string; area: string; title: string; updatedAt: string; mime: string; attachments: any[]; }
 export async function listV2Items(store: GlueStore): Promise<V2ListItem[]> {
   const docs = await store.listDocuments();
-  return docs.map((d) => ({ id: d.docId, type: d.kind, area: d.area, title: d.title, updatedAt: d.createdAt || new Date(0).toISOString(), mime: d.mime, attachments: [] }));
+  return applyRenameOverlay(docs.map((d) => ({ id: d.docId, type: d.kind, area: d.area, title: d.title, updatedAt: d.createdAt || new Date(0).toISOString(), mime: d.mime, attachments: [] })));
 }
 
 export interface OpenedDoc { uri: string; mime: string; title: string; isImage: boolean; close(): void; }

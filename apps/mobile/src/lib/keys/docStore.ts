@@ -121,6 +121,11 @@ export interface SaveResult { docId: string; version: number; /** true when the 
 
 export async function saveDocument(input: SaveInput): Promise<SaveResult> {
   const d = await deps();
+  return withVaultKey(d, (vaultKey) => saveWithKey(d, vaultKey, input));
+}
+
+/** Save with an already unlocked vault key (the caller owns and wipes it), so a rename unlocks only once. */
+async function saveWithKey(d: Required<DocStoreDeps>, vaultKey: Uint8Array, input: SaveInput): Promise<SaveResult> {
   const userId = await d.backend.userId();
   if (!userId) throw new Error("not signed in");
   const docId = input.docId ?? newUuid();
@@ -137,7 +142,7 @@ export async function saveDocument(input: SaveInput): Promise<SaveResult> {
   }
   if (input.version !== undefined && input.version !== version) throw new DocVersionError(`next version is ${version}`);
 
-  return withVaultKey(d, async (vaultKey) => {
+  {
     const ctx: DocContext = { docId, version };
     const area = normalizeArea(input.area);
     const docKey = generateDocKey();
@@ -164,7 +169,7 @@ export async function saveDocument(input: SaveInput): Promise<SaveResult> {
         }
       }
     } finally { wipe(docKey); }
-  });
+  }
 }
 
 /** Drops queued (not yet uploaded) rows. Used when this phone's keys are wiped on sign-out. */
@@ -209,20 +214,24 @@ export interface LoadedDocument { title: string; fileName: string; mime: string;
 
 export async function loadDocument(docId: string, version?: number): Promise<LoadedDocument> {
   const d = await deps();
+  return withVaultKey(d, (vaultKey) => loadWithKey(d, vaultKey, docId, version));
+}
+
+async function loadWithKey(d: Required<DocStoreDeps>, vaultKey: Uint8Array, docId: string, version?: number): Promise<LoadedDocument> {
   if (!UUID.test(docId)) throw new Error("bad docId");
   const rows = await d.backend.fetchRows(docId);
   if (rows.length === 0) throw new Error("document not found");
   const row = version === undefined ? rows.reduce((a, b) => (b.version > a.version ? b : a)) : rows.find((r) => r.version === version);
   if (!row) throw new Error("version not found");
   const ctx: DocContext = { docId, version: row.version };
-  return withVaultKey(d, async (vaultKey) => {
+  {
     const docKey = unwrapDocKey(vaultKey, fromBase64(row.wrapped_key), ctx);
     try {
       const env = decryptDocument(docKey, await d.backend.downloadObject(row.object_path), ctx);
       const { header, bytes } = unpackEnvelope(env);
       return { ...header, area: normalizeArea(header.area), bytes: bytes.slice(), version: row.version };
     } finally { wipe(docKey); }
-  });
+  }
 }
 
 export interface RenameInput { docId: string; /** omitted keeps the current title */ title?: string; /** omitted keeps the current area */ area?: string; }
@@ -233,14 +242,20 @@ export interface RenameInput { docId: string; /** omitted keeps the current titl
  * and object path are all fresh (saveDocument does that). Old versions stay and still open with their
  * old titles. Failure behaviour is saveDocument's: upload failure throws, row insert retries then queues.
  * Cost: this downloads, decrypts, re-encrypts and re-uploads the whole file even for a title change.
- * Fine for now (correctness first); a header-only version would need a format change.
+ * That cannot be avoided without weakening the design: the title/area live in the sealed envelope header
+ * inside the object, and the object's AAD binds docId + version, so a new version needs a new object.
+ * What we do keep cheap: the vault key is unlocked ONCE for the whole rename (load and save share it),
+ * and the screen runs it in the background (renameOverlay.ts) so the person never waits on it.
  */
 export async function renameDocument(input: RenameInput): Promise<SaveResult> {
-  const cur = await loadDocument(input.docId); // latest version; throws "document not found" if unknown
-  const title = input.title === undefined ? cur.title : input.title.trim();
-  if (!title) throw new Error("title is empty");
-  return saveDocument({
-    docId: input.docId, version: cur.version + 1, title, area: input.area ?? cur.area,
-    fileName: cur.fileName, mime: cur.mime, kind: cur.kind, createdAt: cur.createdAt, bytes: cur.bytes,
+  const d = await deps();
+  return withVaultKey(d, async (vaultKey) => {
+    const cur = await loadWithKey(d, vaultKey, input.docId); // latest version; throws "document not found" if unknown
+    const title = input.title === undefined ? cur.title : input.title.trim();
+    if (!title) throw new Error("title is empty");
+    return saveWithKey(d, vaultKey, {
+      docId: input.docId, version: cur.version + 1, title, area: input.area ?? cur.area,
+      fileName: cur.fileName, mime: cur.mime, kind: cur.kind, createdAt: cur.createdAt, bytes: cur.bytes,
+    });
   });
 }

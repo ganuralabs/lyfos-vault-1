@@ -12,6 +12,7 @@ import { keysV2Enabled } from "../../src/lib/featureFlags";
 import { listV2Items } from "../../src/lib/keys/docGlue";
 import { searchByTitle, normalizeArea } from "../../src/lib/keys/docAreas";
 import { v2Store } from "../../src/lib/keys/docNative";
+import { onRenameSettled } from "../../src/lib/keys/renameOverlay";
 import { useV2Opener } from "../../src/components/vault/useV2Opener";
 import { AREAS, DOC_AREA_CHOICES, areaById, deriveHealth, relativeTime, TYPE_META } from "../../src/lib/areas";
 import { Icon } from "../../src/icons";
@@ -137,8 +138,10 @@ function AreaScreenV2() {
   const { open, showActions, viewer } = useV2Opener();
   useFocusEffect(React.useCallback(() => {
     let live = true;
-    listV2Items(v2Store).then((l) => { if (live) { setDocs(l); setLoaded(true); } }).catch(() => { if (live) setLoaded(true); });
-    return () => { live = false; };
+    const load = () => listV2Items(v2Store).then((l) => { if (live) { setDocs(l); setLoaded(true); } }).catch(() => { if (live) setLoaded(true); });
+    load();
+    const off = onRenameSettled(load);
+    return () => { live = false; off(); };
   }, []));
   if (!choice) {
     return (

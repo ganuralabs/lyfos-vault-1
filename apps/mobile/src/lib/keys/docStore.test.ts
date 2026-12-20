@@ -334,3 +334,15 @@ test("wrong vault key cannot rename; locked vault throws a typed error", async (
   await assert.rejects(renameDocument({ docId: a.docId, title: "y" }), VaultLockedError);
   assert.equal(f.rows.length, 1);
 });
+
+test("rename unlocks the vault key once (one Face ID / keychain read), and wipes every copy", async () => {
+  const f = fake(); let unlocks = 0; const handed: Uint8Array[] = [];
+  const s = mem();
+  configureDocStore({ backend: f.backend, storage: s.storage, getVaultKey: async () => { unlocks++; const k = vk.slice(); handed.push(k); return k; } });
+  const a = await saveDocument(doc(utf8("body")));
+  unlocks = 0; handed.length = 0;
+  await renameDocument({ docId: a.docId, title: "Renamed" });
+  assert.equal(unlocks, 1);
+  assert.ok(handed[0].every((b) => b === 0), "vault key copy is wiped after the rename");
+  assert.equal((await loadDocument(a.docId)).title, "Renamed");
+});
