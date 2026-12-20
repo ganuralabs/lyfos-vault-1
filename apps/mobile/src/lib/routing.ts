@@ -13,7 +13,7 @@ export interface RouteState {
   first: string;
 }
 
-const PUBLIC = new Set(["invite", "claim", "release", "hold-release", "download", "admin", "auth"]);
+const PUBLIC = new Set(["invite", "claim", "release", "hold-release", "download", "admin", "auth", "restore"]);
 
 export function nextRoute(s: RouteState): string | null {
   if (!s.sessionLoaded) return null;

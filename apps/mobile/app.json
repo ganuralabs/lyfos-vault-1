@@ -53,6 +53,14 @@
       "expo-secure-store",
       "expo-notifications",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Lyfos uses the camera only to scan your Recovery Page. Nothing is saved or sent.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-image-picker",
         { "photosPermission": "Attach photos of documents to your vault records." }
       ]

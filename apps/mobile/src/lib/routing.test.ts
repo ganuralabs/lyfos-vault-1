@@ -18,7 +18,7 @@ test("waits while session is still loading", () => {
 });
 
 test("public routes are never redirected", () => {
-  for (const first of ["invite", "claim", "release", "hold-release", "download", "admin", "auth"]) {
+  for (const first of ["invite", "claim", "release", "hold-release", "download", "admin", "auth", "restore"]) {
     assert.equal(nextRoute({ ...base, first }), null);
   }
 });
