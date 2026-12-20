@@ -168,6 +168,9 @@ export interface RotatedKit { phrase: string; kitBlob: string; identityPublicKey
 /**
  * Makes a fresh 24-word phrase and re-seals the SAME vault key + identity under it. The old phrase
  * stops opening the new blob; the vault key is untouched. Returns null if the vault is not unlocked here.
+ * Rotation changes ONLY the recovery phrase and the sealed kit blob. The vault key and the Ed25519 identity
+ * seed are read from secure storage and reused, never regenerated: nominees pin the owner's identity public
+ * key, so it must survive kit rotation (identityPublicKey returned here equals the previous one).
  * The kit becomes unconfirmed again until the new phrase is written down.
  */
 export async function rotateKit(): Promise<RotatedKit | null> {

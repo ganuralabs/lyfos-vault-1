@@ -1,10 +1,12 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { toBase64, fromBase64 } from "./bytes";
+import { identityFromSeed } from "./vaultKeys";
+import { wrapDocKey, unwrapDocKey, encryptDocument, decryptDocument } from "./docCrypto";
 import { RecoveryError } from "./recoveryKit";
 import {
   configureKeyService, createVaultOnSignup, getKitState, markKitConfirmed, requiresKitBeforeFirstSave, kitRequired,
-  unlockVaultKey, restoreFromBackup, restoreFromPhrase, markRestoreProven, rotateKit, VAULT_ITEM, KEY_PREFIX, type Os, type E2eeBackup,
+  unlockVaultKey, unlockSecrets, restoreFromBackup, restoreFromPhrase, markRestoreProven, rotateKit, VAULT_ITEM, KEY_PREFIX, type Os, type E2eeBackup,
 } from "./keyService";
 
 function setup(os: Os, opts: { e2ee?: boolean; syncFails?: boolean; backupSaved?: boolean } = {}) {
@@ -172,6 +174,26 @@ test("rotateKit: new phrase opens the new blob, old phrase does not, vault key u
   assert.deepEqual(Array.from(opened.vaultKey), Array.from(vk!));
   await assert.rejects(() => restoreFromPhrase(first.phrase, r.kitBlob), RecoveryError);
   assert.equal((await getKitState()).kitConfirmed, false);
+});
+
+test("rotateKit keeps identity + vault key; old docs decrypt after rotate + restore", async () => {
+  const s = setup("ios");
+  const first = await createVaultOnSignup();
+  const secretsBefore = (await unlockSecrets())!;
+  const docKey = new Uint8Array(32).fill(7);
+  const ctx = { docId: "d1", version: 1 };
+  const wrapped = wrapDocKey(secretsBefore.vaultKey, docKey, ctx);
+  const blob = encryptDocument(docKey, new TextEncoder().encode("hello"), ctx);
+  const r = (await rotateKit())!;
+  assert.equal(r.identityPublicKey, first.identityPublicKey);
+  s.local.clear(); s.synced.clear();
+  await assert.rejects(() => restoreFromPhrase(first.phrase, r.kitBlob), RecoveryError);
+  const got = await restoreFromPhrase(r.phrase, r.kitBlob);
+  assert.equal(toBase64(got.vaultKey), toBase64(secretsBefore.vaultKey));
+  assert.equal(toBase64(got.identitySeed), toBase64(secretsBefore.identitySeed));
+  assert.equal(toBase64(identityFromSeed(got.identitySeed).publicKey), first.identityPublicKey);
+  const dk = unwrapDocKey(got.vaultKey, wrapped, ctx);
+  assert.equal(new TextDecoder().decode(decryptDocument(dk, blob, ctx)), "hello");
 });
 
 test("rotateKit returns null when nothing is unlocked", async () => {
