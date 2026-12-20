@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { balanceHeadline, NBSP, shortStrings, welcome, vaultChoice, recovery, restore, add } from "./screenCopy";
+import { balanceHeadline, NBSP, shortStrings, welcome, emailAuth, emailTitle, vaultChoice, recovery, restore, add } from "./screenCopy";
 
 test("short strings are sentence case with no trailing period or exclamation", () => {
   for (const s of shortStrings) {
@@ -43,4 +43,11 @@ test("balanceHeadline binds clauses so the line wraps only between them", () => 
 test("balanceHeadline leaves short text alone", () => {
   assert.equal(balanceHeadline("Your page"), "Your page");
   assert.equal(balanceHeadline("Page saved here"), "Page saved here");
+});
+
+test("email sign-in: sign-up never says welcome back", () => {
+  assert.equal(emailTitle("sign-in"), "Welcome back");
+  assert.ok(!/welcome back/i.test(emailTitle("sign-up")));
+  assert.ok(!/welcome back/i.test(emailTitle("magic")));
+  assert.ok(!/welcome back/i.test(emailAuth.signUpSub));
 });

@@ -1,20 +1,33 @@
-// Sign in / sign up / magic link. Single-screen with mode toggle.
+// Email sign-in: password, sign-up or magic link. Same layout as the phone screen (centred ring and
+// headline, form pinned to the bottom, one primary button). Dark like the welcome it is reached from.
 
-import React, { useState } from "react";
-import { ScrollView, View, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
+import React, { useEffect, useState } from "react";
+import { ScrollView, View, Text, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Keyboard, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 
-import { Screen, Txt, Field, Input, Button, Chip } from "../../src/ui";
-import { gutterFor } from "../../src/theme";
-import { useTheme } from "../../src/ThemeContext";
+import { Txt, Field, Input, Button, tap } from "../../src/ui";
+import { Seal } from "../../src/components/Seal";
+import { Icon } from "../../src/icons";
+import { fontCaps, gutterFor, type } from "../../src/theme";
+import { ThemeScope, useTheme } from "../../src/ThemeContext";
+import { emailAuth, emailTitle } from "../../src/lib/screenCopy";
 import { signInWithPassword, signUpWithPassword, signInWithMagicLink } from "../../src/lib/auth";
 
 type Mode = "sign-in" | "sign-up" | "magic";
 
-export default function SignInScreen() {
-  const { c } = useTheme();
-  const { width } = useWindowDimensions();
+export default function EmailScreen() {
+  return (
+    <ThemeScope scheme="dark">
+      <EmailView />
+    </ThemeScope>
+  );
+}
+
+function EmailView() {
+  const { c, statusBar } = useTheme();
+  const { width, height } = useWindowDimensions();
   const gutter = gutterFor(width);
   const [mode, setMode] = useState<Mode>("sign-in");
   const [email, setEmail] = useState("");
@@ -22,6 +35,17 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const [kb, setKb] = useState(false);
+
+  useEffect(() => {
+    const a = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setKb(true));
+    const b = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setKb(false));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+
+  const ring = kb ? 80 : height < 700 ? 96 : 120;
+
+  function switchMode(m: Mode) { tap(); setMode(m); setError(""); setInfo(""); }
 
   async function submit() {
     setError(""); setInfo(""); setBusy(true);
@@ -42,74 +66,61 @@ export default function SignInScreen() {
     }
   }
 
-  return (
-    <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-        <SafeAreaView style={{ flex: 1 }}>
-          <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ paddingHorizontal: gutter, paddingVertical: 32, flexGrow: 1 }}>
-            <Txt variant="bodyMedium" style={{ color: c.text3 }}>Lyfos</Txt>
-            <Txt variant="title" accessibilityRole="header" style={{ marginTop: 16 }}>
-              {mode === "sign-up" ? "Create your account" : "Welcome back"}
-            </Txt>
-            <Txt variant="body" style={{ marginTop: 8, color: c.text2 }}>
-              {mode === "sign-up"
-                ? "Your account lets you open your vault on more than one device. Lyfos never sees your vault contents."
-                : "Sign in to sync your vault across devices. Your encrypted vault stays unreadable to Lyfos."}
-            </Txt>
+  const sub = mode === "sign-up" ? emailAuth.signUpSub : mode === "magic" ? emailAuth.magicSub : emailAuth.signInSub;
+  const primary = mode === "sign-in" ? emailAuth.signIn : mode === "sign-up" ? emailAuth.createAccount : emailAuth.sendLink;
 
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 24 }}>
-              {(["sign-in","sign-up","magic"] as Mode[]).map((m) => (
-                <Chip key={m} selected={mode === m} onPress={() => { setMode(m); setError(""); setInfo(""); }}
-                  label={m === "sign-in" ? "Sign in" : m === "sign-up" ? "Sign up" : "Magic link"} />
-              ))}
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <StatusBar style={statusBar} />
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+        <SafeAreaView style={{ flex: 1, paddingHorizontal: gutter }}>
+          <View style={st.top}>
+            <Pressable hitSlop={8} onPress={() => { tap(); if (router.canGoBack()) router.back(); else router.replace("/(auth)/sign-in" as any); }} accessibilityRole="button" accessibilityLabel="Back" style={st.back}>
+              <Icon name="chevronLeft" size={24} color={c.text} />
+            </Pressable>
+            <Text maxFontSizeMultiplier={fontCaps.body} style={[type.bodyMedium, { color: c.text3 }]}>Lyfos</Text>
+          </View>
+
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+            <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 16 }}>
+              <Seal state={busy ? "loading" : error ? "error" : "idle"} size={ring} />
+              <Txt variant="heading" accessibilityRole="header" style={{ textAlign: "center", marginTop: kb ? 12 : 24, alignSelf: "stretch" }}>{emailTitle(mode)}</Txt>
+              {!kb ? <Txt variant="body" style={{ color: c.text2, textAlign: "center", marginTop: 8, maxWidth: 320 }}>{sub}</Txt> : null}
             </View>
 
-            <View style={{ marginTop: 24 }}>
-              <Field label="Email">
-                <Input
-                  value={email}
-                  onChangeText={setEmail}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="email-address"
-                  placeholder="you@example.com"
-                />
+            <View style={{ paddingBottom: 16 }}>
+              <Field label={emailAuth.emailLabel}>
+                <Input value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" autoComplete="email" placeholder="you@example.com" />
               </Field>
               {mode !== "magic" && (
-                <Field label={mode === "sign-up" ? "Account password (at least 12 characters)" : "Account password"}>
-                  <Input
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
+                <Field label={mode === "sign-up" ? emailAuth.newPasswordLabel : emailAuth.passwordLabel}>
+                  <Input value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType={mode === "sign-up" ? "newPassword" : "password"} />
                 </Field>
               )}
+
+              <View accessibilityLiveRegion="polite" style={{ minHeight: 18 }}>
+                {error ? <Txt variant="caption" style={{ color: c.danger, textAlign: "center" }}>{error}</Txt> : null}
+                {info ? <Txt variant="caption" style={{ color: c.text2, textAlign: "center" }}>{info}</Txt> : null}
+              </View>
+
+              <Button onPress={submit} busy={busy} disabled={!email} label={primary} style={{ marginTop: 12 }} />
+
+              <View style={{ alignItems: "center" }}>
+                <Button variant="text" label={mode === "sign-up" ? emailAuth.toSignIn : emailAuth.toSignUp} onPress={() => switchMode(mode === "sign-up" ? "sign-in" : "sign-up")} />
+                <Button variant="text" label={mode === "magic" ? emailAuth.toPassword : emailAuth.toMagic} onPress={() => switchMode(mode === "magic" ? "sign-in" : "magic")} />
+              </View>
             </View>
-
-            <View accessibilityLiveRegion="polite">
-              {error ? <Txt variant="body" style={{ color: c.danger, marginTop: 8 }}>{error}</Txt> : null}
-              {info  ? <Txt variant="body" style={{ color: c.text2, marginTop: 8 }}>{info}</Txt> : null}
-            </View>
-
-            <Button
-              onPress={submit}
-              busy={busy}
-              disabled={!email}
-              label={mode === "sign-in" ? "Sign in" : mode === "sign-up" ? "Create account" : "Email me a link"}
-              style={{ marginTop: 20 }}
-            />
-
-            <Txt variant="caption" style={{ textAlign: "center", marginTop: 32 }}>
-              By continuing you agree to the Terms, Privacy and Product disclaimer.
-            </Txt>
           </ScrollView>
         </SafeAreaView>
       </KeyboardAvoidingView>
-    </Screen>
+    </View>
   );
 }
+
+const st = StyleSheet.create({
+  top: { height: 52, alignItems: "center", justifyContent: "center" },
+  back: { position: "absolute", left: -10, width: 44, height: 44, alignItems: "center", justifyContent: "center" }
+});
 
 function humanize(err: any): string {
   const raw = err?.message || String(err) || "Something went wrong.";

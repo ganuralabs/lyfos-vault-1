@@ -39,6 +39,30 @@ export const welcome = {
   useEmail: "Use email instead"
 } as const;
 
+/** Email sign-in (the path behind "Use email instead"). Sign-up never says "Welcome back". */
+export const emailAuth = {
+  signInTitle: "Welcome back",
+  signUpTitle: "Create your account",
+  magicTitle: "Sign in with a link",
+  signInSub: "Sign in to sync your vault across devices. Your encrypted vault stays unreadable to Lyfos.",
+  signUpSub: "Your account lets you open your vault on more than one device. Lyfos never sees your vault contents.",
+  magicSub: "We'll email you a link. Open it on this phone to sign in.",
+  emailLabel: "Email",
+  passwordLabel: "Account password",
+  newPasswordLabel: "Account password (at least 12 characters)",
+  signIn: "Sign in",
+  createAccount: "Create account",
+  sendLink: "Email me a link",
+  toSignUp: "Create an account",
+  toSignIn: "Sign in instead",
+  toMagic: "Email me a link instead",
+  toPassword: "Use a password instead"
+} as const;
+
+export function emailTitle(mode: "sign-in" | "sign-up" | "magic"): string {
+  return mode === "sign-up" ? emailAuth.signUpTitle : mode === "magic" ? emailAuth.magicTitle : emailAuth.signInTitle;
+}
+
 export const vaultChoice = {
   headline: "Everything your family will one day need",
   bullets: ["Encrypted before it's saved", "Works offline, on this device", "Released only to people you choose"] as const,
@@ -107,6 +131,8 @@ export const shortStrings: readonly string[] = [
   unlock.open, unlock.working, unlock.sealed, unlock.usePassphrase, unlock.faceId, unlock.button,
   recovery.introTitle, recovery.introCaption, recovery.saveTitle, recovery.wordsTitle, recovery.checkTitle, recovery.sheetTitle,
   recovery.screenshotNote, recovery.savedTitle, recovery.savedBody, recovery.printCta, recovery.handCta,
+  emailAuth.signInTitle, emailAuth.signUpTitle, emailAuth.magicTitle, emailAuth.emailLabel, emailAuth.passwordLabel,
+  emailAuth.signIn, emailAuth.createAccount, emailAuth.sendLink, emailAuth.toSignUp, emailAuth.toSignIn, emailAuth.toMagic, emailAuth.toPassword,
   restore.title, restore.doneTitle, restore.doneBody,
   add.title, add.chooseSub, add.camera, add.cameraSub, add.photo, add.photoSub, add.file, add.fileSub,
   add.nameTitle, add.nameLabel, add.areaLabel, add.shareTitle, add.seal, add.opening, add.sealing, add.sealed, add.edit
