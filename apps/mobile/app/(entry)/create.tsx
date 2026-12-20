@@ -201,7 +201,7 @@ export default function CreateVaultScreen() {
             {step === 0 && (
               <View key="s0" style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingTop: 20 }}>
                 <Reveal><LockSeal phase="idle" size={150} /></Reveal>
-                <Reveal delay={120}><Text maxFontSizeMultiplier={FONT_CAP} style={[s.title, { textAlign: "center", marginTop: 40 }]}>Everything your family{"\n"}will one day need.</Text></Reveal>
+                <Reveal delay={120}><Text maxFontSizeMultiplier={FONT_CAP} style={[s.title, { textAlign: "center", marginTop: 40 }]}>{"Everything your\u00A0family will one\u00A0day\u00A0need."}</Text></Reveal>
                 <Reveal delay={220}>
                   <Text maxFontSizeMultiplier={FONT_CAP} style={[s.sub, { textAlign: "center" }]}>
                     Accounts, IDs, policies and the instructions only you know — sealed on this phone with a key only you hold.
