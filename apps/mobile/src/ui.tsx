@@ -188,7 +188,7 @@ export function Button({ onPress, label, variant = "ink", disabled, busy, busyLa
       style={[s.btn, isText && s.btnText, { backgroundColor: fill }, style]}>
       <View style={s.row}>
         {busy ? <Spinner color={fg} /> : icon ? <Icon name={icon} size={20} color={fg} /> : null}
-        <Text maxFontSizeMultiplier={fontCaps.body} style={[s.btnLabel, { color: fg }, (busy || icon) && { marginLeft: 8 }]}>{busy && busyLabel ? busyLabel : label}</Text>
+        <Text maxFontSizeMultiplier={fontCaps.body} style={[s.btnLabel, { color: fg, flexShrink: 1, textAlign: "center" }, (busy || icon) && { marginLeft: 8 }]}>{busy && busyLabel ? busyLabel : label}</Text>
       </View>
     </Press>
   );

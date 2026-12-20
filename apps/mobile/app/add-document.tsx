@@ -169,11 +169,11 @@ export default function AddDocument() {
             </>
           ) : (
             <>
-              <Txt variant="title" style={{ marginTop: 8 }} accessibilityRole="header">{add.nameTitle}</Txt>
+              <Txt variant="title" style={{ marginTop: 8, paddingBottom: 4 }} accessibilityRole="header">{add.nameTitle}</Txt>
               <View style={[st.preview, { backgroundColor: c.surface, borderColor: c.hairline }]}>
                 {picked?.isImage ? <Image source={{ uri: picked.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Icon name="documents" size={40} color={c.text3} />}
               </View>
-              {picked ? <Txt variant="caption" numberOfLines={1} style={{ marginTop: 8 }}>{picked.name}</Txt> : null}
+              {picked ? <Txt variant="caption" numberOfLines={2} style={{ marginTop: 8, paddingBottom: 2 }}>{picked.name}</Txt> : null}
               <View style={{ marginTop: 24 }}>
                 <Field label={add.nameLabel}>
                   <Input value={title} onChangeText={setTitle} placeholder={add.namePlaceholder} returnKeyType="done" accessibilityLabel={add.namePlaceholder} />

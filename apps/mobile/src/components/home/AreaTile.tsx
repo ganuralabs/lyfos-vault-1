@@ -44,7 +44,7 @@ export function AreaTile({ areaId, count, onPress }: { areaId: string; count: nu
         <SegmentGlyph index={index} filled={!empty} />
       </View>
       <View>
-        <Text maxFontSizeMultiplier={1.2} numberOfLines={2} style={[s.name, { color: empty ? c.text2 : c.text }]}>{area.label}</Text>
+        <Text maxFontSizeMultiplier={fontCaps.body} style={[s.name, { color: empty ? c.text2 : c.text }]}>{area.label}</Text>
         <Text maxFontSizeMultiplier={fontCaps.caption} style={s.caption}>{caption}</Text>
       </View>
     </Press>

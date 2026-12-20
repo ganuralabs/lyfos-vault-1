@@ -27,7 +27,7 @@ export function AreaGrid({ value, onChange }: { value: string; onChange: (id: st
             style={[st.row, { backgroundColor: look.fill, borderColor: look.border, borderWidth: look.borderWidth }]}
           >
             <Icon name={AREA_ICONS[a.id as AreaId] ?? "folder"} size={20} color={look.icon} />
-            <Text maxFontSizeMultiplier={fontCaps.body} numberOfLines={2} style={[type.bodyMedium, st.label, { color: look.text }]}>{a.label}</Text>
+            <Text maxFontSizeMultiplier={fontCaps.body} style={[type.bodyMedium, st.label, { color: look.text }]}>{a.label}</Text>
             {on ? <Icon name="check" size={16} color={c.accent} style={st.check} /> : null}
           </Press>
         );
@@ -38,7 +38,7 @@ export function AreaGrid({ value, onChange }: { value: string; onChange: (id: st
 
 const st = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  row: { flexBasis: "45%", flexGrow: 1, minHeight: 48, borderRadius: radii.control, flexDirection: "row", alignItems: "center", paddingVertical: 4, paddingLeft: 12, paddingRight: 8 },
+  row: { flexBasis: "45%", flexGrow: 1, minHeight: 48, borderRadius: radii.control, flexDirection: "row", alignItems: "center", paddingVertical: 8, paddingLeft: 12, paddingRight: 8 },
   label: { flex: 1, marginLeft: 8 },
   check: { marginLeft: 4 }
 });

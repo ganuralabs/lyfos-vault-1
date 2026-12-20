@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "../../icons";
 import { Press, thud } from "../../ui";
 import { useTheme } from "../../ThemeContext";
-import { layout, radii, type } from "../../theme";
+import { fontCaps, layout, radii, type } from "../../theme";
 
 export const PILL_HEIGHT = 52;
 
@@ -27,7 +27,7 @@ export function AddPill({ onPress }: { onPress: () => void }) {
         <Press onPress={() => { thud(); onPress(); }} accessibilityRole="button" accessibilityLabel="Add document" haptic={false}
           style={[st.pill, { backgroundColor: c.ink }, shadow.float]}>
           <Icon name="plus" size={20} color={c.onInk} />
-          <Text maxFontSizeMultiplier={1.2} style={[type.bodyMedium, { color: c.onInk }]}>Add document</Text>
+          <Text maxFontSizeMultiplier={fontCaps.body} style={[type.bodyMedium, { color: c.onInk, flexShrink: 1, textAlign: "center" }]}>Add document</Text>
         </Press>
       </View>
     </>
@@ -37,5 +37,5 @@ export function AddPill({ onPress }: { onPress: () => void }) {
 const st = StyleSheet.create({
   fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
   wrap: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
-  pill: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: PILL_HEIGHT, minWidth: 200, paddingHorizontal: 24, borderRadius: radii.pill }
+  pill: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: PILL_HEIGHT, minWidth: 200, maxWidth: "92%", paddingVertical: 12, paddingHorizontal: 24, borderRadius: radii.pill }
 });
