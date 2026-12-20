@@ -197,7 +197,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
           <Animated.View style={{ flex: 1, opacity: fade }}>
             <Txt variant="title1" accessibilityRole="header">Check your page</Txt>
             <Text style={[st.body, { color: c.text3 }]}>Question {q + 1} of 3</Text>
-            <View style={{ flex: 1, minHeight: 8 }} />
+            <View style={{ flex: 0.45, minHeight: 8 }} />
             <Animated.View style={{ transform: [{ translateX: shake }] }}>
               <Text style={[st.q, { color: c.text }]}>Which is word {asked[q] + 1}?</Text>
               <View style={st.opts}>
