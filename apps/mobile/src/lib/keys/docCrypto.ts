@@ -41,3 +41,12 @@ export function unwrapDocKey(vaultKey: Uint8Array, wrapped: Uint8Array, ctx: Doc
   return open(vaultKey, wrapped, aad("lyfos/v2/wrap", ctx));
 }
 
+
+/** Small metadata seal (title, mime, kind, size) under the doc key. Own AAD domain, so a meta blob
+ * can never be opened as a document body or the other way round. */
+export function sealDocMeta(docKey: Uint8Array, plaintext: Uint8Array, ctx: DocContext): Uint8Array {
+  return seal(docKey, plaintext, aad("lyfos/v2/doc-meta", ctx));
+}
+export function openDocMeta(docKey: Uint8Array, blob: Uint8Array, ctx: DocContext): Uint8Array {
+  return open(docKey, blob, aad("lyfos/v2/doc-meta", ctx));
+}
