@@ -3,10 +3,10 @@
 // Props come from route params in the real flow; the preview route generates a demo phrase.
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions, ActivityIndicator, Animated } from "react-native";
+import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions, ActivityIndicator, Animated, Easing } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { BlurView } from "expo-blur";
 import Svg, { Circle, Rect, Path, G } from "react-native-svg";
 
@@ -24,10 +24,11 @@ import { useSecureScreen } from "../src/lib/useSecureScreen";
 type Step = "intro" | "save" | "words" | "check" | "done";
 const ORDER: Step[] = ["intro", "save", "check", "done"];
 
-function Illustration({ c, w = 300 }: { c: any; w?: number }) {
+function Illustration({ c, w = 300, glow = false }: { c: any; w?: number; glow?: boolean }) {
   // A page with a key on it, resting on a soft disc. Calm, no wallet look.
   return (
     <Svg width={w} height={Math.round(w * 0.764)} viewBox="0 0 220 168" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {glow ? <Circle cx="110" cy="92" r="84" fill={c.green} opacity={0.08} /> : null}
       <Circle cx="110" cy="92" r="70" fill={c.greenSoft} />
       <G rotation="-6" origin="110, 88">
         <Rect x="68" y="30" width="84" height="108" rx="12" fill={c.surface} stroke={c.hairline} strokeWidth="1.5" />
@@ -58,7 +59,8 @@ function decoys(words: string[], idx: number): string[] {
 }
 
 export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDone }: { phrase?: string; ownerName?: string; onDone?: () => void }) {
-  const { c, statusBar } = useTheme();
+  const { c, statusBar, isDark } = useTheme();
+  const { preview } = useLocalSearchParams<{ preview?: string }>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const gutter = gutterFor(width);
@@ -66,30 +68,35 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
   const words = useMemo(() => phrase.split(" "), [phrase]);
   const asked = useMemo(() => [...pickChallengeIndexes(3)].sort((a, b) => a - b), []);
   const choices = useMemo(() => asked.map((i) => decoys(words, i)), [asked, words]);
-  const [step, setStep] = useState<Step>("intro");
+  const [step, setStep] = useState<Step>(preview === "selected" ? "check" : preview === "preparing" ? "save" : "intro");
   const [picked, setPicked] = useState<(string | null)[]>([null, null, null]);
+  const introIn = useRef(new Animated.Value(0)).current;
+  const seal = useRef(new Animated.Value(0.6)).current;
   const [checked, setChecked] = useState(false);
   const [q, setQ] = useState(0);
   const reduced = useReducedMotion();
   const fade = useRef(new Animated.Value(1)).current;
-  const pop = useRef(new Animated.Value(0.6)).current;
-  const shake = useRef(new Animated.Value(0)).current;
+    const shake = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (reduced) { fade.setValue(1); return; }
     fade.setValue(0);
     Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
   }, [step, q, reduced, fade]);
   useEffect(() => {
-    if (step !== "done") return;
-    if (reduced) { pop.setValue(1); return; }
-    pop.setValue(0.6);
-    Animated.spring(pop, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }).start();
-  }, [step, reduced, pop]);
+    if (step !== "intro" && step !== "done") return;
+    if (reduced) { introIn.setValue(1); seal.setValue(1); return; }
+    introIn.setValue(0); seal.setValue(0.6);
+    Animated.timing(introIn, { toValue: 1, duration: 420, useNativeDriver: true }).start();
+    if (step === "done") {
+      Animated.sequence([Animated.delay(260), Animated.timing(seal, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start();
+    }
+  }, [step, reduced, introIn, seal]);
+  useEffect(() => { if (preview === "selected") setPicked([words[asked[0]], null, null]); }, [preview, words, asked]);
   function doShake() {
     if (reduced) return;
     Animated.sequence([8, -8, 8, -8, 0].map((v) => Animated.timing(shake, { toValue: v, duration: 48, useNativeDriver: true }))).start();
   }
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(preview === "preparing");
   const [pdfNote, setPdfNote] = useState<string | null>(null);
   const [pdfFailed, setPdfFailed] = useState(false);
 
@@ -130,7 +137,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
         {step === "intro" && (
           <View style={{ flex: 1 }}>
             <View style={{ flex: 1, minHeight: 16 }} />
-            <View style={{ alignItems: "center" }}><Illustration c={c} w={300} /></View>
+            <Animated.View style={{ alignItems: "center", opacity: introIn, transform: [{ translateY: introIn.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }, { scale: introIn.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}><Illustration c={c} w={300} glow={isDark} /></Animated.View>
             <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Your recovery page</Txt>
             <Text style={[st.lead, { color: c.text }]}>If you lose this phone, this page is how you open your vault on a new one. Lyfos can't open it for you. That is what keeps it private.</Text>
             <Text style={[st.body, { color: c.text3 }]}>Print it and keep it with your will and property papers.</Text>
@@ -235,10 +242,10 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
         {step === "done" && (
           <View style={{ flex: 1 }}>
             <View style={{ flex: 0.8, minHeight: 16 }} />
-            <Animated.View style={{ alignItems: "center", transform: [{ scale: pop }] }}>
-              <Illustration c={c} w={260} />
-              <View style={[st.seal, { backgroundColor: c.green, borderColor: c.bg }]}><Icon name="check" size={26} color={c.onInk} /></View>
-            </Animated.View>
+            <View style={{ alignItems: "center" }}>
+              <Animated.View style={{ opacity: introIn }}><Illustration c={c} w={280} glow={isDark} /></Animated.View>
+              <Animated.View style={[st.seal, { backgroundColor: c.green, borderColor: c.bg, opacity: seal.interpolate({ inputRange: [0.6, 1], outputRange: [0, 1] }), transform: [{ scale: seal }] }]}><Icon name="check" size={26} color={c.onInk} /></Animated.View>
+            </View>
             <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Page saved</Txt>
             <Text style={[st.lead, { color: c.text }]}>Your vault can come back on any phone.</Text>
             <Text style={[st.body, { color: c.text3 }]}>Keep the page where your family will find it.</Text>
