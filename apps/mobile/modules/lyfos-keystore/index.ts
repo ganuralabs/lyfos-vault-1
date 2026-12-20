@@ -4,6 +4,14 @@ import { requireOptionalNativeModule } from "expo-modules-core";
 export type DeviceKeyInfo = { hardwareBacked: boolean; strongBox?: boolean; level?: string };
 export type DeviceKey = { publicKey: string; hardwareBacked: boolean; strongBox?: boolean };
 
+/** Typed result of Restore Credentials calls. Real failures reject with code E_RESTORE_* and a message holding the cause chain. */
+export type RestoreResult =
+  | { status: "ok"; payload?: string | null; responseJson?: string; authenticationResponseJson?: string; sdk?: number }
+  | { status: "unsupported"; reason: string }
+  | { status: "not_found"; reason: string };
+
+export const RESTORE_RP_ID = "lyfos.in";
+
 type Native = {
   setLocalLocked(key: string, b64: string): Promise<void>;
   getLocalLocked(key: string): Promise<string | null>;
@@ -16,7 +24,10 @@ type Native = {
   isE2eeBackupAvailable(): Promise<boolean>;
   setBlockStore(key: string, b64: string): Promise<void>;
   getBlockStore(key: string): Promise<string | null>;
-  restoreCredentialsStub(): Promise<string>;
+  restoreCredentialsSupport(): Promise<RestoreResult>;
+  createRestoreCredential(payloadB64: string, rpId: string): Promise<RestoreResult>;
+  getRestoreCredential(rpId: string): Promise<RestoreResult>;
+  clearRestoreCredential(): Promise<RestoreResult>;
 };
 
 const native = requireOptionalNativeModule<Native>("LyfosKeystore");
@@ -39,4 +50,9 @@ export const deviceKeyInfo = (alias: string) => mod().deviceKeyInfo(alias);
 export const isE2eeBackupAvailable = () => mod().isE2eeBackupAvailable();
 export const setBlockStore = (k: string, b64: string) => mod().setBlockStore(k, b64);
 export const getBlockStore = (k: string) => mod().getBlockStore(k);
-export const restoreCredentialsStub = () => mod().restoreCredentialsStub();
+export const restoreCredentialsSupport = () => mod().restoreCredentialsSupport();
+/** payloadBase64 decodes to 1..64 bytes (stored as WebAuthn user.id; returned as userHandle on restore). */
+export const createRestoreCredential = (payloadBase64: string, rpId: string = RESTORE_RP_ID) =>
+  mod().createRestoreCredential(payloadBase64, rpId);
+export const getRestoreCredential = (rpId: string = RESTORE_RP_ID) => mod().getRestoreCredential(rpId);
+export const clearRestoreCredential = () => mod().clearRestoreCredential();

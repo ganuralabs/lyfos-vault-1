@@ -5,6 +5,7 @@
 import React, { useState } from "react";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import * as K from "../../modules/lyfos-keystore";
+import { loadBackupKey, saveBackupKey, clearBackupKey } from "../../src/lib/keys/androidBackup";
 
 type Line = { name: string; ok: boolean; ms: number; detail: string };
 
@@ -46,7 +47,13 @@ export default function KeystoreSpike() {
           ["isE2eeBackupAvailable", () => K.isE2eeBackupAvailable()],
           ["setBlockStore", () => K.setBlockStore("spike", TEST_B64)],
           ["getBlockStore", async () => { const v = await K.getBlockStore("spike"); if (v !== TEST_B64) throw new Error("mismatch " + v); return "roundtrip ok"; }],
-          ["restoreCredentialsStub (expect reject)", async () => { try { await K.restoreCredentialsStub(); } catch (e: any) { return "rejected: " + e.message; } throw new Error("did not reject"); }],
+          ["restoreCredentialsSupport", () => K.restoreCredentialsSupport()],
+          ["createRestoreCredential", async () => { const r = await K.createRestoreCredential(TEST_B64); if (r.status === "ok") return "created"; return `${r.status} (acceptable on emulator): ${"reason" in r ? r.reason : ""}`; }],
+          ["getRestoreCredential", async () => { const r = await K.getRestoreCredential(); if (r.status === "ok") { if (r.payload !== TEST_B64) throw new Error("payload mismatch " + r.payload); return "payload roundtrip ok"; } return `${r.status}: ${"reason" in r ? r.reason : ""}`; }],
+          ["saveBackupKey (both)", async () => JSON.stringify(await saveBackupKey(new Uint8Array(Array.from({ length: 32 }, (_, i) => i))))],
+          ["loadBackupKey (rc then blockstore)", async () => { const r = await loadBackupKey(); if (!r.bytes || r.bytes.length !== 32 || r.bytes[31] !== 31) throw new Error("no/incorrect bytes: " + JSON.stringify(r.tried)); return `source=${r.source} ${JSON.stringify(r.tried)}`; }],
+          ["clearRestoreCredential", async () => JSON.stringify(await K.clearRestoreCredential())],
+          ["clearBackupKey", async () => { await clearBackupKey(); return "cleared"; }],
           ["setLocalLocked (expect reject)", async () => { try { await K.setLocalLocked("spike", TEST_B64); } catch (e: any) { return "rejected: " + e.message; } throw new Error("did not reject"); }],
         ] as [string, () => Promise<unknown>][])),
     ["createDeviceKey", async () => { const r = await K.createDeviceKey("spike"); lastPub = r.publicKey; return JSON.stringify(r); }],

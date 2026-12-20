@@ -7,7 +7,34 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
+import android.os.CancellationSignal
 import android.util.Base64
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CreateCredentialResponse
+import androidx.credentials.CreateRestoreCredentialRequest
+import androidx.credentials.CreateRestoreCredentialResponse
+import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.GetRestoreCredentialOption
+import androidx.credentials.RestoreCredential
+import androidx.credentials.exceptions.ClearCredentialException
+import androidx.credentials.exceptions.ClearCredentialProviderConfigurationException
+import androidx.credentials.exceptions.ClearCredentialUnsupportedException
+import androidx.credentials.exceptions.CreateCredentialCancellationException
+import androidx.credentials.exceptions.CreateCredentialException
+import androidx.credentials.exceptions.CreateCredentialProviderConfigurationException
+import androidx.credentials.exceptions.CreateCredentialUnsupportedException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
+import androidx.credentials.exceptions.NoCredentialException
+import androidx.credentials.exceptions.restorecredential.E2eeUnavailableException
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.SecureRandom
+import java.util.concurrent.Executors
 import com.google.android.gms.auth.blockstore.Blockstore
 import com.google.android.gms.auth.blockstore.RetrieveBytesRequest
 import com.google.android.gms.auth.blockstore.StoreBytesData
@@ -28,8 +55,63 @@ class LyfosKeystoreModule : Module() {
 
   private fun ks(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
   private fun unsupportedIos() { throw CodedException("unsupported: iOS Keychain is iOS-only") }
-  private fun notImplemented(): String {
-    throw CodedException("TODO: Restore Credentials not implemented (dependency androidx.credentials resolves; API unused)")
+  private val executor by lazy { Executors.newSingleThreadExecutor() }
+  private val b64url = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+
+  // Restore Credentials need Android 9 (API 28) and Google Play services.
+  private fun restoreUnsupportedReason(): String? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return "Android ${Build.VERSION.SDK_INT} < 9 (API 28)"
+    return try {
+      ctx.packageManager.getPackageInfo("com.google.android.gms", 0); null
+    } catch (e: PackageManager.NameNotFoundException) { "Google Play services not installed" }
+  }
+  private fun unsupported(promise: Promise, reason: String) =
+    promise.resolve(mapOf("status" to "unsupported", "reason" to reason))
+
+  // Expo drops exception causes, so put type + cause chain into the message and a code in the code.
+  private fun describe(e: Throwable): String {
+    val parts = mutableListOf<String>()
+    var t: Throwable? = e
+    var n = 0
+    while (t != null && n < 4) { parts.add("${t.javaClass.simpleName}: ${t.message}"); t = t.cause; n++ }
+    val type = (e as? CreateCredentialException)?.type ?: (e as? GetCredentialException)?.type ?: ""
+    return parts.joinToString(" <- ") + if (type.isNotEmpty()) " [type=$type]" else ""
+  }
+  private fun codeFor(e: Throwable): String = when (e) {
+    is CreateCredentialCancellationException -> "E_RESTORE_CANCELLED"
+    is E2eeUnavailableException -> "E_RESTORE_E2EE_UNAVAILABLE"
+    is NoCredentialException -> "E_RESTORE_NOT_FOUND"
+    is CreateCredentialUnsupportedException, is GetCredentialUnsupportedException,
+    is CreateCredentialProviderConfigurationException, is GetCredentialProviderConfigurationException,
+    is ClearCredentialProviderConfigurationException, is ClearCredentialUnsupportedException -> "E_RESTORE_UNSUPPORTED"
+    is CreateCredentialException -> "E_RESTORE_CREATE"
+    is GetCredentialException -> "E_RESTORE_GET"
+    is ClearCredentialException -> "E_RESTORE_CLEAR"
+    else -> "E_RESTORE"
+  }
+  private fun fail(promise: Promise, e: Throwable) = promise.reject(codeFor(e), describe(e), e)
+
+  // WebAuthn-style registration options built locally (no server). The payload rides in user.id
+  // (WebAuthn allows <= 64 bytes) and comes back as response.userHandle on restore.
+  private fun regJson(payload: ByteArray, rpId: String): String {
+    val ch = ByteArray(32).also { SecureRandom().nextBytes(it) }
+    return JSONObject()
+      .put("challenge", Base64.encodeToString(ch, b64url))
+      .put("rp", JSONObject().put("name", "Lyfos").put("id", rpId))
+      .put("user", JSONObject().put("id", Base64.encodeToString(payload, b64url))
+        .put("name", "lyfos-vault").put("displayName", "Lyfos Vault"))
+      .put("pubKeyCredParams", JSONArray().put(JSONObject().put("type", "public-key").put("alg", -7)))
+      .put("timeout", 1800000)
+      .put("attestation", "none")
+      .put("excludeCredentials", JSONArray())
+      .put("authenticatorSelection", JSONObject().put("residentKey", "required")
+        .put("requireResidentKey", true).put("userVerification", "discouraged"))
+      .toString()
+  }
+  private fun authJson(rpId: String): String {
+    val ch = ByteArray(32).also { SecureRandom().nextBytes(it) }
+    return JSONObject().put("challenge", Base64.encodeToString(ch, b64url))
+      .put("rpId", rpId).put("allowCredentials", JSONArray()).put("userVerification", "discouraged").toString()
   }
   private fun a(alias: String) = "in.lyfos.spike.$alias"
 
@@ -139,10 +221,76 @@ class LyfosKeystoreModule : Module() {
         .addOnFailureListener { promise.reject("E_BLOCKSTORE", it.message ?: "retrieveBytes failed", it) }
     }
 
-    // TODO: Credential Manager Restore Credentials (androidx.credentials CreateRestoreCredentialRequest /
-    // GetRestoreCredentialRequest). Needs an Activity context and a real new-phone restore to prove; not implemented.
-    AsyncFunction("restoreCredentialsStub") { ->
-      notImplemented()
+    // Credential Manager Restore Credentials. Results are typed: {status: "ok"|"unsupported"|"not_found", ...}.
+    AsyncFunction("restoreCredentialsSupport") { ->
+      restoreUnsupportedReason()?.let { mapOf("status" to "unsupported", "reason" to it) }
+        ?: mapOf("status" to "ok", "sdk" to Build.VERSION.SDK_INT)
+    }
+
+    AsyncFunction("createRestoreCredential") { payloadB64: String, rpId: String, promise: Promise ->
+      restoreUnsupportedReason()?.let { return@AsyncFunction unsupported(promise, it) }
+      val bytes = try { Base64.decode(payloadB64, Base64.NO_WRAP) } catch (e: Exception) {
+        return@AsyncFunction promise.reject("E_RESTORE_BAD_INPUT", "payload is not base64: ${e.message}", e)
+      }
+      if (bytes.isEmpty() || bytes.size > 64) {
+        return@AsyncFunction promise.reject("E_RESTORE_BAD_INPUT", "payload must be 1..64 bytes (WebAuthn user.id), got ${bytes.size}", null)
+      }
+      val req = CreateRestoreCredentialRequest(regJson(bytes, rpId), true)
+      try {
+        CredentialManager.create(ctx).createCredentialAsync(ctx, req, CancellationSignal(), executor,
+          object : CredentialManagerCallback<CreateCredentialResponse, CreateCredentialException> {
+            override fun onResult(result: CreateCredentialResponse) {
+              promise.resolve(mapOf("status" to "ok", "responseJson" to ((result as? CreateRestoreCredentialResponse)?.responseJson ?: "")))
+            }
+            override fun onError(e: CreateCredentialException) {
+              if (codeFor(e) == "E_RESTORE_UNSUPPORTED") unsupported(promise, describe(e)) else fail(promise, e)
+            }
+          })
+      } catch (e: Throwable) { fail(promise, e) }
+    }
+
+    AsyncFunction("getRestoreCredential") { rpId: String, promise: Promise ->
+      restoreUnsupportedReason()?.let { return@AsyncFunction unsupported(promise, it) }
+      val req = GetCredentialRequest(listOf(GetRestoreCredentialOption(authJson(rpId))))
+      try {
+        CredentialManager.create(ctx).getCredentialAsync(ctx, req, CancellationSignal(), executor,
+          object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+            override fun onResult(result: GetCredentialResponse) {
+              val c = result.credential
+              if (c !is RestoreCredential) {
+                return promise.reject("E_RESTORE_GET", "unexpected credential type ${c.type}", null)
+              }
+              val json = c.authenticationResponseJson
+              // userHandle is the user.id we registered, i.e. our payload (base64url).
+              val handle = try { JSONObject(json).getJSONObject("response").optString("userHandle", "") } catch (e: Exception) { "" }
+              val payload = if (handle.isEmpty()) null
+                else Base64.encodeToString(Base64.decode(handle, b64url), Base64.NO_WRAP)
+              promise.resolve(mapOf("status" to "ok", "payload" to payload, "authenticationResponseJson" to json))
+            }
+            override fun onError(e: GetCredentialException) {
+              when (codeFor(e)) {
+                "E_RESTORE_NOT_FOUND" -> promise.resolve(mapOf("status" to "not_found", "reason" to describe(e)))
+                "E_RESTORE_UNSUPPORTED" -> unsupported(promise, describe(e))
+                else -> fail(promise, e)
+              }
+            }
+          })
+      } catch (e: Throwable) { fail(promise, e) }
+    }
+
+    AsyncFunction("clearRestoreCredential") { promise: Promise ->
+      restoreUnsupportedReason()?.let { return@AsyncFunction unsupported(promise, it) }
+      try {
+        CredentialManager.create(ctx).clearCredentialStateAsync(
+          ClearCredentialStateRequest(ClearCredentialStateRequest.TYPE_CLEAR_RESTORE_CREDENTIAL),
+          CancellationSignal(), executor,
+          object : CredentialManagerCallback<Void?, ClearCredentialException> {
+            override fun onResult(result: Void?) { promise.resolve(mapOf("status" to "ok")) }
+            override fun onError(e: ClearCredentialException) {
+              if (codeFor(e) == "E_RESTORE_UNSUPPORTED") unsupported(promise, describe(e)) else fail(promise, e)
+            }
+          })
+      } catch (e: Throwable) { fail(promise, e) }
     }
   }
 }
