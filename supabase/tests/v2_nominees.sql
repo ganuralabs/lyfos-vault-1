@@ -1,11 +1,16 @@
 \set ON_ERROR_STOP on
--- Run against a LOCAL database that has migrations 0030, 0031 and 0034 applied.
+-- Run against a LOCAL database that has migrations 0030, 0031, 0034 and 0035 applied.
 begin;
 insert into auth.users (id, email) values
   ('50000000-0000-0000-0000-00000000000a', 'a@v2nom.test'),
   ('50000000-0000-0000-0000-00000000000b', 'b@v2nom.test'),
   ('50000000-0000-0000-0000-00000000000c', 'c@v2nom.test'),
   ('50000000-0000-0000-0000-00000000000d', 'd@v2nom.test');
+
+-- vault kits: the owner identity key a nominee row must carry (A real, B real; C has none)
+insert into public.vault_kits (user_id, kit_blob, identity_public_key) values
+  ('50000000-0000-0000-0000-00000000000a', 'kit', repeat('K', 43) || '='),
+  ('50000000-0000-0000-0000-00000000000b', 'kit', repeat('L', 43) || '=');
 
 -- fixtures as the table owner: docs for A and B (boxes reference vault_docs), B's nominee + box
 insert into public.vault_docs (user_id, doc_id, version, wrapped_key, meta_blob, object_path, size_bytes) values
@@ -15,10 +20,10 @@ insert into public.vault_docs (user_id, doc_id, version, wrapped_key, meta_blob,
    '50000000-0000-0000-0000-00000000000a/60000000-0000-4000-8000-000000000001/2', 1),
   ('50000000-0000-0000-0000-00000000000b', '60000000-0000-4000-8000-000000000002', 1, 'w', 'm',
    '50000000-0000-0000-0000-00000000000b/60000000-0000-4000-8000-000000000002/1', 1);
-insert into public.v2_nominees (id, owner_id, name, phone_e164, relation, invite_code_hash, status,
+insert into public.v2_nominees (id, owner_id, name, phone_e164, relation, invite_code_hash, status, owner_identity_pub,
                                 nominee_user_id, nominee_box_pub, nominee_sign_pub, key_version) values
   ('70000000-0000-4000-8000-0000000000b1', '50000000-0000-0000-0000-00000000000b', 'Bnom', '+919800000002', 'friend',
-   encode(sha256(convert_to('code-b', 'UTF8')), 'hex'), 'accepted',
+   encode(sha256(convert_to('code-b', 'UTF8')), 'hex'), 'accepted', repeat('L', 43) || '=',
    '50000000-0000-0000-0000-00000000000d', repeat('B', 43) || '=', repeat('S', 43) || '=', 1);
 insert into public.v2_nominee_boxes (owner_id, nominee_id, doc_id, doc_version, key_version, box, owner_sig) values
   ('50000000-0000-0000-0000-00000000000b', '70000000-0000-4000-8000-0000000000b1',
@@ -28,26 +33,26 @@ insert into public.v2_nominee_boxes (owner_id, nominee_id, doc_id, doc_version, 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '50000000-0000-0000-0000-00000000000a', true);
 
-insert into public.v2_nominees (id, owner_id, name, phone_e164, relation, invite_code_hash) values
+insert into public.v2_nominees (id, owner_id, name, phone_e164, relation, invite_code_hash, owner_identity_pub) values
   ('70000000-0000-4000-8000-0000000000a1', '50000000-0000-0000-0000-00000000000a', 'Priya', '+919800000001', 'sister',
-   encode(sha256(convert_to('code-1', 'UTF8')), 'hex'));
+   encode(sha256(convert_to('code-1', 'UTF8')), 'hex'), repeat('K', 43) || '=');
 do $$ begin
   if (select count(*) from public.v2_nominees) <> 1 then raise exception 'FAIL: A cannot see exactly own nominee'; end if;
   -- cannot insert for another owner
   begin
-    insert into public.v2_nominees (owner_id, name, phone_e164, relation, invite_code_hash) values
-      ('50000000-0000-0000-0000-00000000000b', 'x', '+919800000009', 'x', repeat('a', 64));
+    insert into public.v2_nominees (owner_id, name, phone_e164, relation, invite_code_hash, owner_identity_pub) values
+      ('50000000-0000-0000-0000-00000000000b', 'x', '+919800000009', 'x', repeat('a', 64), repeat('L', 43) || '=');
     raise exception 'FAIL: A inserted a nominee for B';
   exception when insufficient_privilege then null; end;
   -- cannot insert pre-accepted / pre-released rows (columns are not granted)
   begin
-    insert into public.v2_nominees (owner_id, name, phone_e164, relation, invite_code_hash, status) values
-      ('50000000-0000-0000-0000-00000000000a', 'x', '+919800000008', 'x', repeat('b', 64), 'verified');
+    insert into public.v2_nominees (owner_id, name, phone_e164, relation, invite_code_hash, status, owner_identity_pub) values
+      ('50000000-0000-0000-0000-00000000000a', 'x', '+919800000008', 'x', repeat('b', 64), 'verified', repeat('K', 43) || '=');
     raise exception 'FAIL: A inserted with status';
   exception when insufficient_privilege then null; end;
   begin
-    insert into public.v2_nominees (owner_id, name, phone_e164, relation, invite_code_hash, released_at) values
-      ('50000000-0000-0000-0000-00000000000a', 'x', '+919800000008', 'x', repeat('c', 64), now());
+    insert into public.v2_nominees (owner_id, name, phone_e164, relation, invite_code_hash, released_at, owner_identity_pub) values
+      ('50000000-0000-0000-0000-00000000000a', 'x', '+919800000008', 'x', repeat('c', 64), now(), repeat('K', 43) || '=');
     raise exception 'FAIL: A set released_at';
   exception when insufficient_privilege then null; end;
   -- no direct update / delete
@@ -57,6 +62,29 @@ do $$ begin
   exception when insufficient_privilege then null; end;
   begin delete from public.v2_nominees; raise exception 'FAIL: A direct delete';
   exception when insufficient_privilege then null; end;
+  -- the identity key must be supplied, and must equal the owner's own vault kit key
+  begin
+    insert into public.v2_nominees (owner_id, name, phone_e164, relation, invite_code_hash) values
+      ('50000000-0000-0000-0000-00000000000a', 'x', '+919800000007', 'x', repeat('d', 64));
+    raise exception 'FAIL: invite without owner_identity_pub';
+  exception when not_null_violation then null; end;
+  begin
+    insert into public.v2_nominees (owner_id, name, phone_e164, relation, invite_code_hash, owner_identity_pub) values
+      ('50000000-0000-0000-0000-00000000000a', 'x', '+919800000007', 'x', repeat('e', 64), repeat('Z', 43) || '=');
+    raise exception 'FAIL: invite with a key that is not the owner kit key';
+  exception when check_violation then null; end;
+  begin
+    insert into public.v2_nominees (owner_id, name, phone_e164, relation, invite_code_hash, owner_identity_pub) values
+      ('50000000-0000-0000-0000-00000000000a', 'x', '+919800000007', 'x', repeat('f', 64), repeat('L', 43) || '=');
+    raise exception 'FAIL: invite with another owner''s kit key';
+  exception when check_violation then null; end;
+  begin
+    insert into public.v2_nominees (owner_id, name, phone_e164, relation, invite_code_hash, owner_identity_pub) values
+      ('50000000-0000-0000-0000-00000000000a', 'x', '+919800000007', 'x', repeat('f', 64), 'short');
+    raise exception 'FAIL: bad key length accepted';
+  exception when check_violation then null; end;
+  -- the owner reads the key back
+  if (select owner_identity_pub from public.v2_nominees) <> repeat('K', 43) || '=' then raise exception 'FAIL: owner cannot read owner_identity_pub'; end if;
   -- the invite hash is not readable, even by the owner
   begin perform invite_code_hash from public.v2_nominees; raise exception 'FAIL: A read invite_code_hash';
   exception when insufficient_privilege then null; end;
@@ -104,6 +132,9 @@ do $$ begin
   if (select count(*) from public.v2_nominees) <> 1 then raise exception 'FAIL: C should see exactly one row'; end if;
   if (select status from public.v2_nominees) <> 'accepted' or (select key_version from public.v2_nominees) <> 1
     then raise exception 'FAIL: accept did not set status/key_version'; end if;
+  if (select owner_identity_pub from public.v2_nominees) <> repeat('K', 43) || '=' then raise exception 'FAIL: nominee cannot read owner_identity_pub'; end if;
+  begin update public.v2_nominees set owner_identity_pub = repeat('Z', 43) || '='; raise exception 'FAIL: C changed owner_identity_pub';
+  exception when insufficient_privilege then null; end;
   begin perform invite_code_hash from public.v2_nominees; raise exception 'FAIL: C read invite_code_hash';
   exception when insufficient_privilege then null; end;
   begin update public.v2_nominees set status = 'verified'; raise exception 'FAIL: C direct update';

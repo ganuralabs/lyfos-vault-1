@@ -2,10 +2,9 @@
 // Pure TS with an injectable backend so it runs under node:test. The server only ever sees public keys,
 // the sha256 of an invite code, signed boxes and status. Never logs key material or invite codes.
 //
-// SCHEMA GAP: v2_nominees has no owner_identity_pub column, so a nominee device cannot learn the owner's
-// identity key from the server. The pinned-key step is therefore behind the injectable `getOwnerIdentityPub`
-// (default: returns null, so opening is refused with OwnerKeyUnpinnedError). Migration 0035 should add
-// `owner_identity_pub text` (44 chars, set by the owner at invite time, copied into the select grant).
+// Owner identity key: migration 0035 adds v2_nominees.owner_identity_pub, set by the owner at invite time and
+// checked by the server against the owner's vault_kits row. The nominee pins the first value it sees (TOFU,
+// AsyncStorage). If the row's key later differs from the pin, opening throws OwnerKeyChangedError.
 //
 // Nominee secrets (box secret + sign seed, 64 bytes) live in the same keystore as the vault secrets
 // (setLocalLocked / Face ID gated) under their own item name NOMINEE_ITEM. The owner identity pubs a nominee
@@ -39,6 +38,7 @@ export class NomineeNotReadyError extends NomineeStoreError {
 export class NomineeInputError extends NomineeStoreError { constructor(m: string) { super("NomineeInputError", m); } }
 export class NomineeKeysMissingError extends NomineeStoreError { constructor() { super("NomineeKeysMissingError", "nominee keys are not on this device"); } }
 export class OwnerKeyUnpinnedError extends NomineeStoreError { constructor() { super("OwnerKeyUnpinnedError", "owner identity key is not pinned"); } }
+export class OwnerKeyChangedError extends NomineeStoreError { constructor() { super("OwnerKeyChangedError", "owner identity key differs from the pinned key"); } }
 export class InviteError extends NomineeStoreError { constructor() { super("InviteError", "invite is invalid or already used"); } }
 export class NomineeVaultLockedError extends NomineeStoreError { constructor() { super("NomineeVaultLockedError", "vault is locked"); } }
 export class DocNotFoundError extends NomineeStoreError { constructor() { super("DocNotFoundError", "document version not found"); } }
@@ -47,10 +47,10 @@ export class NomineeBackendError extends NomineeStoreError { constructor(public 
 // ---------------------------------------------------------------- rows (as stored)
 export interface NomineeRow {
   id: string; owner_id: string; name: string; phone_e164: string; relation: string; status: NomineeStatus;
-  nominee_user_id: string | null; nominee_box_pub: string | null; nominee_sign_pub: string | null;
+  owner_identity_pub: string | null; nominee_user_id: string | null; nominee_box_pub: string | null; nominee_sign_pub: string | null;
   key_version: number; released_at: string | null; created_at: string;
 }
-export interface NomineeInsert { id: string; owner_id: string; name: string; phone_e164: string; relation: string; invite_code_hash: string; }
+export interface NomineeInsert { id: string; owner_id: string; name: string; phone_e164: string; relation: string; invite_code_hash: string; owner_identity_pub: string; }
 export interface BoxRow {
   owner_id: string; nominee_id: string; doc_id: string; doc_version: number; key_version: number;
   box: string; owner_sig: string; unverified_at_share: boolean; created_at?: string;
@@ -94,7 +94,7 @@ export interface NomineeStoreDeps {
   keystore?: NomineeKeystore;
   /** Owner secrets (vault key + identity seed). The store wipes them after use. Defaults to keyService.unlockSecrets. */
   getSecrets?: () => Promise<KitSecrets | null>;
-  /** Owner identity public key for a nominee row. Needs a server column (see SCHEMA GAP); default returns null. */
+  /** Owner identity public key for a nominee row. Default: the row's owner_identity_pub column. */
   getOwnerIdentityPub?: (n: NomineeRow) => Promise<Uint8Array | null>;
   clock?: () => number;
 }
@@ -104,7 +104,7 @@ let injected: NomineeStoreDeps | null = null;
 export function configureNomineeStore(d: NomineeStoreDeps | null): void { injected = d; }
 
 // ---------------------------------------------------------------- default backend (Supabase)
-const NOMINEE_COLS = "id, owner_id, name, phone_e164, relation, status, nominee_user_id, nominee_box_pub, nominee_sign_pub, key_version, released_at, created_at";
+const NOMINEE_COLS = "id, owner_id, name, phone_e164, relation, status, owner_identity_pub, nominee_user_id, nominee_box_pub, nominee_sign_pub, key_version, released_at, created_at";
 const BOX_COLS = "owner_id, nominee_id, doc_id, doc_version, key_version, box, owner_sig, unverified_at_share, created_at";
 const CHECK_COLS = "id, nominee_id, owner_id, challenge_id, box, expected_hash, reply_sig, replied_at, created_at";
 
@@ -151,7 +151,10 @@ async function deps(): Promise<D> {
   return {
     keystore: d.keystore ?? ((await import("../../../modules/lyfos-keystore")) as unknown as NomineeKeystore),
     getSecrets: d.getSecrets ?? (async () => (await import("./keyService")).unlockSecrets()),
-    getOwnerIdentityPub: d.getOwnerIdentityPub ?? (async () => null),
+    getOwnerIdentityPub: d.getOwnerIdentityPub ?? (async (n) => {
+      if (!n.owner_identity_pub) return null;
+      try { return fromBase64(n.owner_identity_pub); } catch { return null; }
+    }),
     clock: d.clock ?? (() => Date.now()),
     backend: d.backend, storage: d.storage,
   };
@@ -220,7 +223,11 @@ export async function inviteNominee(i: InviteInput): Promise<{ nomineeId: string
   const inviteCode = formatInviteCode(raw);
   wipe(raw);
   const nomineeId = newUuid();
-  await d.backend.insertNominee({ id: nomineeId, owner_id: uid, name, phone_e164: phone, relation, invite_code_hash: inviteCodeHash(inviteCode) });
+  const ownerIdentityPub = toBase64(await withOwnerSecrets(d, async (s) => ownerPublic(s)));
+  await d.backend.insertNominee({
+    id: nomineeId, owner_id: uid, name, phone_e164: phone, relation, invite_code_hash: inviteCodeHash(inviteCode),
+    owner_identity_pub: ownerIdentityPub,
+  });
   return { nomineeId, inviteCode };
 }
 
@@ -386,11 +393,15 @@ async function readPins(d: D): Promise<Record<string, string>> {
   if (!raw) return {};
   try { const v = JSON.parse(raw); return v && typeof v === "object" ? v : {}; } catch { return {}; }
 }
-/** Pinned key wins (trust on first use). Otherwise ask getOwnerIdentityPub and pin what it returns. */
+/** Trust on first use: pin the first key seen. A later, different key throws OwnerKeyChangedError. */
 async function resolveOwnerPub(d: D, n: NomineeRow): Promise<Uint8Array> {
   const pins = await readPins(d);
-  if (pins[n.id]) return fromBase64(pins[n.id]);
   const pub = await d.getOwnerIdentityPub(n);
+  if (pins[n.id]) {
+    const pinned = fromBase64(pins[n.id]);
+    if (pub && toBase64(pub) !== pins[n.id]) throw new OwnerKeyChangedError();
+    return pinned;
+  }
   if (!pub || pub.length !== 32) throw new OwnerKeyUnpinnedError();
   pins[n.id] = toBase64(pub);
   await d.storage.setItem(PINS, JSON.stringify(pins));
@@ -480,7 +491,7 @@ export interface RejectedBox { nomineeId: string; docId: string; version: number
 /**
  * After release: fetches my boxes, checks the owner's signature against the PINNED owner identity key, then
  * opens. Boxes sealed under an older key_version are not tried. The caller must wipe each docKey.
- * Throws OwnerKeyUnpinnedError when a released nominee row has no pinned owner key (see SCHEMA GAP).
+ * Throws OwnerKeyUnpinnedError when a released nominee row has no owner key, OwnerKeyChangedError when it differs from the pin.
  */
 export async function openReleasedBoxes(): Promise<{ opened: OpenedBox[]; rejected: RejectedBox[] }> {
   const d = await deps();

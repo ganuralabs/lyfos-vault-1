@@ -8,19 +8,20 @@ import { wrapDocKey } from "./docCrypto";
 import {
   configureNomineeStore, inviteNominee, listNominees, markVerified, safetyCodeFor, shareDocWithNominee, reboxForNewVersion,
   flushPendingBoxes, sendYearlyCheck, checkStatus, acceptInvite, myNomineeships, answerYearlyChecks, openReleasedBoxes,
-  rotateNomineeKeys, NomineeNotReadyError, InviteError, OwnerKeyUnpinnedError, KEY_PREFIX, NOMINEE_ITEM,
+  rotateNomineeKeys, NomineeNotReadyError, InviteError, OwnerKeyUnpinnedError, OwnerKeyChangedError, KEY_PREFIX, NOMINEE_ITEM,
   type NomineeBackend, type NomineeRow, type BoxRow, type CheckRow, type NomineeStatus,
 } from "./nomineeStore";
 
 const OWNER = "owner-1", NOM = "nom-1", NOM2 = "nom-2";
 const MATRIX = new Set(["invited>removed", "accepted>verified", "accepted>removed", "verified>removed", "verified>key_changed", "key_changed>verified", "key_changed>removed"]);
 
-/** In-memory server that enforces the rules of migration 0034. */
+/** In-memory server that enforces the rules of migrations 0034 and 0035. */
 class FakeDb {
   nominees = new Map<string, NomineeRow & { invite_code_hash: string }>();
   boxes: BoxRow[] = [];
   checks: CheckRow[] = [];
   docs = new Map<string, string>(); // owner|doc|version -> wrapped_key
+  kits = new Map<string, string>(); // owner -> vault_kits.identity_public_key (base64)
   fail = { insertBox: false };
   as(uid: string): NomineeBackend {
     const db = this;
@@ -30,6 +31,8 @@ class FakeDb {
       userId: async () => uid,
       insertNominee: async (r) => {
         if (r.owner_id !== uid || !/^[0-9a-f]{64}$/.test(r.invite_code_hash)) throw err("42501");
+        if (!r.owner_identity_pub) throw err("23502");
+        if (r.owner_identity_pub.length !== 44 || db.kits.get(r.owner_id) !== r.owner_identity_pub) throw err("23514");
         if ([...db.nominees.values()].some((n) => n.invite_code_hash === r.invite_code_hash)) throw err("23505");
         db.nominees.set(r.id, { ...r, status: "invited", nominee_user_id: null, nominee_box_pub: null, nominee_sign_pub: null, key_version: 0, released_at: null, created_at: "2026-01-01T00:00:00Z" });
       },
@@ -93,10 +96,10 @@ let db: FakeDb, vaultKey: Uint8Array, identity: ReturnType<typeof generateIdenti
 let ownerStore: ReturnType<typeof mem>, nomStore: ReturnType<typeof mem>, nomKs: ReturnType<typeof kmem>;
 const ownerKs = kmem();
 const docKeys = new Map<string, Uint8Array>();
-let pinProvider: (() => Uint8Array | null) = () => identity.publicKey;
+let pinProvider: (() => Uint8Array | null) | null = null; // null = the store's default (reads the row column)
 
 function asOwner() { configureNomineeStore({ backend: db.as(OWNER), storage: ownerStore.s, keystore: ownerKs.k, clock: () => db.now, getSecrets: async () => ({ vaultKey: vaultKey.slice(), identitySeed: identity.seed.slice() }) }); }
-function asNominee(uid = NOM) { configureNomineeStore({ backend: db.as(uid), storage: nomStore.s, keystore: nomKs.k, clock: () => db.now, getOwnerIdentityPub: async () => pinProvider() }); }
+function asNominee(uid = NOM) { configureNomineeStore({ backend: db.as(uid), storage: nomStore.s, keystore: nomKs.k, clock: () => db.now, ...(pinProvider ? { getOwnerIdentityPub: async () => pinProvider!() } : {}) }); }
 function addDoc(docId: string, version: number) {
   const dk = generateDocKey(); docKeys.set(`${docId}|${version}`, dk);
   db.docs.set(`${OWNER}|${docId}|${version}`, toBase64(wrapDocKey(vaultKey, dk, { docId, version })));
@@ -112,7 +115,8 @@ async function invited(pin?: () => Uint8Array | null) {
 beforeEach(() => {
   configureNomineeStore(null);
   db = new FakeDb(); vaultKey = generateVaultKey(); identity = generateIdentityKeyPair();
-  ownerStore = mem(); nomStore = mem(); nomKs = kmem(); docKeys.clear(); pinProvider = () => identity.publicKey;
+  ownerStore = mem(); nomStore = mem(); nomKs = kmem(); docKeys.clear(); pinProvider = null;
+  db.kits.set(OWNER, toBase64(identity.publicKey));
 });
 
 test("invite shows a code once and the server holds only its sha256", async () => {
@@ -208,7 +212,8 @@ test("tampered box or signature is rejected on open", async () => {
 });
 
 test("a box signed by someone else's identity is rejected against the pinned owner key", async () => {
-  const id = await invited(() => generateIdentityKeyPair().publicKey); // nominee pinned a different key at accept
+  const other = generateIdentityKeyPair().publicKey;
+  const id = await invited(() => other); // nominee pinned a different key at accept
   addDoc("d1", 1);
   await shareDocWithNominee({ nomineeId: id, docId: "d1", version: 1 });
   db.release(id);
@@ -311,4 +316,41 @@ test("check send is refused for a key_changed nominee, and a changed key cannot 
   assert.deepEqual(await answerYearlyChecks(), { answered: 0, failed: 1 });
   asOwner();
   await assert.rejects(sendYearlyCheck(id), NomineeNotReadyError);
+});
+
+test("owner key is pinned at accept from the row's owner_identity_pub and opens boxes", async () => {
+  const id = await invited(); addDoc("d1", 1);
+  assert.equal(db.nominees.get(id)!.owner_identity_pub, toBase64(identity.publicKey));
+  const pins = JSON.parse(nomStore.m.get(`${KEY_PREFIX}nomineePins`)!);
+  assert.equal(pins[id], toBase64(identity.publicKey));
+  await shareDocWithNominee({ nomineeId: id, docId: "d1", version: 1 });
+  db.release(id); asNominee();
+  const r = await openReleasedBoxes();
+  assert.equal(r.opened.length, 1);
+});
+
+test("a different owner key on the row after the pin is rejected (OwnerKeyChangedError), nothing opens", async () => {
+  const id = await invited(); addDoc("d1", 1);
+  await shareDocWithNominee({ nomineeId: id, docId: "d1", version: 1 });
+  db.release(id);
+  db.nominees.get(id)!.owner_identity_pub = toBase64(generateIdentityKeyPair().publicKey);
+  asNominee();
+  await assert.rejects(openReleasedBoxes(), OwnerKeyChangedError);
+});
+
+test("an invite carrying a key that is not the owner's kit key is rejected", async () => {
+  db.kits.set(OWNER, toBase64(generateIdentityKeyPair().publicKey));
+  asOwner();
+  await assert.rejects(inviteNominee({ name: "A", phone: "+919876543210", relation: "r" }), { code: "23514" });
+  assert.equal(db.nominees.size, 0);
+});
+
+test("a nominee row without an owner key (pre-0035) cannot be opened", async () => {
+  const id = await invited(); addDoc("d1", 1);
+  await shareDocWithNominee({ nomineeId: id, docId: "d1", version: 1 });
+  db.release(id);
+  db.nominees.get(id)!.owner_identity_pub = null;
+  nomStore.m.delete(`${KEY_PREFIX}nomineePins`);
+  asNominee();
+  await assert.rejects(openReleasedBoxes(), OwnerKeyUnpinnedError);
 });
