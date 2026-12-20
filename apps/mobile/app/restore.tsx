@@ -88,6 +88,13 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
     router.replace("/");
   }
 
+  // Back from the entry step: pop if something is under us, else (root after sign-out or a replace) go to the vault choice.
+  function leave() {
+    tap();
+    if (router.canGoBack()) router.back();
+    else router.replace("/(entry)/create" as any);
+  }
+
   const check = validatePhrase(text);
   const typing = text.length > 0 && !/\s$/.test(text);
   let hint = "";
@@ -107,8 +114,8 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
       <StatusBar style={statusBar} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 16, paddingHorizontal: gutter, paddingBottom: insets.bottom + 16 }}>
-          {status !== "success" && mode !== "home" ? (
-            <Pressable onPress={() => open("home")} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={st.back}>
+          {status !== "success" ? (
+            <Pressable onPress={mode === "home" ? leave : () => open("home")} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={st.back}>
               <Icon name="chevronLeft" size={24} color={c.text} /><Txt variant="body">Back</Txt>
             </Pressable>
           ) : <View style={st.back} />}

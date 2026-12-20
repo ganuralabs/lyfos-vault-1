@@ -80,6 +80,8 @@ export default function SettingsScreen() {
     }, ask);
     if (r === "cancelled") return;
     if (!r.keysWiped) Alert.alert("Couldn't remove the key", "Something went wrong removing your vault key from this phone. Please try again.");
+    // Settings is a modal: close it first so the entry screens are not drawn inside the sheet.
+    try { if (router.canDismiss()) router.dismissAll(); } catch {}
     router.replace("/");
   }
 
@@ -143,7 +145,7 @@ export default function SettingsScreen() {
               <>
                 <Group>
                   {invoices.length ? <ListRow title="Invoices" value={String(invoices.length)} onPress={() => setSheet("invoices")} /> : null}
-                  <ListRow title="Sign out of this phone" chevron={false} onPress={() => { if (v2) void signOutOfThisPhone(); else signOut(); }} />
+                  <ListRow title="Sign out of this phone" chevron={false} onPress={() => { if (v2) void signOutOfThisPhone(); else { void signOut(); try { if (router.canDismiss()) router.dismissAll(); } catch {} } }} />
                   <ListRow title="Delete this phone's vault" tone="danger" chevron={false} onPress={() => setSheet("deleteVault")} />
                   <ListRow title="Delete account" tone="danger" chevron={false} onPress={() => setSheet("deleteAccount")} />
                 </Group>
@@ -453,6 +455,7 @@ function DeleteAccountBody({ onClose }: { onClose: () => void }) {
     try {
       await deleteAccount();
       onClose();
+      try { if (router.canDismiss()) router.dismissAll(); } catch {}
       router.replace("/(auth)/sign-in");
     } catch (e: any) { setError(e?.message ?? "We couldn't finish. Check your connection and try again."); setBusy(false); }
   }
