@@ -7,7 +7,7 @@ import { View, Text } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RecoveryKitScreen from "./recovery-kit";
-import { peekKitPhrase, clearKitPhrase, holdKitPhrase } from "../src/lib/keys/kitSession";
+import { peekKitPhrase, clearKitPhrase, holdKitPhrase, holdRotation, takeRotation } from "../src/lib/keys/kitSession";
 import { markKitConfirmed, rotateKit } from "../src/lib/keys/keyService";
 import { uploadKit } from "../src/lib/keys/kitStore";
 import { PrimaryButton } from "../src/ui";
@@ -26,7 +26,8 @@ export default function KitGate() {
     try {
       const r = await rotateKit();
       if (!r) { setErr("Unlock Lyfos on this phone first, then try again."); return; }
-      await uploadKit({ kitBlob: r.kitBlob, identityPublicKey: r.identityPublicKey, devicePublicKey: r.devicePublicKey, e2eeBackup: r.e2eeBackup === "confirmed" });
+      // Upload happens only after the check step passes (see onDone), so abandoning keeps the old kit.
+      holdRotation({ kitBlob: r.kitBlob, identityPublicKey: r.identityPublicKey, devicePublicKey: r.devicePublicKey, e2eeBackup: r.e2eeBackup === "confirmed" });
       holdKitPhrase(r.phrase);
       setPhrase(r.phrase);
     } catch {
@@ -38,6 +39,8 @@ export default function KitGate() {
       <RecoveryKitScreen
         phrase={phrase}
         onDone={async () => {
+          const rot = takeRotation();
+          if (rot) await uploadKit(rot); // queues for retry if offline
           await markKitConfirmed();
           clearKitPhrase();
           if (router.canGoBack()) router.back(); else router.replace("/(tabs)/home");

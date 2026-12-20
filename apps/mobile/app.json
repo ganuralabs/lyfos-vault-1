@@ -17,7 +17,7 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSFaceIDUsageDescription": "Unlock your Lyfos vault with Face ID.",
-        "NSCameraUsageDescription": "Capture documents and screenshots into your vault.",
+        "NSCameraUsageDescription": "Lyfos uses the camera to scan your Recovery Page and to capture documents into your vault.",
         "NSPhotoLibraryUsageDescription": "Attach photos of documents to your vault records.",
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -55,7 +55,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Lyfos uses the camera only to scan your Recovery Page. Nothing is saved or sent.",
+          "cameraPermission": "Lyfos uses the camera to scan your Recovery Page and to capture documents into your vault.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

@@ -3,14 +3,15 @@
 // `loadKitBlob` supplies the sealed kit (from the server) in the real flow; the preview route has none.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, useWindowDimensions, Animated, Linking, KeyboardAvoidingView, Platform, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, useWindowDimensions, Animated, Easing, Linking, KeyboardAvoidingView, Platform, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { BlurView } from "expo-blur";
 import { CameraView, useCameraPermissions } from "expo-camera";
 
 import { Icon } from "../src/icons";
+import { KitIllustration } from "../src/components/KitIllustration";
 import { PrimaryButton, Txt, tap, success, warn, useReducedMotion } from "../src/ui";
 import { gutterFor } from "../src/theme";
 import { useTheme } from "../src/ThemeContext";
@@ -25,7 +26,9 @@ type Status = "idle" | "checking" | "success" | "error";
 const MISMATCH = "That page didn't match. Check the words and try again.";
 
 export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { loadKitBlob?: () => Promise<string | null>; onDone?: () => void }) {
-  const { c, statusBar } = useTheme();
+  const { c, statusBar, isDark } = useTheme();
+  const seal = useRef(new Animated.Value(0.6)).current;
+  const { preview } = useLocalSearchParams<{ preview?: string }>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const gutter = gutterFor(width);
@@ -35,7 +38,7 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   useEffect(() => { void hasKitSession().then(setSignedIn, () => setSignedIn(false)); }, []);
   const [mode, setMode] = useState<Mode>("home");
-  const [status, setStatus] = useState<Status>("idle");
+  const [status, setStatus] = useState<Status>(preview === "success" ? "success" : "idle");
   const [message, setMessage] = useState<string>(MISMATCH);
   const [text, setText] = useState("");
   const [perm, requestPerm] = useCameraPermissions();
@@ -47,6 +50,13 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
     fade.setValue(0);
     Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
   }, [mode, status, reduced, fade]);
+
+  useEffect(() => {
+    if (status !== "success") return;
+    if (reduced) { seal.setValue(1); return; }
+    seal.setValue(0.6);
+    Animated.sequence([Animated.delay(260), Animated.timing(seal, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start();
+  }, [status, reduced, seal]);
 
   const run = useCallback(async (phrase: string) => {
     setStatus("checking");
@@ -106,8 +116,12 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
             {status === "success" ? (
               <View style={{ flex: 1 }}>
                 <View style={{ flex: 1, minHeight: 24 }} />
-                <View style={[st.seal, { backgroundColor: c.green }]}><Icon name="check" size={34} color={c.onInk} /></View>
-                <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 20 }}>Your vault key is back on this phone</Txt>
+                <View style={{ alignItems: "center" }}>
+                  <KitIllustration c={c} w={260} glow={isDark} />
+                  <Animated.View style={[st.sealCorner, { backgroundColor: c.green, borderColor: c.bg, opacity: seal.interpolate({ inputRange: [0.6, 1], outputRange: [0, 1] }), transform: [{ scale: seal }] }]}><Icon name="check" size={26} color={c.onInk} /></Animated.View>
+                </View>
+                <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Welcome back.</Txt>
+                <Text style={[st.lead, { color: c.text }]}>Your vault key is back on this phone.</Text>
                 <Text style={[st.body, { color: c.text3 }]}>Your vault can open here now.</Text>
                 <View style={{ flex: 1.4, minHeight: 24 }} />
                 <PrimaryButton label="Continue" onPress={finish} />
@@ -129,7 +143,9 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
                 <Txt variant="title1" accessibilityRole="header">Restore your vault</Txt>
                 <Text style={[st.lead, { color: c.text }]}>Use the recovery page you printed or saved when you set up Lyfos.</Text>
                 <Text style={[st.body, { color: c.text3 }]}>Scan its code with the camera, or type the 24 words in order.</Text>
-                <View style={{ flex: 1, minHeight: 32 }} />
+                <View style={{ flex: 1, minHeight: 16 }} />
+                <View style={{ alignItems: "center" }}><KitIllustration c={c} w={260} glow={isDark} /></View>
+                <View style={{ flex: 1, minHeight: 16 }} />
                 <PrimaryButton label="Scan the code" icon="search" onPress={startScan} />
                 <Pressable onPress={() => open("type")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Type the 24 words</Text></Pressable>
               </View>
@@ -203,8 +219,9 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
 
 const st = StyleSheet.create({
   back: { flexDirection: "row", alignItems: "center", minHeight: 48, marginBottom: 8, alignSelf: "flex-start" },
+  sealCorner: { position: "absolute", right: 38, bottom: 8, width: 52, height: 52, borderRadius: 26, borderWidth: 3, alignItems: "center", justifyContent: "center" },
   seal: { width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center" },
-  lead: { fontSize: 20, lineHeight: 28, fontWeight: "600", marginTop: 12 },
+  lead: { fontSize: 18, lineHeight: 26, fontWeight: "500", marginTop: 12 },
   body: { fontSize: 17, lineHeight: 24, marginTop: 12 },
   err: { marginTop: 16, fontSize: 17, lineHeight: 24, fontWeight: "500" },
   hint: { fontSize: 15, lineHeight: 21, fontWeight: "500" },

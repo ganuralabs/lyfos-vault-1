@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
 import { BlurView } from "expo-blur";
-import Svg, { Circle, Rect, Path, G } from "react-native-svg";
 
 import { Icon } from "../src/icons";
 import { PrimaryButton, Txt, tap, success, warn, useReducedMotion } from "../src/ui";
@@ -17,38 +16,13 @@ import { useTheme } from "../src/ThemeContext";
 import { generateRecoveryPhrase, pickChallengeIndexes } from "../src/lib/keys/recoveryKit";
 import { randomInt } from "../src/lib/keys/bytes";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
+import { KitIllustration as Illustration } from "../src/components/KitIllustration";
 import { QRCode } from "../src/components/QRCode";
 import { makeKitPdf, shareKitPdf } from "../src/lib/keys/kitPdf";
 import { useSecureScreen } from "../src/lib/useSecureScreen";
 
 type Step = "intro" | "save" | "words" | "check" | "done";
 const ORDER: Step[] = ["intro", "save", "check", "done"];
-
-function Illustration({ c, w = 300, glow = false }: { c: any; w?: number; glow?: boolean }) {
-  // A page with a key on it, resting on a soft disc. Calm, no wallet look.
-  return (
-    <Svg width={w} height={Math.round(w * 0.764)} viewBox="0 0 220 168" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {glow ? <Circle cx="110" cy="92" r="84" fill={c.green} opacity={0.08} /> : null}
-      <Circle cx="110" cy="92" r="70" fill={c.greenSoft} />
-      <G rotation="-6" origin="110, 88">
-        <Rect x="68" y="30" width="84" height="108" rx="12" fill={c.surface} stroke={c.hairline} strokeWidth="1.5" />
-        <Rect x="80" y="44" width="36" height="6" rx="3" fill={c.text3} opacity={0.35} />
-        <Rect x="80" y="58" width="58" height="5" rx="2.5" fill={c.text3} opacity={0.2} />
-        <Rect x="80" y="69" width="50" height="5" rx="2.5" fill={c.text3} opacity={0.2} />
-        <Rect x="80" y="80" width="54" height="5" rx="2.5" fill={c.text3} opacity={0.2} />
-        <Rect x="106" y="98" width="30" height="30" rx="5" fill="none" stroke={c.green} strokeWidth="2" />
-        <Rect x="112" y="104" width="7" height="7" rx="1.5" fill={c.green} />
-        <Rect x="123" y="104" width="7" height="7" rx="1.5" fill={c.green} opacity={0.5} />
-        <Rect x="112" y="115" width="7" height="7" rx="1.5" fill={c.green} opacity={0.5} />
-      </G>
-      <G rotation="28" origin="150, 62">
-        <Circle cx="150" cy="62" r="17" fill={c.green} />
-        <Circle cx="150" cy="62" r="6.5" fill={c.surface} />
-        <Path d="M150 78 L150 124 L161 124 L161 116 L168 116 L168 108 L161 108 L161 78 Z" fill={c.green} />
-      </G>
-    </Svg>
-  );
-}
 
 function decoys(words: string[], idx: number): string[] {
   const set = new Set<string>([words[idx]]);
@@ -172,7 +146,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
             </View>
             {pdfNote ? <Text style={[st.note, { color: c.text3 }]}>{pdfNote}</Text> : null}
             <View style={{ flex: 1, minHeight: 20 }} />
-            <PrimaryButton label={pdfFailed ? "Try Again" : "Print or save as PDF"} busy={busy} onPress={printKit} icon="arrowUp" />
+            <PrimaryButton label={pdfFailed ? "Try again" : "Print or save as PDF"} busy={busy} busyLabel="Preparing…" onPress={printKit} icon="arrowUp" />
             <Pressable onPress={() => go("words")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Show the words</Text></Pressable>
             <Pressable onPress={() => go("check")} style={st.linkTight} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.text2, fontWeight: "600" }]}>I've saved it</Text></Pressable>
           </View>
@@ -268,7 +242,7 @@ const st = StyleSheet.create({
   dot: { height: 4, flex: 1, borderRadius: 2 },
   seal: { position: "absolute", right: 38, bottom: 8, width: 52, height: 52, borderRadius: 26, borderWidth: 3, alignItems: "center", justifyContent: "center" },
   badge: { width: 72, height: 72, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  lead: { fontSize: 20, lineHeight: 28, fontWeight: "600", marginTop: 12 },
+  lead: { fontSize: 18, lineHeight: 26, fontWeight: "500", marginTop: 12 },
   body: { fontSize: 17, lineHeight: 24, marginTop: 12 },
   note: { fontSize: 15, lineHeight: 21, marginTop: 14 },
   paper: { marginTop: 22, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 18 },

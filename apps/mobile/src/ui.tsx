@@ -129,7 +129,7 @@ export function Press({ children, style, scaleTo = 0.975, haptic = true, onPress
 
 // ── Buttons ───────────────────────────────────────────────────────
 
-export function PrimaryButton({ onPress, disabled, busy, label, style, icon, tone = "ink" }: { onPress: () => void; disabled?: boolean; busy?: boolean; label: string; style?: ViewStyle; icon?: IconName; tone?: "ink" | "light" }) {
+export function PrimaryButton({ onPress, disabled, busy, busyLabel, label, style, icon, tone = "ink" }: { onPress: () => void; disabled?: boolean; busy?: boolean; busyLabel?: string; label: string; style?: ViewStyle; icon?: IconName; tone?: "ink" | "light" }) {
   const s = useStyles(uiStyles);
   const { c } = useTheme();
   const light = tone === "light";
@@ -138,7 +138,12 @@ export function PrimaryButton({ onPress, disabled, busy, label, style, icon, ton
   const offText = light ? c.nightText3 : c.text3;
   return (
     <Press onPress={onPress} disabled={disabled || busy} style={[s.btnPrimary, light && { backgroundColor: c.nightText }, off && (light ? s.btnOffNight : s.btnOffPaper), style]}>
-      {busy ? <ActivityIndicator color={light ? c.night : c.onInk} /> : (
+      {busy ? (
+        <View style={s.row}>
+          <ActivityIndicator color={light ? c.night : c.onInk} />
+          {busyLabel ? <Text maxFontSizeMultiplier={fontCaps.body} style={[s.btnPrimaryText, light && { color: c.night }, { marginLeft: 8 }]}>{busyLabel}</Text> : null}
+        </View>
+      ) : (
         <View style={s.row}>
           {icon ? <Icon name={icon} size={18} color={off ? offText : light ? c.night : c.onInk} style={{ marginRight: 8 }} /> : null}
           <Text maxFontSizeMultiplier={fontCaps.body} style={[s.btnPrimaryText, light && { color: c.night }, off && { color: offText }]}>{label}</Text>
