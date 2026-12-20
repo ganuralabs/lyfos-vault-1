@@ -5,7 +5,7 @@ import React, { useRef, useState } from "react";
 import { View, Text, Pressable, Image, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 
@@ -34,7 +34,8 @@ export default function AddDocument() {
   const [step, setStep] = useState<"choose" | "name" | "seal">("choose");
   const [picked, setPicked] = useState<Picked | null>(null);
   const [title, setTitle] = useState("");
-  const [area, setArea] = useState("other");
+  const params = useLocalSearchParams<{ area?: string }>();
+  const [area, setArea] = useState(typeof params.area === "string" && params.area ? params.area : "other");
   const kind = DOC_AREA_CHOICES.find((a) => a.id === area)?.kind ?? "important_document"; // legacy kind, derived from the area
   // Sharing with trusted people is off until the person turns it on.
   const [share, setShare] = useState(false);
