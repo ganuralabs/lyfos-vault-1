@@ -9,7 +9,7 @@ import { useTheme } from "../../src/ThemeContext";
 import { useSession } from "../../src/SessionContext";
 import { ErrorLine, Lead, PeopleScreen, Quiet } from "../../src/components/people/kit";
 import { inviteNominee } from "../../src/lib/keys/nomineeStore";
-import { RELATIONS, checkPersonForm, codeGroups, firstName, inviteShareMessage, peopleErrorCopy, phoneHint, DEFAULT_COUNTRY_CODE } from "../../src/lib/keys/nomineeView";
+import { RELATIONS, checkPersonForm, balancedRows, codeGroups, firstName, inviteShareMessage, peopleErrorCopy, phoneHint, DEFAULT_COUNTRY_CODE } from "../../src/lib/keys/nomineeView";
 import { PREVIEW_CODE, previewOf } from "../../src/lib/keys/nomineePreview";
 
 export default function AddPerson() {
@@ -72,7 +72,11 @@ export default function AddPerson() {
           <Lead>Send it any way you like. They enter it in Lyfos to join.</Lead>
           <View accessible accessibilityLabel={`Invite code: ${groups.map((g) => g.split("").join(" ")).join(", ")}`}
             style={[st.codeBox, { backgroundColor: c.surface, borderColor: c.hairline }]}>
-            {groups.map((g, i) => <Text key={i} maxFontSizeMultiplier={1.3} style={[st.code, { color: c.text }]}>{g}</Text>)}
+            {balancedRows(groups, 3).map((row, r) => (
+              <View key={r} style={st.codeRow}>
+                {row.map((g, i) => <Text key={i} selectable maxFontSizeMultiplier={1.3} style={[st.code, { color: c.text }]}>{g}</Text>)}
+              </View>
+            ))}
           </View>
           <Quiet style={{ marginTop: 20 }}>Keep this code private. It works once.</Quiet>
           <ErrorLine text={error} />
@@ -129,6 +133,7 @@ const st = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   chipText: { fontSize: 15, fontWeight: "500" },
-  codeBox: { marginTop: 28, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 22, paddingVertical: 26, flexDirection: "row", flexWrap: "wrap", columnGap: 18, rowGap: 14 },
+  codeBox: { marginTop: 28, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 22, paddingVertical: 26, alignItems: "center", rowGap: 14 },
+  codeRow: { flexDirection: "row", justifyContent: "center", columnGap: 16 },
   code: { fontFamily: MONO, fontSize: 24, lineHeight: 30, fontWeight: "600", letterSpacing: 1 },
 });

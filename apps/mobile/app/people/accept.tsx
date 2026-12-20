@@ -1,12 +1,13 @@
 // "I was invited" (the trusted person's side, keys v2). Enter the one-time code. On success this phone's keys are
 // registered and its four safety words are shown to read to the person who invited you.
 import React, { useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { Input, PrimaryButton, Reveal, Txt, success, tap, warn } from "../../src/ui";
 import { useSession } from "../../src/SessionContext";
 import { useTheme } from "../../src/ThemeContext";
+import { gutterFor } from "../../src/theme";
 import { ErrorLine, Lead, PeopleScreen, Quiet, SafetyWords, SoftDisc } from "../../src/components/people/kit";
 import { acceptInvite, myNomineeships } from "../../src/lib/keys/nomineeStore";
 import { nomineeSelfSafetyCode } from "../../src/lib/keys/nomineeShares";
@@ -24,6 +25,9 @@ export default function AcceptInvite() {
   const params = useLocalSearchParams<{ preview?: string }>();
   const preview = previewOf(params.preview);
   const { session } = useSession();
+  const { width } = useWindowDimensions();
+  // One line must hold "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX" (32 characters, Menlo is 0.602 em wide): size the text to fit, 12 to 20 pt.
+  const codeSize = Math.max(12, Math.min(20, Math.floor((width - 2 * gutterFor(width) - 40) / (32 * 0.602))));
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -91,10 +95,10 @@ export default function AcceptInvite() {
       ) : (
         <>
           <Lead>Enter the code {owner === "the person who invited you" ? "they" : owner} sent you. It works once.</Lead>
-          <Input value={text} onChangeText={(t) => { setText(groupInviteInput(t)); if (error) setError(""); }} placeholder="XXXX-XXXX-XXXX-…"
+          <Input value={text} onChangeText={(t) => { setText(groupInviteInput(t)); if (error) setError(""); }} placeholder="Enter the code"
             autoCapitalize="characters" autoCorrect={false} spellCheck={false} autoComplete="off" textContentType="oneTimeCode" keyboardType="ascii-capable"
-            multiline accessibilityLabel="Invite code" accessibilityHint="Twenty six letters and numbers"
-            style={[st.input, error ? { borderColor: c.red } : null]} />
+            returnKeyType="done" accessibilityLabel="Invite code" accessibilityHint="Twenty six letters and numbers"
+            style={[st.input, { fontSize: codeSize }, error ? { borderColor: c.red } : null]} />
           <ErrorLine text={error} />
         </>
       )}
@@ -104,5 +108,5 @@ export default function AcceptInvite() {
 
 const MONO = Platform.select({ ios: "Menlo", default: "monospace" });
 const st = StyleSheet.create({
-  input: { marginTop: 28, fontFamily: MONO, fontSize: 21, lineHeight: 30, letterSpacing: 1, fontWeight: "600", minHeight: 104, paddingVertical: 18, borderRadius: 18, textAlignVertical: "top" },
+  input: { marginTop: 28, fontFamily: MONO, letterSpacing: 0, fontWeight: "600", height: 52, paddingVertical: 0, borderRadius: 18, textAlign: "center" },
 });
