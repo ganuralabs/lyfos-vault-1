@@ -12,6 +12,7 @@ import { Glass } from "../../src/components/Glass";
 
 import { useApp } from "../../src/AppContext";
 import { keysV2Enabled } from "../../src/lib/featureFlags";
+import { isTestBuild } from "../../modules/lyfos-keystore";
 import { bumpKitNag } from "../../src/lib/keys/keyService";
 import { flushPendingKitUpload, takeVaultExistsFlag } from "../../src/lib/keys/kitStore";
 import { restoreNoticeParam } from "../../src/lib/keys/restoreNotice";
@@ -78,6 +79,8 @@ export default function DocumentsHome() {
           <Txt variant="body" style={{ marginTop: 2, color: c.text2, fontSize: 15 }}>
             {allItems.length === 0 ? "Keep what matters safe. We'll pass it on." : `${allItems.length} protected. Only you can open them.`}
           </Txt>
+          {/* TEMPORARY: Android test builds keep keys without Face ID / fingerprint. Never shown in a release build. */}
+          {v2 && isTestBuild() ? <Text accessibilityLabel="Test build. Keys are not protected by fingerprint." style={{ marginTop: 6, fontSize: 11, fontWeight: "700", letterSpacing: 0.8, color: c.amber }}>TEST BUILD</Text> : null}
         </Reveal>
 
         {/* The one sentence that explains the whole product, and the way into the nominee. */}
