@@ -101,6 +101,11 @@ export default function DocumentsHome() {
               autoCorrect={false} autoCapitalize="none" returnKeyType="search" clearButtonMode="while-editing"
               style={[st.search, { color: c.text, backgroundColor: c.surface, borderColor: c.hairline }]} />
             <AreaChips value={areaFilter} onChange={setAreaFilter} withAll counts={areaCounts} />
+            {areaFilter !== "all" && (areaCounts[areaFilter] ?? 0) > 0 ? (
+              <Pressable onPress={() => { tap(); router.push(`/area/${areaFilter}` as any); }} hitSlop={8} accessibilityRole="link" style={{ alignSelf: "flex-start" }}>
+                <Text style={{ fontSize: 15, fontWeight: "500", color: c.green }}>Open {docAreaLabel(areaFilter)}</Text>
+              </Pressable>
+            ) : null}
           </Reveal>
         ) : null}
 
