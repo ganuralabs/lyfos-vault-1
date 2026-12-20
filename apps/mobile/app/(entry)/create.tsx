@@ -23,6 +23,7 @@ import RecoveryKitScreen from "../recovery-kit";
 import { Icon } from "../../src/icons";
 import { PrimaryButton, Reveal, tap, success, warn, FONT_CAP, hitSlop44 } from "../../src/ui";
 import { colors, fonts, type } from "../../src/theme";
+import { restoreNoticeParam } from "../../src/lib/keys/restoreNotice";
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -105,11 +106,11 @@ export default function CreateVaultScreen() {
       setSeal("working");
       await new Promise((r) => setTimeout(r, 420));
       // A vault may already exist on the server (new phone, returning user). Never create over it.
-      if ((await hasServerKit()) === true) { setSeal(null); router.replace("/restore"); return; }
+      if ((await hasServerKit()) === true) { setSeal(null); router.replace({ pathname: "/restore", params: { notice: restoreNoticeParam(true) ?? undefined } } as any); return; }
       const r = await createVaultOnSignup();
       // Insert-only: if a vault appeared meanwhile the server says "exists". Drop the keys just made and send them to Restore.
       const made = await createKit({ kitBlob: r.kitBlob, identityPublicKey: r.identityPublicKey, devicePublicKey: r.devicePublicKey, e2eeBackup: r.e2eeBackup === "confirmed" });
-      if (made === "exists") { await wipeLocalKeys(); setSeal(null); router.replace("/restore"); return; }
+      if (made === "exists") { await wipeLocalKeys(); setSeal(null); router.replace({ pathname: "/restore", params: { notice: restoreNoticeParam(true) ?? undefined } } as any); return; }
       holdKitPhrase(r.phrase);
       setKitPhrase(r.phrase);
       setSeal(null);

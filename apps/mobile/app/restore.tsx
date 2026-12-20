@@ -19,6 +19,7 @@ import { useSecureScreen } from "../src/lib/useSecureScreen";
 import { parseKitQr, validatePhrase, KIT_WORDS } from "../src/lib/keys/kitQr";
 import { restoreFromPhrase } from "../src/lib/keys/keyService";
 import { fetchKitBlob, hasKitSession } from "../src/lib/keys/kitStore";
+import { restoreNoticeText } from "../src/lib/keys/restoreNotice";
 
 type Mode = "home" | "scan" | "type";
 type Status = "idle" | "checking" | "success" | "error";
@@ -28,7 +29,8 @@ const MISMATCH = "That page didn't match. Check the words and try again.";
 export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { loadKitBlob?: () => Promise<string | null>; onDone?: () => void }) {
   const { c, statusBar, isDark } = useTheme();
   const seal = useRef(new Animated.Value(0.6)).current;
-  const { preview } = useLocalSearchParams<{ preview?: string }>();
+  const { preview, notice } = useLocalSearchParams<{ preview?: string; notice?: string }>();
+  const noticeLine = restoreNoticeText(notice);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const gutter = gutterFor(width);
@@ -145,6 +147,7 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
                 <Txt variant="title1" accessibilityRole="header">Restore your vault</Txt>
                 <Text style={[st.lead, { color: c.text }]}>Use the recovery page you printed or saved when you set up Lyfos.</Text>
                 <Text style={[st.body, { color: c.text3 }]}>Scan its code with the camera, or type the 24 words in order.</Text>
+                {noticeLine ? <Text style={[st.body, { color: c.text3 }]}>{noticeLine}</Text> : null}
                 <View style={{ flex: 1, minHeight: 16 }} />
                 <View style={{ alignItems: "center" }}><KitIllustration c={c} w={260} glow={isDark} /></View>
                 <View style={{ flex: 1, minHeight: 16 }} />

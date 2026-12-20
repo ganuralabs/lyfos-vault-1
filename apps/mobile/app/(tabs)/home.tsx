@@ -13,7 +13,8 @@ import { Glass } from "../../src/components/Glass";
 import { useApp } from "../../src/AppContext";
 import { keysV2Enabled } from "../../src/lib/featureFlags";
 import { bumpKitNag } from "../../src/lib/keys/keyService";
-import { flushPendingKitUpload } from "../../src/lib/keys/kitStore";
+import { flushPendingKitUpload, takeVaultExistsFlag } from "../../src/lib/keys/kitStore";
+import { restoreNoticeParam } from "../../src/lib/keys/restoreNotice";
 import { listV2Items } from "../../src/lib/keys/docGlue";
 import { searchByTitle, normalizeArea } from "../../src/lib/keys/docAreas";
 import { v2Store, flushPendingDocRows } from "../../src/lib/keys/docNative";
@@ -44,7 +45,7 @@ export default function DocumentsHome() {
   const gutter = gutterFor(width);
   const [y, setY] = useState(0);
   // keys-v2 (flag): count one more reminder per home open; the nag UI reads this count.
-  useEffect(() => { if (keysV2Enabled()) { bumpKitNag().catch(() => undefined); flushPendingKitUpload().catch(() => undefined); flushPendingDocRows().catch(() => undefined); } }, []);
+  useEffect(() => { if (keysV2Enabled()) { bumpKitNag().catch(() => undefined); flushPendingKitUpload().then(takeVaultExistsFlag).then((x) => { const n = restoreNoticeParam(x); if (n) router.push({ pathname: "/restore", params: { notice: n } } as any); }).catch(() => undefined); flushPendingDocRows().catch(() => undefined); } }, []);
   // keys-v2: documents come from docStore (encrypted), not the old vault list.
   const [v2Items, setV2Items] = useState<any[]>([]);
   const { open: openV2, viewer } = useV2Opener();
