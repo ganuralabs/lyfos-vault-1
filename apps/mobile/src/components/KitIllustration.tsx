@@ -5,7 +5,7 @@ import Svg, { Circle, Rect, Path, G } from "react-native-svg";
 export function KitIllustration({ c, w = 300, glow = false }: { c: any; w?: number; glow?: boolean }) {
   // A page with a key on it, resting on a soft disc. Calm, no wallet look.
   return (
-    <Svg width={w} height={Math.round(w * 0.764)} viewBox="0 0 220 168" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Svg width={w} height={Math.round(w * 0.818)} viewBox="0 0 220 180" style={{ overflow: "visible" }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {glow ? <Circle cx="110" cy="92" r="84" fill={c.green} opacity={0.08} /> : null}
       <Circle cx="110" cy="92" r="70" fill={c.greenSoft} />
       <G rotation="-6" origin="110, 88">
