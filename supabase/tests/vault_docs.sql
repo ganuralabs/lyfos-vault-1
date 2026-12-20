@@ -70,7 +70,8 @@ do $$ begin
   exception when insufficient_privilege then null; end;
   update storage.objects set name = name || 'z' where bucket_id = 'vault-docs';
   if exists (select 1 from storage.objects where name like '%z') then raise exception 'FAIL: object update allowed'; end if;
-  delete from storage.objects where bucket_id = 'vault-docs';
+  -- Real Supabase raises on any direct delete (storage.protect_delete); the stub just matches no rows. Either is a denial.
+  begin delete from storage.objects where bucket_id = 'vault-docs'; exception when others then null; end;
   if (select count(*) from storage.objects where bucket_id = 'vault-docs') <> 1 then raise exception 'FAIL: object delete allowed'; end if;
 end $$;
 
