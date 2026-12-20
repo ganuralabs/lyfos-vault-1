@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RecoveryKitScreen from "./recovery-kit";
 import { peekKitPhrase, clearKitPhrase, holdKitPhrase, holdRotation, takeRotation } from "../src/lib/keys/kitSession";
 import { markKitConfirmed, rotateKit } from "../src/lib/keys/keyService";
-import { uploadKit } from "../src/lib/keys/kitStore";
+import { rotateKitUpload } from "../src/lib/keys/kitStore";
 import { PrimaryButton } from "../src/ui";
 import { useTheme } from "../src/ThemeContext";
 
@@ -40,7 +40,18 @@ export default function KitGate() {
         phrase={phrase}
         onDone={async () => {
           const rot = takeRotation();
-          if (rot) await uploadKit(rot); // queues for retry if offline
+          if (rot) {
+            // The server only accepts a rotation that proves it saw the current kit. If it can't be saved,
+            // the new page would not restore anything, so we do not mark it confirmed; the old page still works.
+            const r = await rotateKitUpload(rot);
+            if (r !== "rotated") {
+              clearKitPhrase(); setPhrase(null);
+              setErr(r === "conflict"
+                ? "Your Recovery Page changed on another phone. Nothing was replaced. Please try again."
+                : "We couldn't save your new page. Your old page still works. Please try again when you're online.");
+              return;
+            }
+          }
           await markKitConfirmed();
           clearKitPhrase();
           if (router.canGoBack()) router.back(); else router.replace("/(tabs)/home");

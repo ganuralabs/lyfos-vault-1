@@ -16,8 +16,8 @@ import { useApp } from "../../src/AppContext";
 import { generateRecoveryPhrase } from "../../src/lib/vaultRecord";
 import { LockSeal } from "../../src/components/Seal";
 import { keysV2Enabled } from "../../src/lib/featureFlags";
-import { createVaultOnSignup, markKitConfirmed } from "../../src/lib/keys/keyService";
-import { uploadKit } from "../../src/lib/keys/kitStore";
+import { createVaultOnSignup, markKitConfirmed, wipeLocalKeys } from "../../src/lib/keys/keyService";
+import { createKit, hasServerKit } from "../../src/lib/keys/kitStore";
 import { holdKitPhrase, clearKitPhrase } from "../../src/lib/keys/kitSession";
 import RecoveryKitScreen from "../recovery-kit";
 import { Icon } from "../../src/icons";
@@ -104,9 +104,12 @@ export default function CreateVaultScreen() {
       setBusy(true);
       setSeal("working");
       await new Promise((r) => setTimeout(r, 420));
+      // A vault may already exist on the server (new phone, returning user). Never create over it.
+      if ((await hasServerKit()) === true) { setSeal(null); router.replace("/restore"); return; }
       const r = await createVaultOnSignup();
-      // Store the sealed (encrypted) kit so a new phone can restore. Never blocks sign-up; queued on failure.
-      void uploadKit({ kitBlob: r.kitBlob, identityPublicKey: r.identityPublicKey, devicePublicKey: r.devicePublicKey, e2eeBackup: r.e2eeBackup === "confirmed" }).catch(() => undefined);
+      // Insert-only: if a vault appeared meanwhile the server says "exists". Drop the keys just made and send them to Restore.
+      const made = await createKit({ kitBlob: r.kitBlob, identityPublicKey: r.identityPublicKey, devicePublicKey: r.devicePublicKey, e2eeBackup: r.e2eeBackup === "confirmed" });
+      if (made === "exists") { await wipeLocalKeys(); setSeal(null); router.replace("/restore"); return; }
       holdKitPhrase(r.phrase);
       setKitPhrase(r.phrase);
       setSeal(null);
@@ -302,6 +305,11 @@ export default function CreateVaultScreen() {
             <PrimaryButton tone="light" busy={busy} disabled={!canNext}
               label={step === 0 ? "Create my vault" : step === 2 ? "I've written them down" : step === 3 ? "Seal the vault" : "Continue"}
               onPress={next} />
+            {step === 0 && keysV2Enabled() ? (
+              <Pressable hitSlop={8} accessibilityRole="button" onPress={() => { tap(); router.push("/restore"); }} style={{ alignItems: "center", marginTop: 16, minHeight: 44, justifyContent: "center" }}>
+                <Text maxFontSizeMultiplier={FONT_CAP} style={s.link}>Restore my vault</Text>
+              </Pressable>
+            ) : null}
             {step === 0 && __DEV__ ? (
               <Pressable hitSlop={8} onPress={() => { tap(); enterDemoVault(); router.replace("/(tabs)/home"); }} style={{ alignItems: "center", marginTop: 16 }}>
                 <Text maxFontSizeMultiplier={FONT_CAP} style={s.link}>Explore a demo vault</Text>

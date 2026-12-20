@@ -22,6 +22,8 @@ import { isSupabaseConfigured } from "../src/lib/auth";
 import { nextRoute } from "../src/lib/routing";
 import { keysV2Enabled } from "../src/lib/featureFlags";
 import { hasLocalVault } from "../src/lib/keys/keyService";
+import { hasServerKit } from "../src/lib/keys/kitStore";
+import { decideEntry } from "../src/lib/keys/entryRoute";
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Newsreader_300Light, Newsreader_400Regular, Newsreader_500Medium, Newsreader_400Regular_Italic });
@@ -71,6 +73,18 @@ function Routing() {
   const v2Fresh = !keysV2Enabled() || (v2Read !== null && v2Read.seg === seg0 && v2Read.uid === uid);
   const v2Local = keysV2Enabled() && v2Read?.has === true;
 
+  // keys-v2: a signed-in phone with no local vault may still have a vault on the server (new phone).
+  // Ask once per user before any redirect to "create", so a returning user lands on Restore.
+  const [kitRead, setKitRead] = useState<{ uid: string; has: boolean | null } | null>(null);
+  const needKitRead = keysV2Enabled() && Boolean(uid) && v2Fresh && v2Read?.has === false;
+  useEffect(() => {
+    if (!needKitRead || kitRead?.uid === uid) return;
+    let live = true;
+    hasServerKit().then((has) => { if (live) setKitRead({ uid, has }); }, () => { if (live) setKitRead({ uid, has: null }); });
+    return () => { live = false; };
+  }, [needKitRead, uid, kitRead?.uid]);
+  const kitPending = needKitRead && kitRead?.uid !== uid;
+
   // Register push + attach tap handler when signed in
   useEffect(() => {
     if (!session) return;
@@ -87,8 +101,8 @@ function Routing() {
   }, [navReady, localLoaded]);
 
   useEffect(() => {
-    if (!navReady || !localLoaded || !v2Fresh) return;
-    const target = nextRoute({
+    if (!navReady || !localLoaded || !v2Fresh || kitPending) return;
+    let target = nextRoute({
       sessionLoaded,
       supabaseConfigured: isSupabaseConfigured(),
       hasSession: Boolean(session),
@@ -97,13 +111,17 @@ function Routing() {
       first: segments[0] ?? ""
     });
     if (!target) return;
+    if (target === "/(entry)/create" && keysV2Enabled() && session
+      && decideEntry({ signedIn: true, hasLocalVault: v2Local, hasServerKit: kitRead?.uid === uid ? kitRead.has : null }) === "restore") {
+      target = "/restore";
+    }
     // Defer to the next macrotask: even once navState has a key, the navigator
     // may not be fully committed on the very first tick, which throws
     // "Attempted to navigate before mounting the Root Layout". A 0ms timeout
     // lands after the commit and navigates reliably.
     const id = setTimeout(() => router.replace(target as any), 0);
     return () => clearTimeout(id);
-  }, [navReady, localLoaded, sessionLoaded, session?.user?.id, storedRecord, unlocked, v2Local, v2Fresh, segments[0]]);
+  }, [navReady, localLoaded, sessionLoaded, session?.user?.id, storedRecord, unlocked, v2Local, v2Fresh, kitPending, kitRead, segments[0]]);
 
   // Entry screens (welcome, create, unlock) are the fixed night palette in both schemes.
   const inEntry = segments[0] === "(entry)";
