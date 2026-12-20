@@ -200,7 +200,7 @@ export default function CreateVaultScreen() {
               ) : null}
             </View>
             <View style={s.progress} accessible accessibilityLabel={`Step ${step + 1} of 4`}>
-              {[1, 2, 3].map((n) => (
+              {[0, 1, 2, 3].map((n) => (
                 <View key={n} style={[s.progressBar, { backgroundColor: step >= n ? c.text : c.track }]} />
               ))}
             </View>

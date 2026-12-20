@@ -105,12 +105,12 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
         <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateY: rise }] }}>
           {step === "intro" && (
             <View style={{ flex: 1 }}>
-              <View style={{ flex: 0.5, minHeight: 8 }} />
-              <View style={{ alignSelf: "flex-start" }}><Seal state="idle" size={112} /></View>
-              <Txt variant="title" accessibilityRole="header" style={{ marginTop: 32 }}>{recovery.introTitle}</Txt>
-              <Txt variant="body" style={{ marginTop: 12 }}>{recovery.introBody}</Txt>
-              <Txt variant="caption" style={{ marginTop: 12 }}>{recovery.introCaption}</Txt>
-              <View style={{ flex: 1, minHeight: 24 }} />
+              <View style={{ flex: 1, justifyContent: "center" }}>
+                <View style={{ alignSelf: "flex-start" }}><Seal state="idle" size={112} /></View>
+                <Txt variant="title" accessibilityRole="header" style={{ marginTop: 32 }}>{recovery.introTitle}</Txt>
+                <Txt variant="body" style={{ marginTop: 12 }}>{recovery.introBody}</Txt>
+                <Txt variant="caption" style={{ marginTop: 12 }}>{recovery.introCaption}</Txt>
+              </View>
               <Button label={recovery.printCta} onPress={() => go("save")} />
               <Button variant="text" label={recovery.handCta} onPress={() => go("words")} style={st.textBtn} />
             </View>

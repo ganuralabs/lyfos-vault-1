@@ -32,7 +32,8 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
   const { preview, notice } = useLocalSearchParams<{ preview?: string; notice?: string }>();
   const noticeLine = restoreNoticeText(notice);
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const ring = height < 700 ? 112 : 168;
   const gutter = gutterFor(width);
   const reduced = useReducedMotion();
   const { covered } = useSecureScreen(true);
@@ -80,7 +81,12 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
     if (!perm?.granted && (perm?.canAskAgain ?? true)) { const p = await requestPerm(); if (!p.granted) { setMode("scan"); return; } }
     open("scan");
   }
-  function finish() { if (onDone) onDone(); else if (router.canGoBack()) router.back(); else router.replace("/"); }
+  // After a restore the stack may hold leftovers (a deep-linked screen, sign-in). Clear it, then land on the root.
+  function finish() {
+    if (onDone) { onDone(); return; }
+    try { if (router.canDismiss()) router.dismissAll(); } catch {}
+    router.replace("/");
+  }
 
   const check = validatePhrase(text);
   const typing = text.length > 0 && !/\s$/.test(text);
@@ -134,12 +140,13 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
               </View>
             ) : mode === "home" ? (
               <View style={{ flex: 1 }}>
-                <Txt variant="title" accessibilityRole="header">{copy.title}</Txt>
-                <Txt variant="body" style={{ color: c.text2, marginTop: 4 }}>Use the recovery page you printed or saved when you set up Lyfos.</Txt>
-                <Txt variant="body" style={{ color: c.text2, marginTop: 12 }}>Scan its code with the camera, or type the 24 words in order.</Txt>
-                {noticeLine ? <Txt variant="body" style={{ color: c.text2, marginTop: 12 }}>{noticeLine}</Txt> : null}
-                <View style={{ marginTop: 24 }}><Seal state="idle" size={96} /></View>
-                <View style={{ flex: 1, minHeight: 24 }} />
+                <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                  <Seal state="idle" size={ring} />
+                  <Txt variant="title" accessibilityRole="header" style={{ marginTop: 32, textAlign: "center", alignSelf: "stretch" }}>{copy.title}</Txt>
+                  <Txt variant="body" style={{ color: c.text2, marginTop: 8, textAlign: "center", maxWidth: 320 }}>Use the recovery page you printed or saved when you set up Lyfos.</Txt>
+                  <Txt variant="body" style={{ color: c.text2, marginTop: 12, textAlign: "center", maxWidth: 320 }}>Scan its code with the camera, or type the 24 words in order.</Txt>
+                  {noticeLine ? <Txt variant="body" style={{ color: c.text2, marginTop: 12, textAlign: "center", maxWidth: 320 }}>{noticeLine}</Txt> : null}
+                </View>
                 <Button label="Scan the code" icon="camera" onPress={startScan} />
                 <Button variant="text" label="Type the 24 words" onPress={() => open("type")} style={st.textBtn} />
               </View>

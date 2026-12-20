@@ -2,17 +2,18 @@
 // Kit is confirmed. Reopens the kit while the phrase is still in memory. If the phrase is
 // gone (app restarted) it cannot be shown again: key service has no way to make a fresh
 // kit yet, so we say so plainly instead of showing a made-up phrase.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RecoveryKitScreen from "./recovery-kit";
 import { peekKitPhrase, clearKitPhrase, holdKitPhrase, holdRotation, takeRotation } from "../src/lib/keys/kitSession";
-import { markKitConfirmed, rotateKit } from "../src/lib/keys/keyService";
+import { getKitState, markKitConfirmed, rotateKit } from "../src/lib/keys/keyService";
 import { rotateKitUpload } from "../src/lib/keys/kitStore";
 import { Button, Txt } from "../src/ui";
 import { useTheme } from "../src/ThemeContext";
 import { gutterFor } from "../src/theme";
+import { kitGateCopy } from "../src/lib/keys/kitGateCopy";
 
 export default function KitGate() {
   const { c } = useTheme();
@@ -22,6 +23,9 @@ export default function KitGate() {
   const [phrase, setPhrase] = useState<string | null>(() => peekKitPhrase());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState<boolean | null>(null);
+  useEffect(() => { getKitState().then((k) => setConfirmed(k.kitConfirmed)).catch(() => setConfirmed(null)); }, []);
+  const copy = kitGateCopy(confirmed);
 
   async function makeNew() {
     if (busy) return;
@@ -65,13 +69,11 @@ export default function KitGate() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingHorizontal: gutter, paddingTop: insets.top + 48, paddingBottom: insets.bottom + 16 }}>
       <View style={{ flex: 1, justifyContent: "center" }}>
-        <Txt variant="heading" accessibilityRole="header">Your recovery page isn't confirmed yet</Txt>
-        <Txt variant="body" style={{ color: c.text2, marginTop: 12 }}>
-          For your safety, Lyfos shows the 24 words only once. They are no longer on this phone, so this page can't be reopened here. You can make a new one. The old page will stop working.
-        </Txt>
+        <Txt variant="heading" accessibilityRole="header">{copy.title}</Txt>
+        <Txt variant="body" style={{ color: c.text2, marginTop: 12 }}>{copy.body}</Txt>
         {err ? <Txt variant="body" style={{ color: c.danger, marginTop: 12 }} accessibilityLiveRegion="polite">{err}</Txt> : null}
       </View>
-      <Button label="Make a new recovery page" busy={busy} onPress={makeNew} />
+      <Button label={copy.cta} busy={busy} onPress={makeNew} />
       <Button variant="text" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={{ alignSelf: "center", marginTop: 4 }} />
     </View>
   );
