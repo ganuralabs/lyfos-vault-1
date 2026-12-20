@@ -42,9 +42,10 @@ export interface PreviewDetail {
   check: CheckStatus | null;
   stopped: boolean;
 }
-/** detail states: invited | accepted | verified | mismatch | keychanged */
-export function previewDetail(state: string): PreviewDetail {
-  const mk = (status: NomineeStatus, name = "Priya Shah") => ({ ...person("p-priya", name, "Spouse", status, "2026-11-02T10:00:00Z") });
+/** detail states: invited | accepted | verified | mismatch | keychanged. `id` picks the matching fixture person (default: Priya). */
+export function previewDetail(state: string, id?: string): PreviewDetail {
+  const base = PREVIEW_PEOPLE.find((p) => p.id === id) ?? PREVIEW_PEOPLE[0];
+  const mk = (status: NomineeStatus) => person(base.id, base.name, base.relation, status, base.created_at);
   switch (state) {
     case "invited": return { nominee: mk("invited"), words: null, docs: PREVIEW_DOCS, shared: [], check: null, stopped: false };
     case "verified": return { nominee: mk("verified"), words: null, docs: PREVIEW_DOCS, shared: ["d-passport"], check: { answered: true, lastAnsweredAt: "2027-03-15T10:00:00Z", pending: 0 }, stopped: false };

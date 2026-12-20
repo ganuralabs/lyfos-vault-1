@@ -1,11 +1,12 @@
 // Add a trusted person (keys v2). Step one: name, phone, relation. Step two, on the same route: the invite code,
 // shown once, shared through the system share sheet. The code lives only in this screen's state.
 import React, { useState } from "react";
-import { Alert, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Share, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { Field, Input, PrimaryButton, Reveal, SecondaryButton, Txt, success, tap, warn } from "../../src/ui";
+import { Button, Chip, Field, Input, Reveal, Txt, success, tap, warn } from "../../src/ui";
 import { useTheme } from "../../src/ThemeContext";
+import { radii, type } from "../../src/theme";
 import { useSession } from "../../src/SessionContext";
 import { ErrorLine, Lead, PeopleScreen, Quiet } from "../../src/components/people/kit";
 import { inviteNominee } from "../../src/lib/keys/nomineeStore";
@@ -63,12 +64,12 @@ export default function AddPerson() {
     const groups = codeGroups(code);
     return (
       <PeopleScreen secure={!preview} onBack={leave}
-        footer={<View style={{ gap: 10 }}>
-          <PrimaryButton label="Share invite" icon="arrowUp" onPress={() => { void shareIt(); }} />
-          <SecondaryButton label="Done" onPress={done} />
+        footer={<View style={{ gap: 12 }}>
+          <Button label="Share invite" icon="arrowUp" onPress={() => { void shareIt(); }} />
+          <Button variant="raised" label="Done" onPress={done} />
         </View>}>
         <Reveal style={{ flex: 1 }}>
-          <Txt variant="title1" accessibilityRole="header">{`Share this code with ${who}`}</Txt>
+          <Txt variant="title" accessibilityRole="header" adjustsFontSizeToFit minimumFontScale={0.82} numberOfLines={2}>{`Share this code with ${who}`}</Txt>
           <Lead>Send it any way you like. They enter it in Lyfos to join.</Lead>
           <View accessible accessibilityLabel={`Invite code: ${groups.map((g) => g.split("").join(" ")).join(", ")}`}
             style={[st.codeBox, { backgroundColor: c.surface, borderColor: c.hairline }]}>
@@ -78,7 +79,7 @@ export default function AddPerson() {
               </View>
             ))}
           </View>
-          <Quiet style={{ marginTop: 20 }}>Keep this code private. It works once.</Quiet>
+          <Quiet small style={{ marginTop: 16 }}>Keep this code private. It works once.</Quiet>
           <ErrorLine text={error} />
         </Reveal>
       </PeopleScreen>
@@ -87,34 +88,26 @@ export default function AddPerson() {
 
   return (
     <PeopleScreen
-      footer={<PrimaryButton label="Create invite" busy={busy} busyLabel="Creating…" disabled={!f.ok} onPress={() => { void create(); }} />}>
-      <Txt variant="title1" accessibilityRole="header">Add a person</Txt>
+      footer={<Button label="Create invite" busy={busy} busyLabel="Creating…" disabled={!f.ok} onPress={() => { void create(); }} />}>
+      <Txt variant="title" accessibilityRole="header">Add a person</Txt>
       <Lead>Someone you trust to receive what you choose to share.</Lead>
-      <View style={{ marginTop: 28 }}>
+      <View style={{ marginTop: 24 }}>
         <Field label="Name">
-          <Input value={name} onChangeText={setName} placeholder="Full name" autoCapitalize="words" autoComplete="name" textContentType="name" accessibilityLabel="Name" style={st.input} />
+          <Input value={name} onChangeText={setName} placeholder="Full name" autoCapitalize="words" autoComplete="name" textContentType="name" accessibilityLabel="Name" />
         </Field>
         <Field label="Phone number" hint={hint || "They'll be sent a code to join."}>
           <View style={st.phoneRow}>
-            <View style={[st.cc, { backgroundColor: c.surface, borderColor: c.divider }]} accessible accessibilityLabel="Country code plus 91">
-              <Text maxFontSizeMultiplier={1.3} style={[st.ccText, { color: c.text2 }]}>{DEFAULT_COUNTRY_CODE}</Text>
+            <View style={[st.cc, { backgroundColor: c.raised, borderColor: c.hairline }]} accessible accessibilityLabel="Country code plus 91">
+              <Text maxFontSizeMultiplier={1.3} style={[type.body, { color: c.text2 }]}>{DEFAULT_COUNTRY_CODE}</Text>
             </View>
             <Input value={phone} onChangeText={setPhone} placeholder="98765 43210" keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber"
-              accessibilityLabel="Phone number" style={[st.input, { flex: 1 }]} />
+              accessibilityLabel="Phone number" style={{ flex: 1 }} />
           </View>
         </Field>
         <View style={{ marginTop: 4 }}>
-          <Text maxFontSizeMultiplier={1.3} style={[st.label, { color: c.text2 }]}>Who are they to you?</Text>
+          <Text maxFontSizeMultiplier={1.3} style={[type.captionMedium, { color: c.text2, marginBottom: 8 }]}>Who are they to you?</Text>
           <View style={st.chips} accessibilityRole="radiogroup">
-            {RELATIONS.map((r) => {
-              const on = relation === r;
-              return (
-                <Pressable key={r} onPress={() => { tap(); setRelation(r); }} accessibilityRole="radio" accessibilityLabel={r} accessibilityState={{ selected: on, checked: on }}
-                  style={[st.chip, { borderColor: c.hairline }, on && { backgroundColor: c.inkBtn, borderColor: c.inkBtn }]}>
-                  <Text maxFontSizeMultiplier={1.3} style={[st.chipText, { color: on ? c.onInk : c.text2 }]}>{r}</Text>
-                </Pressable>
-              );
-            })}
+            {RELATIONS.map((r) => <Chip key={r} label={r} selected={relation === r} onPress={() => { tap(); setRelation(r); }} />)}
           </View>
         </View>
         <ErrorLine text={error} />
@@ -125,15 +118,10 @@ export default function AddPerson() {
 
 const MONO = Platform.select({ ios: "Menlo", default: "monospace" });
 const st = StyleSheet.create({
-  input: { fontSize: 17, paddingVertical: Platform.OS === "ios" ? 16 : 12 },
-  phoneRow: { flexDirection: "row", gap: 10, alignItems: "stretch" },
-  cc: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", minHeight: 52 },
-  ccText: { fontSize: 17, fontWeight: "500" },
-  label: { fontSize: 13, fontWeight: "500", marginBottom: 10, letterSpacing: -0.1 },
+  phoneRow: { flexDirection: "row", gap: 8, alignItems: "stretch" },
+  cc: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radii.control, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", minHeight: 56 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  chipText: { fontSize: 15, fontWeight: "500" },
-  codeBox: { marginTop: 28, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 22, paddingVertical: 26, alignItems: "center", rowGap: 14 },
+  codeBox: { marginTop: 24, borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 24, paddingVertical: 24, alignItems: "center", rowGap: 12 },
   codeRow: { flexDirection: "row", justifyContent: "center", columnGap: 16 },
-  code: { fontFamily: MONO, fontSize: 24, lineHeight: 30, fontWeight: "600", letterSpacing: 1 },
+  code: { fontFamily: MONO, fontSize: 22, lineHeight: 28, fontWeight: "600", letterSpacing: 0, fontVariant: ["tabular-nums"] },
 });

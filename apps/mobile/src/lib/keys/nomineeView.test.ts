@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import {
   statusPill, visibleNominees, checkStage, toE164, checkPersonForm, phoneHint, firstName, personOrFallback, groupInviteInput,
   inviteInputReady, codeGroups, inviteShareMessage, shareDecision, sharedDocIds, yearlyCheckLine, canSendCheck, monthYear,
-  peopleErrorCopy, shareErrorCopy, acceptErrorCopy, isLockedError, RELATIONS, INVITE_REJECTED_COPY,
+  peopleErrorCopy, shareErrorCopy, shareConfirm, inviterTitle, acceptErrorCopy, isLockedError, RELATIONS, INVITE_REJECTED_COPY,
 } from "./nomineeView";
 import type { BoxRow, NomineeRow } from "./nomineeStore";
+import { PREVIEW_PEOPLE, previewDetail } from "./nomineePreview";
 
 const row = (o: Partial<NomineeRow>): NomineeRow => ({
   id: "n", owner_id: "o", name: "Priya Shah", phone_e164: "+919876543210", relation: "Spouse", status: "invited", owner_identity_pub: null,
@@ -141,4 +142,29 @@ test("invite code groups split into balanced rows with no orphan", () => {
   assert.deepEqual(balancedRows([1, 2, 3, 4], 3).map((r) => r.length), [2, 2]);
   assert.deepEqual(balancedRows([], 3), []);
   assert.deepEqual(codeGroups("ABCD-EFGH-IJKL-MNPQ-RSTV-WXYZ-01"), ["ABCD", "EFGH", "IJKL", "MNPQ", "RSTV", "WXYZ", "01"]);
+});
+
+test("share confirmation: unverified always asks, first share to a verified person asks once, later ones go through", () => {
+  assert.equal(shareConfirm("accepted", "Priya", 0)?.confirmLabel, "Share anyway");
+  assert.equal(shareConfirm("accepted", "Priya", 3)?.title, "Not verified yet");
+  assert.deepEqual(shareConfirm("verified", "Priya", 0), { title: "Share with Priya?", message: "Once you share a document, you can't take it back.", confirmLabel: "Share" });
+  assert.equal(shareConfirm("verified", "Priya", 1), null);
+  assert.equal(shareConfirm("invited", "Priya", 0), null);
+});
+
+test("inviter title is the first name or a neutral phrase", () => {
+  assert.equal(inviterTitle("Priya Shah"), "Priya");
+  assert.equal(inviterTitle(""), "The person who invited you");
+  assert.equal(inviterTitle(null), "The person who invited you");
+});
+
+test("preview detail resolves the person the list row names", () => {
+  for (const p of PREVIEW_PEOPLE) {
+    const d = previewDetail("accepted", p.id);
+    assert.equal(d.nominee.id, p.id);
+    assert.equal(d.nominee.name, p.name);
+    assert.equal(d.nominee.relation, p.relation);
+  }
+  assert.equal(previewDetail("verified", "p-ravi").nominee.name, "Ravi Shah");
+  assert.equal(previewDetail("invited").nominee.name, "Priya Shah");
 });

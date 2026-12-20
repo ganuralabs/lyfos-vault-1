@@ -2,18 +2,19 @@
 // see the yearly check, remove them. The words come from the owner's own keys plus the keys the person
 // registered, so a match means nothing was swapped on the way.
 import React, { useState } from "react";
-import { Alert, StyleSheet, Switch, Text, View } from "react-native";
-import { Spinner } from "../../src/components/Seal";
+import { Alert, StyleSheet, Switch, View } from "react-native";
+import { Seal, Spinner } from "../../src/components/Seal";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { Icon } from "../../src/icons";
-import { DangerButton, PrimaryButton, Reveal, StatusPill, Txt, success, thud, warn } from "../../src/ui";
+import { Button, Group, Reveal, SectionLabel, StatusPill, Txt, success, thud, warn } from "../../src/ui";
 import { useTheme } from "../../src/ThemeContext";
-import { ErrorLine, Lead, Loading, PeopleScreen, Quiet, SafetyWords, SectionTitle, SoftDisc, StatePill, TextAction, useFocusLoad } from "../../src/components/people/kit";
+import { layout } from "../../src/theme";
+import { ErrorLine, Lead, Loading, PeopleScreen, Quiet, SafetyWords, SectionTitle, StatePill, TextAction, useFocusLoad } from "../../src/components/people/kit";
 import { checkStatus, listNominees, markVerified, safetyCodeFor, sendYearlyCheck, shareDocWithNominee, type CheckStatus, type NomineeRow } from "../../src/lib/keys/nomineeStore";
 import { listDocuments, type DocSummary } from "../../src/lib/keys/docStore";
 import { removeNominee, sharedDocIdsFor } from "../../src/lib/keys/nomineeShares";
-import { canSendCheck, checkStage, firstName, isLockedError, peopleErrorCopy, shareDecision, shareErrorCopy, statusPill, yearlyCheckLine } from "../../src/lib/keys/nomineeView";
+import { canSendCheck, checkStage, firstName, isLockedError, peopleErrorCopy, shareConfirm, shareDecision, shareErrorCopy, statusPill, yearlyCheckLine } from "../../src/lib/keys/nomineeView";
 import { previewDetail, previewOf } from "../../src/lib/keys/nomineePreview";
 import { docAreaLabel } from "../../src/lib/areas";
 
@@ -47,7 +48,7 @@ export default function PersonDetail() {
 
   const { data, setData, error: loadError, loading, reload } = useFocusLoad<Detail>(async () => {
     if (!preview) return loadReal(id);
-    const p = previewDetail(preview);
+    const p = previewDetail(preview, id);
     return { nominee: p.nominee, words: p.words, wordsLocked: false, wordsFailed: false, docs: p.docs, docsLocked: false, shared: p.shared, check: p.check };
   });
   const patch = (fn: (d: Detail) => Detail) => setData((d) => (d ? fn(d) : d));
@@ -58,7 +59,7 @@ export default function PersonDetail() {
     const gone = (loadError as any)?.name === "PersonNotFound";
     return (
       <PeopleScreen>
-        <Txt variant="title1" accessibilityRole="header">Trusted person</Txt>
+        <Txt variant="title" accessibilityRole="header">Trusted person</Txt>
         <ErrorLine text={gone ? "We couldn't find that person." : peopleErrorCopy(loadError)} />
         {gone ? <TextAction label="Back to trusted people" tone="accent" onPress={() => router.replace("/people" as any)} align="start" /> : <TextAction label="Try again" tone="accent" onPress={reload} align="start" />}
       </PeopleScreen>
@@ -99,10 +100,11 @@ export default function PersonDetail() {
   function toggle(doc: DocSummary) {
     const d = shareDecision(n.status);
     if (d === "wait") { warn(); setDocError(shareErrorCopy({ name: "NomineeNotReadyError" }, first)); return; }
-    if (d === "confirm") {
-      Alert.alert("Not verified yet", "Share anyway?", [
+    const ask = shareConfirm(n.status, first, shared.size);
+    if (ask) {
+      Alert.alert(ask.title, ask.message, [
         { text: "Cancel", style: "cancel" },
-        { text: "I'll check later", onPress: () => { void doShare(doc); } },
+        { text: ask.confirmLabel, onPress: () => { void doShare(doc); } },
       ]);
       return;
     }
@@ -120,13 +122,13 @@ export default function PersonDetail() {
     return (
       <PeopleScreen back={false}
         footer={<View style={{ gap: 4 }}>
-          <DangerButton label="Remove" busy={busy === "remove"} onPress={() => { void remove(); }} />
+          <Button variant="raised" danger label="Remove" busy={busy === "remove"} onPress={confirmRemove} />
           <TextAction label="Go back" onPress={() => setStopped(false)} />
         </View>}>
         <Reveal style={{ flex: 1 }}>
           <View style={{ flex: 1, minHeight: 24 }} />
-          <View style={{ alignItems: "center" }}><SoftDisc icon="emergency" tone="amber" /></View>
-          <Txt variant="title1" accessibilityRole="header" style={{ textAlign: "center", marginTop: 28 }}>Stop</Txt>
+          <View style={{ alignItems: "center" }}><Seal state="error" size={80} /></View>
+          <Txt variant="title" accessibilityRole="header" style={{ textAlign: "center", marginTop: 24 }}>Stop</Txt>
           <Lead style={{ textAlign: "center" }}>Don't share anything. Remove this person and invite them again.</Lead>
           <ErrorLine text={error} />
           <View style={{ flex: 1.4, minHeight: 24 }} />
@@ -139,9 +141,9 @@ export default function PersonDetail() {
   return (
     <PeopleScreen secure={!preview && (stage === "check" || stage === "recheck")}>
       <Reveal>
-        <Txt variant="title1" accessibilityRole="header">{n.name}</Txt>
+        <Txt variant="title" accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{n.name}</Txt>
         <View style={st.meta}>
-          <Text maxFontSizeMultiplier={1.4} style={[st.rel, { color: c.text3 }]}>{n.relation}</Text>
+          <Txt variant="caption" style={st.relCol}>{n.relation}</Txt>
           {pill ? <StatePill pill={pill} /> : null}
         </View>
 
@@ -150,20 +152,20 @@ export default function PersonDetail() {
           <Quiet>Waiting for them to accept.</Quiet>
         ) : stage === "verified" ? (
           <View style={st.verified} accessible accessibilityLabel={`Verified. You checked the four words with ${first}.`}>
-            <View style={[st.tick, { backgroundColor: c.greenSoft }]}><Icon name="check" size={16} color={c.green} /></View>
-            <Text maxFontSizeMultiplier={1.4} style={[st.verifiedText, { color: c.text }]}>You checked the four words together.</Text>
+            <Icon name="check" size={20} color={c.accent} />
+            <Txt variant="body" style={{ flex: 1 }}>You checked the four words together.</Txt>
           </View>
         ) : data.wordsLocked ? (
           <>
             <Quiet>Unlock Lyfos to see the four words.</Quiet>
-            <PrimaryButton label="Unlock" onPress={unlock} style={{ marginTop: 16 }} />
+            <Button label="Unlock" onPress={unlock} style={{ marginTop: 16 }} />
           </>
         ) : data.words ? (
           <>
             {stage === "recheck" ? <Quiet>{first}'s phone has changed. Check again before you share anything new.</Quiet> : null}
             <SafetyWords words={data.words} />
             <Quiet>Ask {first} to read the four words on their phone. Do they match?</Quiet>
-            <PrimaryButton label="They match" busy={busy === "verify"} busyLabel="Saving…" onPress={() => { void match(); }} style={{ marginTop: 20 }} />
+            <Button label="They match" busy={busy === "verify"} busyLabel="Saving…" onPress={() => { void match(); }} style={{ marginTop: 16 }} />
             <TextAction label="They don't match" tone="danger" disabled={busy === "verify"} onPress={() => setStopped(true)} />
           </>
         ) : (
@@ -174,58 +176,57 @@ export default function PersonDetail() {
         )}
         <ErrorLine text={error} />
 
-        <SectionTitle>Documents they receive</SectionTitle>
+        <SectionLabel style={st.label}>Documents they receive</SectionLabel>
         {stage === "waiting" ? (
-          <Quiet>You can choose once they accept.</Quiet>
+          <Quiet small style={st.note}>You can choose once they accept.</Quiet>
         ) : data.docsLocked || data.docs === null ? (
           <>
-            <Quiet>Unlock Lyfos to see your documents.</Quiet>
+            <Quiet small style={st.note}>Unlock Lyfos to see your documents.</Quiet>
             <TextAction label="Unlock" tone="accent" onPress={unlock} align="start" />
           </>
         ) : data.docs.length === 0 ? (
-          <Quiet>You haven't added any documents yet.</Quiet>
+          <Quiet small style={st.note}>You haven't added any documents yet.</Quiet>
         ) : (
           <>
-            {stage === "recheck" ? <Quiet>Check the four words again before sharing anything new.</Quiet> : null}
-            <View style={[st.list, { backgroundColor: c.surface, borderColor: c.hairline }]}>
-              {data.docs.map((d, i) => {
+            {stage === "recheck" ? <Quiet small style={[st.note, { marginBottom: 8 }]}>Check the four words again before sharing anything new.</Quiet> : null}
+            <Group>
+              {data.docs.map((d) => {
                 const isShared = shared.has(d.docId);
                 return (
-                  <View key={d.docId} style={[st.docRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.hairline }]}>
+                  <View key={d.docId} style={st.docRow}>
                     <View style={{ flex: 1, paddingRight: 12 }}>
-                      <Text maxFontSizeMultiplier={1.4} style={[st.docTitle, { color: c.text }]} numberOfLines={2}>{d.title}</Text>
-                      <Text maxFontSizeMultiplier={1.4} style={[st.docSub, { color: c.text3 }]}>{isShared ? docAreaLabel(d.area) : `Share with ${first}`}</Text>
+                      <Txt variant="bodyMedium" numberOfLines={2}>{d.title}</Txt>
+                      <Txt variant="caption">{docAreaLabel(d.area)}</Txt>
                     </View>
                     {isShared ? (
-                      <Text maxFontSizeMultiplier={1.4} style={[st.sharedText, { color: c.greenInk }]} accessibilityLabel={`${d.title} is shared with ${first}`}>Shared</Text>
+                      <Txt variant="captionMedium" style={{ color: c.accent }} accessibilityLabel={`${d.title} is shared with ${first}`}>Shared</Txt>
                     ) : docBusy === d.docId ? (
                       <Spinner label="Sharing" />
                     ) : (
                       <Switch value={false} disabled={docBusy !== null || stage === "recheck"} onValueChange={(on) => { if (on) { thud(); toggle(d); } }}
-                        trackColor={{ true: c.green, false: c.track }} ios_backgroundColor={c.track} accessibilityLabel={`Share ${d.title} with ${first}`} />
+                        trackColor={{ true: c.accent, false: c.track }} thumbColor="#FFFFFF" ios_backgroundColor={c.track} accessibilityLabel={`Share ${d.title} with ${first}`} />
                     )}
                   </View>
                 );
               })}
-            </View>
-            <Quiet style={{ fontSize: 15, lineHeight: 21 }}>Once you share a document, you can't take it back.</Quiet>
+            </Group>
           </>
         )}
         <ErrorLine text={docError} />
 
-        <SectionTitle>Yearly check</SectionTitle>
+        <SectionLabel style={st.label}>Yearly check</SectionLabel>
         {stage === "waiting" ? (
-          <Quiet>Starts once they accept.</Quiet>
+          <Quiet small style={st.note}>Starts once they accept.</Quiet>
         ) : (
           <>
-            <View style={{ marginTop: 12 }}><StatusPill label={yearly.text} tone={yearly.tone} /></View>
-            <Quiet style={{ fontSize: 15, lineHeight: 21 }}>Once a year, their phone confirms they can still open what you shared.</Quiet>
+            <View style={{ marginLeft: 16 }}><StatusPill label={yearly.text} tone={yearly.tone} /></View>
+            <Quiet small style={st.note}>Once a year, their phone confirms they can still open what you shared.</Quiet>
             {canSendCheck(data.check, n.status) ? <TextAction label="Send a check now" tone="accent" busy={busy === "check"} onPress={() => { void sendCheck(); }} align="start" /> : null}
           </>
         )}
 
         {/* TODO: removal should be signed by this device (owner identity key) and checked on the server. */}
-        <View style={{ marginTop: 40, marginBottom: 8 }}>
+        <View style={{ marginTop: layout.sectionGap }}>
           <TextAction label={`Remove ${first}`} tone="danger" disabled={busy === "remove"} onPress={confirmRemove} />
         </View>
       </Reveal>
@@ -234,14 +235,10 @@ export default function PersonDetail() {
 }
 
 const st = StyleSheet.create({
-  meta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 10, rowGap: 6, marginTop: 8 },
-  rel: { fontSize: 17, lineHeight: 22 },
-  verified: { flexDirection: "row", alignItems: "center", marginTop: 14, gap: 12 },
-  tick: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  verifiedText: { flex: 1, fontSize: 17, lineHeight: 24 },
-  list: { marginTop: 16, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
-  docRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 18, paddingVertical: 14, minHeight: 66 },
-  docTitle: { fontSize: 17, lineHeight: 22, fontWeight: "500", letterSpacing: -0.3 },
-  docSub: { fontSize: 14, lineHeight: 19, marginTop: 2 },
-  sharedText: { fontSize: 15, fontWeight: "600" },
+  meta: { flexDirection: "row", alignItems: "center", marginTop: 4 },
+  relCol: { minWidth: 64, marginRight: 8 },
+  label: { marginTop: layout.sectionGap },
+  note: { marginLeft: 16 },
+  verified: { flexDirection: "row", alignItems: "center", marginTop: 12, gap: 12 },
+  docRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 8, minHeight: layout.rowList },
 });

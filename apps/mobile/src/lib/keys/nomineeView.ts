@@ -113,6 +113,21 @@ export function shareDecision(status: NomineeStatus): ShareDecision {
   return "wait";
 }
 
+export interface ShareConfirm { title: string; message: string; confirmLabel: string; }
+/**
+ * The Alert shown before a share. Unverified people always ask. The first share to a verified person asks once
+ * ("you can't take it back"); later shares to the same person go straight through. Null = no Alert.
+ */
+export function shareConfirm(status: NomineeStatus, who: string, alreadyShared: number): ShareConfirm | null {
+  if (status === "accepted") {
+    return { title: "Not verified yet", message: `You haven't checked the four words with ${who}. Once you share a document, you can't take it back.`, confirmLabel: "Share anyway" };
+  }
+  if (status === "verified" && alreadyShared === 0) {
+    return { title: `Share with ${who}?`, message: "Once you share a document, you can't take it back.", confirmLabel: "Share" };
+  }
+  return null;
+}
+
 /** Document ids that already have a box for this person's CURRENT keys. Boxes can't be taken back. */
 export function sharedDocIds(boxes: BoxRow[], nomineeId: string, keyVersion: number): Set<string> {
   const out = new Set<string>();
@@ -196,6 +211,12 @@ export function wordWidthBudget(screenWidth: number, gutter: number): number {
 }
 /** Widest the word can get in points, for a word of `chars` letters. */
 export function wordWidthNeeded(chars: number): number { return chars * WORD_FONT_SIZE * WORD_MAX_EM_PER_CHAR; }
+
+/** The inviter as shown on the trusted person's side: their first name, or a neutral phrase (sentence case for a title). */
+export function inviterTitle(name?: string | null): string {
+  const n = firstName(name);
+  return n || "The person who invited you";
+}
 
 /** Splits invite-code groups into balanced rows of at most `maxPerRow` (7 groups, 3 -> 3,2,2). Never a lone orphan unless there is 1 group. */
 export function balancedRows<T>(items: T[], maxPerRow = 3): T[][] {
