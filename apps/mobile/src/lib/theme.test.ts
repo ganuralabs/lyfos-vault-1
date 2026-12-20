@@ -1,10 +1,11 @@
 // WCAG 2.x contrast for every text/ground pair in both themes.
 // Body text >= 4.5:1. Large text, icons and other non-text >= 3:1.
 // The design spec's hand-computed table is advisory; this test is the truth.
+// Covers the new palette plus the temporary legacy aliases that unmigrated screens still read.
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { palettes, type Palette, type Scheme } from "../theme";
+import { palettes, radii, space, layout, type, type Palette, type Scheme } from "../theme";
 
 type RGBA = { r: number; g: number; b: number; a: number };
 
@@ -49,72 +50,67 @@ function pairsFor(scheme: Scheme, p: Palette): Pair[] {
   const out: Pair[] = [];
   const add = (name: string, fg: string, ground: string, min: number) => out.push({ name, fg, ground, min });
   const tint = (soft: string, base: string) => css(over(soft, base));
+  const grounds = [["bg", p.bg], ["surface", p.surface], ["raised", p.raised]] as const;
 
-  // Body text on every paper ground
-  for (const [gName, g] of [["bg", p.bg], ["bgDeep", p.bgDeep], ["surface", p.surface], ["surfaceHi", p.surfaceHi]] as const) {
+  // Text roles on every ground a screen can put them on
+  for (const [gName, g] of grounds) {
     add(`text on ${gName}`, p.text, g, 7);
     add(`text2 on ${gName}`, p.text2, g, 4.5);
     add(`text3 on ${gName}`, p.text3, g, 4.5);
+    add(`accent on ${gName} (links, selected)`, p.accent, g, 4.5);
+    add(`danger on ${gName}`, p.danger, g, 4.5);
+    add(`amberInk on ${gName}`, p.amberInk, g, 4.5);
+    add(`amber on ${gName} (dot, shape)`, p.amber, g, 3);
   }
-  add("placeholder on surface", p.placeholder, p.surface, 4.5);
-  add("placeholder on bg", p.placeholder, p.bg, 4.5);
 
   // Non-text: chevrons, handles, unlit icons
-  add("textFaint on bg (non-text)", p.textFaint, p.bg, 3);
-  add("textFaint on surface (non-text)", p.textFaint, p.surface, 3);
+  add("faint on bg (non-text)", p.faint, p.bg, 3);
+  add("faint on surface (non-text)", p.faint, p.surface, 3);
 
-  // Meaning colours as text (ink variants) on grounds and their own soft tints
-  for (const [k, ink, soft, base] of [
-    ["green", p.greenInk, p.greenSoft, p.green],
-    ["amber", p.amberInk, p.amberSoft, p.amber],
-    ["red",   p.redInk,   p.redSoft,   p.red]
-  ] as const) {
-    void base;
-    add(`${k}Ink on bg`, ink, p.bg, 4.5);
-    add(`${k}Ink on surface`, ink, p.surface, 4.5);
-    add(`${k}Ink on ${k}Soft over bg`, ink, tint(soft, p.bg), 4.5);
-    add(`${k}Ink on ${k}Soft over surface`, ink, tint(soft, p.surface), 4.5);
+  // Selected row: accent text on accentSoft laid over the page and over a card
+  for (const [gName, g] of [["bg", p.bg], ["surface", p.surface]] as const) {
+    add(`accent on accentSoft over ${gName}`, p.accent, tint(p.accentSoft, g), 4.5);
+    add(`text on accentSoft over ${gName}`, p.text, tint(p.accentSoft, g), 7);
+    add(`amberInk on amberSoft over ${gName}`, p.amberInk, tint(p.amberSoft, g), 4.5);
   }
-  // Settings danger rows (title text) on every ground a row can sit on
-  for (const [gName, g] of [["bg", p.bg], ["surface", p.surface], ["surfaceAlt", p.surfaceAlt], ["surfaceHi", p.surfaceHi]] as const) add(`danger on ${gName}`, p.danger, g, 4.5);
-  // Base state colours: green and red also carry text-like glyphs (links, icons); amber is shape/dot only.
-  add("green on bg", p.green, p.bg, 4.5);
-  add("green on surface", p.green, p.surface, 4.5);
-  add("red on bg", p.red, p.bg, 4.5);
-  add("red on surface", p.red, p.surface, 4.5);
-  add("amber on bg (shape)", p.amber, p.bg, 3);
-  add("amber on surface (shape)", p.amber, p.surface, 3);
-  add("greenBright on bg (shape)", p.greenBright, p.bg, 3);
 
-  // Tinted card washes
-  add("amberInk on washAmber", p.amberInk, p.washAmber, 4.5);
-  add("redInk on washRed", p.redInk, p.washRed, 4.5);
-  add("greenInk on washGreen", p.greenInk, p.washGreen, 4.5);
-  add("text on washAmber", p.text, p.washAmber, 7);
-  add("text2 on washRed", p.text2, p.washRed, 4.5);
-
-  // Buttons and the Next-step slip
-  add("onInk on inkBtn", p.onInk, p.inkBtn, 7);
-  add("text3 on inkOff (disabled button)", p.text3, p.inkOff, 4.5);
-  add("onSlip on slip", p.onSlip, p.slip, 7);
-  add("onSlip2 on slip", p.onSlip2, p.slip, 4.5);
+  // Buttons: ink primary, accent "Seal it", disabled (raised fill, text3 label), raised secondary
+  add("onInk on ink (primary button)", p.onInk, p.ink, 7);
+  add("onAccent on accent (Seal it button)", p.onAccent, p.accent, 4.5);
+  add("text3 on raised (disabled button)", p.text3, p.raised, 4.5);
+  add("text on raised (secondary button)", p.text, p.raised, 7);
+  add("ink on bg (button shape)", p.ink, p.bg, 3);
+  add("accent on bg (focus ring, ring arcs)", p.accent, p.bg, 3);
+  add("accent on surface (focus ring, ring arcs)", p.accent, p.surface, 3);
 
   // Chrome: tab bar labels over the blur fill (composited on bg, worst case)
   const chrome = css(over(p.chrome, p.bg));
   add("text2 on chrome (tab icon)", p.text2, chrome, 4.5);
   add("text3 on chrome (tab label)", p.text3, chrome, 4.5);
 
-  // Night palette (fixed, both schemes)
-  for (const [gName, g] of [["night", p.night], ["night2", p.night2]] as const) {
-    add(`nightText on ${gName}`, p.nightText, g, 7);
-    add(`nightText2 on ${gName}`, p.nightText2, g, 4.5);
-    add(`nightText3 on ${gName}`, p.nightText3, g, 4.5);
-    add(`nightRed on ${gName}`, p.nightRed, g, 4.5);
-    add(`greenBright(night) on ${gName} (shape)`, palettes.light.greenBright, g, 3);
+  // LEGACY ALIASES: unmigrated screens must stay readable until they move over.
+  for (const [gName, g] of grounds) {
+    add(`legacy green on ${gName}`, p.green, g, 4.5);
+    add(`legacy redInk on ${gName}`, p.redInk, g, 4.5);
+    add(`legacy placeholder on ${gName}`, p.placeholder, g, 4.5);
   }
-  add("nightFaint on night (non-text)", p.nightFaint, p.night, 3);
-  add("night button: nightText3 on nightField (disabled)", p.nightText3, css(over(p.nightField, p.night)), 4.5);
-  add("night button: night on nightText (light button)", p.night, p.nightText, 7);
+  add("legacy greenInk on greenSoft over surface", p.greenInk, tint(p.greenSoft, p.surface), 4.5);
+  add("legacy redInk on redSoft over surface", p.redInk, tint(p.redSoft, p.surface), 4.5);
+  add("legacy onInk on inkBtn", p.onInk, p.inkBtn, 7);
+  add("legacy text3 on inkOff (disabled button)", p.text3, p.inkOff, 4.5);
+  add("legacy onSlip on slip", p.onSlip, p.slip, 7);
+  add("legacy onSlip2 on slip", p.onSlip2, p.slip, 4.5);
+  // Night block now aliases the dark palette, identical in both schemes
+  for (const [gName, g] of [["night", p.night], ["night2", p.night2]] as const) {
+    add(`legacy nightText on ${gName}`, p.nightText, g, 7);
+    add(`legacy nightText2 on ${gName}`, p.nightText2, g, 4.5);
+    add(`legacy nightText3 on ${gName}`, p.nightText3, g, 4.5);
+    add(`legacy nightRed on ${gName}`, p.nightRed, g, 4.5);
+    add(`legacy green(night) on ${gName}`, palettes.dark.accent, g, 4.5);
+  }
+  add("legacy nightFaint on night (non-text)", p.nightFaint, p.night, 3);
+  add("legacy nightText3 on nightField (disabled)", p.nightText3, p.nightField, 4.5);
+  add("legacy night on nightText (light button)", p.night, p.nightText, 7);
 
   void scheme;
   return out;
@@ -151,3 +147,21 @@ for (const scheme of ["light", "dark"] as Scheme[]) {
     });
   }
 }
+
+test("danger tokens are the agreed values", () => {
+  assert.equal(palettes.light.danger, "#B3261E");
+  assert.equal(palettes.dark.danger, "#FF6961");
+});
+
+test("radii and type roles match the spec", () => {
+  assert.deepEqual({ control: radii.control, card: radii.card, sheet: radii.sheet, pill: radii.pill }, { control: 12, card: 20, sheet: 28, pill: 9999 });
+  assert.deepEqual([type.title.fontSize, type.title.lineHeight, type.title.fontWeight], [34, 40, "600"]);
+  assert.deepEqual([type.heading.fontSize, type.heading.lineHeight, type.heading.fontWeight], [22, 28, "600"]);
+  assert.deepEqual([type.body.fontSize, type.body.lineHeight, type.body.fontWeight], [17, 24, "400"]);
+  assert.deepEqual([type.caption.fontSize, type.caption.lineHeight, type.caption.fontWeight], [13, 18, "400"]);
+});
+
+test("every spacing value sits on the 4 pt grid", () => {
+  for (const v of Object.values(space)) assert.equal(v % 4, 0);
+  for (const v of Object.values(layout)) assert.equal(v % 4, 0, `layout value ${v}`);
+});

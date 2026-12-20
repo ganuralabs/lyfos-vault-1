@@ -28,8 +28,9 @@ export type Theme = {
 
 const ThemeCtx = createContext<Theme | null>(null);
 
-/** Reanimated easing curves built from the `motion.bezier` tokens. */
+/** Reanimated easing curves built from the `motion.bezier` tokens. `ease` is the one curve used everywhere. */
 export const easings = {
+  ease:      Easing.bezier(...motion.bezier.easeOut),
   easeOut:   Easing.bezier(...motion.bezier.easeOut),
   easeIn:    Easing.bezier(...motion.bezier.easeIn),
   easeInOut: Easing.bezier(...motion.bezier.easeInOut)
@@ -72,6 +73,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // Hold the first frame until the stored preference is known (the splash is still up), so there is no flash of the wrong theme.
   if (!ready) return null;
+  return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;
+}
+
+/** Force a scheme for one subtree (e.g. the welcome screen stays on the dark palette whatever the system says). Must sit inside <ThemeProvider>. */
+export function ThemeScope({ scheme, children }: { scheme: Scheme; children: React.ReactNode }) {
+  const parent = useTheme();
+  const value = useMemo<Theme>(() => {
+    if (parent.scheme === scheme) return parent;
+    const c = palettes[scheme];
+    return { ...parent, scheme, isDark: scheme === "dark", c, shadow: shadows[scheme], tone: stateToneFor(c), statusBar: scheme === "dark" ? "light" : "dark" };
+  }, [parent, scheme]);
   return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;
 }
 
