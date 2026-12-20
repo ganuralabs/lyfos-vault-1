@@ -1,5 +1,5 @@
-// Record — read view. A page, not a card: the name in serif, the details on
-// hairline rules. Secrets stay masked until you ask; copying clears the
+// Record — read view for a vault record (the flag-off path). Same bar, title block and
+// well as the document viewer. Secrets stay masked until you ask; copying clears the
 // clipboard after 60 seconds.
 
 import React, { useEffect, useState } from "react";
@@ -11,15 +11,12 @@ import { router, useLocalSearchParams } from "expo-router";
 
 import { useApp } from "../../src/AppContext";
 import { useSession } from "../../src/SessionContext";
-import { areaForType, relativeTime, TYPE_META } from "../../src/lib/areas";
+import { areaForType, relativeTime, shortDate, TYPE_META } from "../../src/lib/areas";
 import { Icon } from "../../src/icons";
-import { Screen, NavBar, Reveal, PrimaryButton, Txt, success, tap, warn } from "../../src/ui";
-import { AreaMark } from "../../src/components/vault/AreaMark";
+import { Screen, NavBar, Reveal, Press, Button, Txt, success, tap, warn } from "../../src/ui";
 import { FolioSkeleton } from "../../src/components/vault/Skeleton";
-import { isStale } from "../../src/components/vault/folio";
-import { fonts, fontCaps, gutterFor } from "../../src/theme";
+import { fontCaps, gutterFor, layout, radii, type } from "../../src/theme";
 import { useTheme, useStyles, Theme } from "../../src/ThemeContext";
-import { Glass } from "../../src/components/Glass";
 
 let clearTimer: any;
 async function secureCopy(value: string) {
@@ -61,11 +58,11 @@ export default function RecordScreen() {
         <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
           <NavBar />
           <View style={[s.missing, { paddingHorizontal: gutter }]}>
-            <Txt variant="title1" style={{ textAlign: "center" }}>That document is gone.</Txt>
-            <Txt variant="italic" style={{ textAlign: "center", marginTop: 12, maxWidth: 300 }}>
-              It may have been deleted, or it lives in another vault. Your other records are untouched.
+            <Txt variant="heading" style={{ textAlign: "center" }}>That document is gone</Txt>
+            <Txt variant="body" style={{ color: c.text2, textAlign: "center", marginTop: 8, maxWidth: 300 }}>
+              It may have been deleted, or it lives in another vault. Your other documents are untouched.
             </Txt>
-            <PrimaryButton label="Back to documents" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={{ marginTop: 32, alignSelf: "stretch" }} />
+            <Button label="Back to your vault" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={{ marginTop: 32, alignSelf: "stretch" }} />
           </View>
         </SafeAreaView>
       </Screen>
@@ -74,7 +71,6 @@ export default function RecordScreen() {
 
   const area = areaForType(record.type);
   const meta = TYPE_META[record.type] ?? TYPE_META.important_document;
-  const stale = isStale(record.updatedAt);
   const shared = !!record.emergencyEligible;
 
   const photo: string | undefined = (record.attachments ?? []).find((x: any) => /\.(jpe?g|png|heic|webp)$/i.test(x?.uri ?? x?.name ?? ""))?.uri ?? (record.attachments ?? [])[0]?.uri;
@@ -90,6 +86,15 @@ export default function RecordScreen() {
     };
     if (Platform.OS === "ios") Alert.prompt("Rename", undefined, [{ text: "Cancel", style: "cancel" }, { text: "Save", onPress: (t?: string) => apply(t ?? "") }], "plain-text", record.title);
     else router.push(`/record/edit?id=${record.id}`);
+  }
+
+  function more() {
+    tap();
+    Alert.alert(record.title || "Document", undefined, [
+      { text: "Rename", onPress: rename },
+      { text: "Delete", style: "destructive", onPress: remove },
+      { text: "Cancel", style: "cancel" }
+    ]);
   }
 
   function remove() {
@@ -113,30 +118,27 @@ export default function RecordScreen() {
     <Screen>
       <StatusBar style={statusBar} />
       <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
-        <View style={s.bar}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={6} onPress={() => { tap(); router.back(); }}>
-            <Glass style={s.glassBtn}><Icon name="chevronLeft" size={20} color={c.text} strokeWidth={2} /></Glass>
-          </Pressable>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Rename" hitSlop={6} onPress={rename}>
-              <Glass style={s.glassBtn}><Icon name="edit" size={19} color={c.text} /></Glass>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Delete document" hitSlop={6} onPress={remove}>
-              <Glass style={s.glassBtn}><Icon name="trash" size={19} color={c.red} /></Glass>
-            </Pressable>
-          </View>
+        <View style={[s.bar, { paddingHorizontal: gutter - 10 }]}>
+          <Press accessibilityRole="button" accessibilityLabel="Back" scaleTo={0.94} style={s.hit} onPress={() => router.back()}>
+            <Icon name="chevronLeft" size={24} color={c.text} />
+          </Press>
+          <Press accessibilityRole="button" accessibilityLabel="More" scaleTo={0.94} style={s.hit} onPress={more}>
+            <Icon name="more" size={24} color={c.text} />
+          </Press>
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 72 }} showsVerticalScrollIndicator={false}>
-          <Reveal style={{ marginTop: 6 }}>
-            <Txt variant="title1" accessibilityRole="header">{record.title || "Untitled"}</Txt>
-            <Txt variant="body" style={{ color: c.text2, marginTop: 2, fontSize: 15 }}>
-              {meta.label} · Updated {relativeTime(record.updatedAt).toLowerCase() || "just now"}
+          <Reveal style={{ marginTop: 16 }}>
+            <Txt variant="heading" numberOfLines={2} accessibilityRole="header">{record.title || "Untitled"}</Txt>
+            <Txt variant="caption" style={{ marginTop: 4 }}>
+              {area.label}{shortDate(record.updatedAt) ? ` · Updated ${shortDate(record.updatedAt)}` : ""}
             </Txt>
           </Reveal>
 
           {photo ? (
-            <Reveal delay={60} style={{ marginTop: 20 }}>
-              <Image source={{ uri: photo }} resizeMode="cover" accessibilityLabel="Document preview" style={[s.photo, { backgroundColor: c.surface }]} />
+            <Reveal delay={60} style={{ marginTop: 24 }}>
+              <View style={s.well}>
+                <Image source={{ uri: photo }} resizeMode="contain" accessibilityLabel="Document preview" style={[s.photo, { backgroundColor: c.raised }]} />
+              </View>
             </Reveal>
           ) : null}
 
@@ -144,20 +146,20 @@ export default function RecordScreen() {
             <View style={[s.group, { backgroundColor: c.surface }]}>
               <View style={s.groupRow}>
                 <View style={{ flex: 1, paddingRight: 12 }}>
-                  <Txt variant="callout" style={{ fontWeight: "600" }}>{nomineeName ? `Goes to ${nomineeName}` : "Goes to your nominee"}</Txt>
-                  <Txt variant="footnote" style={{ marginTop: 2, color: c.text2 }}>
-                    {shared ? "If something happens to you." : "Kept private. Not passed on."}
+                  <Txt variant="bodyMedium">{nomineeName ? `Share with ${nomineeName}` : "Share with your trusted people"}</Txt>
+                  <Txt variant="caption" style={{ marginTop: 2 }}>
+                    {shared ? "Opens only after 90 days of no sign of you" : "Off until you turn it on"}
                   </Txt>
                 </View>
-                <Switch value={shared} trackColor={{ true: c.green }} onValueChange={async (v) => {
+                <Switch value={shared} trackColor={{ true: c.accent, false: c.track }} thumbColor="#FFFFFF" ios_backgroundColor={c.track} onValueChange={async (v) => {
                   tap();
                   await save((vv) => ({ ...vv, items: (vv.items ?? []).map((i: any) => i.id === record.id ? { ...i, emergencyEligible: v, updatedAt: new Date().toISOString() } : i) }), "Updated").catch(() => {});
                 }} />
               </View>
             </View>
             <View style={s.lockNote}>
-              <Icon name="lock" size={14} color={c.text3} />
-              <Txt variant="footnote" style={{ marginLeft: 6, color: c.text3 }}>Locked on this phone. Only you can open it.</Txt>
+              <Icon name="lock" size={16} color={c.text3} />
+              <Txt variant="caption" style={{ marginLeft: 6 }}>Sealed on this phone. Only you can open it</Txt>
             </View>
           </Reveal>
 
@@ -172,7 +174,7 @@ export default function RecordScreen() {
 
           {record.notes ? (
             <Reveal delay={180} style={{ marginTop: 20 }}>
-              <Txt variant="caption">Notes</Txt>
+              <Txt variant="captionMedium">Notes</Txt>
               <Text maxFontSizeMultiplier={fontCaps.heading} selectable style={s.notes}>{record.notes}</Text>
             </Reveal>
           ) : null}
@@ -206,7 +208,7 @@ function CopyNote({ show }: { show: boolean }) {
   const { c } = useTheme();
   return (
     <View accessibilityLiveRegion="polite">
-      {show ? <Txt variant="footnote" style={{ color: c.greenInk, paddingBottom: 12 }}>Copied. It clears from the clipboard in 60 seconds.</Txt> : null}
+      {show ? <Txt variant="caption" style={{ color: c.accent, paddingBottom: 12 }}>Copied. It clears from the clipboard in 60 seconds</Txt> : null}
     </View>
   );
 }
@@ -220,10 +222,10 @@ function FieldRow({ label, value }: { label: string; value: string }) {
     <View>
       <Pressable onLongPress={copy} accessibilityHint="Long press to copy" style={s.fieldRow}>
         <View style={{ flex: 1 }}>
-          <Txt variant="label" style={{ color: c.text3 }}>{label}</Txt>
-          <Txt variant="callout" selectable style={s.value}>{value}</Txt>
+          <Txt variant="caption">{label}</Txt>
+          <Txt variant="body" selectable style={s.value}>{value}</Txt>
         </View>
-        <IconAction name={done ? "check" : "copy"} label={`Copy ${label.toLowerCase()}`} tint={done ? c.greenInk : undefined} onPress={copy} />
+        <IconAction name={done ? "check" : "copy"} label={`Copy ${label.toLowerCase()}`} tint={done ? c.accent : undefined} onPress={copy} />
       </Pressable>
       <CopyNote show={done} />
       <View style={s.rule} />
@@ -245,15 +247,15 @@ function SecretRow({ label, value }: { label: string; value: string }) {
     <View>
       <View style={s.fieldRow}>
         <View style={{ flex: 1 }}>
-          <Txt variant="label" style={{ color: c.text3 }}>{label}</Txt>
-          <Txt variant="callout" selectable={shown} style={[s.value, !shown && { letterSpacing: 2, color: c.text2 }]}
+          <Txt variant="caption">{label}</Txt>
+          <Txt variant="body" selectable={shown} style={[s.value, !shown && { letterSpacing: 2, color: c.text2 }]}
             accessibilityLabel={shown ? value : "Hidden"}>
             {shown ? value : "•".repeat(Math.min(14, Math.max(8, value.length)))}
           </Txt>
-          {shown ? <Txt variant="footnote" style={{ color: c.text3, marginTop: 2 }}>Hides again in 20 seconds.</Txt> : null}
+          {shown ? <Txt variant="caption" style={{ marginTop: 2 }}>Hides again in 20 seconds</Txt> : null}
         </View>
         <IconAction name={shown ? "eyeOff" : "eye"} label={shown ? "Hide" : "Reveal"} onPress={() => { tap(); setShown((x) => !x); }} />
-        <IconAction name={done ? "check" : "copy"} label={`Copy ${label.toLowerCase()}`} tint={done ? c.greenInk : undefined}
+        <IconAction name={done ? "check" : "copy"} label={`Copy ${label.toLowerCase()}`} tint={done ? c.accent : undefined}
           onPress={async () => { await secureCopy(value); setDone(true); }} />
       </View>
       <CopyNote show={done} />
@@ -263,10 +265,11 @@ function SecretRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = ({ c }: Theme) => StyleSheet.create({
-  bar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingTop: 4, paddingBottom: 6 },
-  glassBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  photo: { width: "100%", aspectRatio: 1.5, borderRadius: 22 },
-  group: { borderRadius: 22, overflow: "hidden" },
+  bar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: layout.header },
+  hit: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  well: { borderRadius: radii.sheet, padding: 8, backgroundColor: c.raised },
+  photo: { width: "100%", aspectRatio: 1.2, borderRadius: radii.card },
+  group: { borderRadius: radii.card, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline },
   groupRow: { flexDirection: "row", alignItems: "center", padding: 16, minHeight: 68 },
   lockNote: { flexDirection: "row", alignItems: "center", marginTop: 12, paddingHorizontal: 6 },
   edit: { minHeight: 44, minWidth: 44, alignItems: "flex-end", justifyContent: "center", paddingLeft: 8 },
@@ -277,9 +280,9 @@ const styles = ({ c }: Theme) => StyleSheet.create({
   reviewText: { fontSize: 12, fontWeight: "600", color: c.amberInk },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: c.hairline },
   fieldRow: { flexDirection: "row", alignItems: "center", minHeight: 72, paddingVertical: 12 },
-  value: { fontSize: 18, lineHeight: 24, letterSpacing: -0.25, color: c.text, marginTop: 3, fontVariant: ["tabular-nums"] },
+  value: { ...type.body, color: c.text, marginTop: 3, fontVariant: ["tabular-nums"] },
   action: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: 2 },
-  notes: { fontSize: 17, lineHeight: 24, letterSpacing: -0.4, color: c.text, marginTop: 10 },
+  notes: { ...type.body, color: c.text, marginTop: 8 },
   release: { flexDirection: "row", alignItems: "flex-start", paddingVertical: 20 },
   delete: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 40, minHeight: 48 },
   missing: { flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: 80 }
