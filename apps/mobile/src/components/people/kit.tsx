@@ -109,7 +109,7 @@ export function SafetyWords({ words }: { words: string[] }) {
       {words.map((w, i) => (
         <View key={i} style={[st.wordRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.hairline }]}>
           <Text maxFontSizeMultiplier={1.2} style={[st.wordNum, { color: c.text3 }]}>{i + 1}</Text>
-          <Text maxFontSizeMultiplier={1.2} style={[st.word, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={WORD_MIN_SCALE}>{w}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={[st.word, { color: c.text }]} numberOfLines={1}>{w}</Text>
         </View>
       ))}
     </View>
