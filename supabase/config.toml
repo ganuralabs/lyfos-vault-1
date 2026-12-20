@@ -56,6 +56,20 @@ enable_signup = true
 enable_anonymous_sign_ins = false
 minimum_password_length = 8
 
+[auth.sms]
+enable_signup = true
+enable_confirmations = false
+
+[auth.sms.twilio]
+enabled = true
+account_sid = "local-dev-dummy"
+message_service_sid = "local-dev-dummy"
+auth_token = "local-dev-dummy"
+
+# Local dev only: fixed test number and code, no SMS is sent.
+[auth.sms.test_otp]
+919999900001 = "123456"
+
 [auth.email]
 enable_signup = true
 double_confirm_changes = true
