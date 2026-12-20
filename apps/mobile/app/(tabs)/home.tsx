@@ -163,9 +163,9 @@ export default function DocumentsHome() {
           <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.hairline }} />
         </View>
         <View style={[st.barRow, { paddingHorizontal: gutter }]} pointerEvents="box-none">
-          <Pressable accessibilityLabel="Lock" hitSlop={6} onPress={() => { tap(); lock("manual"); }}><Glass style={st.glassBtn}><Icon name="lock" size={19} color={c.text} /></Glass></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Lock" style={st.hit44} hitSlop={6} onPress={() => { tap(); lock("manual"); }}><Glass style={st.glassBtn}><Icon name="lock" size={19} color={c.text} /></Glass></Pressable>
           <Text pointerEvents="none" style={[st.barTitle, { color: c.text, opacity: collapse }]}>Documents</Text>
-          <Pressable accessibilityLabel="Settings" hitSlop={6} onPress={() => { tap(); router.push("/settings"); }}><Glass style={st.glassBtn}><Icon name="settings" size={19} color={c.text} /></Glass></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Settings" style={st.hit44} hitSlop={6} onPress={() => { tap(); router.push("/settings"); }}><Glass style={st.glassBtn}><Icon name="settings" size={19} color={c.text} /></Glass></Pressable>
         </View>
       </View>
 
@@ -190,10 +190,11 @@ export default function DocumentsHome() {
 }
 
 const st = StyleSheet.create({
-  bar: { position: "absolute", top: 0, left: 0, right: 0 },
+  bar: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 20, elevation: 20 },
   barRow: { height: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   barTitle: { position: "absolute", left: 0, right: 0, textAlign: "center", fontSize: 17, fontWeight: "600", letterSpacing: -0.4 },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48 },
+  hit44: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   search: { minHeight: 44, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, fontSize: 16 },
   nominee: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 14, paddingHorizontal: 16, minHeight: 68 },
