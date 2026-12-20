@@ -2,17 +2,17 @@
 // the real palettes, so each shows what it will look like in either scheme.
 
 import React from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { ClipPath, Defs, G, Polygon, Rect } from "react-native-svg";
 import { Txt, tap } from "../../ui";
 import { Icon } from "../../icons";
 import { useTheme, AppearancePref } from "../../ThemeContext";
-import { palettes, Palette } from "../../theme";
+import { palettes, Palette, radii } from "../../theme";
 
 const W = 96, H = 76;
 
 function Page({ p }: { p: Palette }) {
-  // A serif title line, two body lines and a hairline: enough to read as "a screen".
+  // A title line, two body lines and a hairline: enough to read as "a screen".
   return (
     <G>
       <Rect x={0} y={0} width={W} height={H} fill={p.bg} />
@@ -20,7 +20,7 @@ function Page({ p }: { p: Palette }) {
       <Rect x={12} y={28} width={56} height={3} rx={1.5} fill={p.text3} opacity={0.7} />
       <Rect x={12} y={36} width={44} height={3} rx={1.5} fill={p.text3} opacity={0.7} />
       <Rect x={12} y={48} width={W - 24} height={1} fill={p.hairline} />
-      <Rect x={12} y={56} width={22} height={5} rx={2.5} fill={p.inkBtn} />
+      <Rect x={12} y={56} width={22} height={5} rx={2.5} fill={p.ink} />
     </G>
   );
 }
@@ -62,15 +62,15 @@ export function AppearancePicker({ value, onChange }: { value: AppearancePref; o
             accessibilityLabel={on ? `${o.label}. Selected.` : o.label}
             style={{ flex: 1, maxWidth: 120, minHeight: 44 }}
           >
-            <View style={{ height: H, borderRadius: 14, overflow: "hidden", borderWidth: on ? 2 : 1, borderColor: on ? c.text : c.hairline }}>
+            <View style={{ height: H, borderRadius: radii.control, overflow: "hidden", borderWidth: on ? 1.5 : StyleSheet.hairlineWidth, borderColor: on ? c.accent : c.hairline }}>
               <Mini kind={o.value} />
               {on ? (
-                <View style={{ position: "absolute", right: 6, bottom: 6, width: 16, height: 16, borderRadius: 8, backgroundColor: c.text, alignItems: "center", justifyContent: "center" }}>
-                  <Icon name="check" size={10} color={c.bg} strokeWidth={2.4} />
+                <View style={{ position: "absolute", right: 6, bottom: 6, width: 16, height: 16, borderRadius: 8, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }}>
+                  <Icon name="check" size={12} color={c.onAccent} strokeWidth={2.4} />
                 </View>
               ) : null}
             </View>
-            <Txt variant="label" style={{ textAlign: "center", marginTop: 8, color: on ? c.text : c.text2 }}>{o.label}</Txt>
+            <Txt variant="captionMedium" style={{ textAlign: "center", marginTop: 8, color: on ? c.text : c.text2 }}>{o.label}</Txt>
           </Pressable>
         );
       })}

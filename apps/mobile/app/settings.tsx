@@ -1,21 +1,20 @@
-// Settings: one statement (the plan), then flat hairline lists. Plan,
-// Security, Appearance, Account, Devices, and a Danger
-// section whose actions each open a confirmation sheet.
+// Settings: one statement (the plan), then grouped lists (radius 20, rows 56):
+// Security, People, Appearance, Account (danger rows inside it) and Devices.
+// The header sits on the page background, so there is no band at the top.
 
 import React, { useEffect, useState } from "react";
 import { View, Alert, Pressable, StyleSheet } from "react-native";
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, interpolate, withTiming } from "react-native-reanimated";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
 import * as Linking from "expo-linking";
 
-import { Screen, Txt, Field, Input, PrimaryButton, LinkText, DangerButton } from "../src/ui";
+import { Screen, Txt, Field, Input, Button, LinkText, Group } from "../src/ui";
 import { useApp } from "../src/AppContext";
 import { useSession } from "../src/SessionContext";
 import { useMotion, useTheme } from "../src/ThemeContext";
-import { TopScrim } from "../src/components/TopScrim";
-import { BackButton, Caption, FlatGroup, FlatRow, SegmentedControl, SwitchRow, useGutter } from "../src/components/settings/kit";
+import { BackButton, Caption, ListRow, SegmentedControl, SwitchRow, useGutter } from "../src/components/settings/kit";
 import { Sheet } from "../src/components/settings/Sheet";
 import { AppearancePicker } from "../src/components/settings/AppearancePicker";
 import { PlanPanel } from "../src/components/settings/PlanPanel";
@@ -36,15 +35,13 @@ import { clearPendingDocRows } from "../src/lib/keys/docStore";
 import { runSignOutFlow, type Prompt } from "../src/lib/keys/signOutWipe";
 import { formatCurrency } from "../src/lib/currency";
 import { getDeviceToken } from "../src/lib/deviceStore";
-import { motion, layout } from "../src/theme";
-
-const SECTION_GAP = layout.sectionGap;
+import { motion, layout, radii } from "../src/theme";
 
 export default function SettingsScreen() {
   const { session, subscription, entitlements, refreshSubscription, signOut } = useSession();
   const { deleteLocalVault, autoLockMs, setAutoLockMs, biometricEnabled, setBiometricEnabled,
           vault } = useApp();
-  const { statusBar, appearance, setAppearance } = useTheme();
+  const { c, statusBar, appearance, setAppearance } = useTheme();
   const { reduce } = useMotion();
   const gutter = useGutter();
 
@@ -86,14 +83,19 @@ export default function SettingsScreen() {
     router.replace("/");
   }
 
+  const insets = useSafeAreaInsets();
+  const v2 = keysV2Enabled();
+  const [kitSaved, setKitSaved] = useState<boolean | null>(null);
+  useEffect(() => { if (v2) getKitState().then((k) => setKitSaved(k.kitConfirmed)).catch(() => setKitSaved(null)); }, [v2]);
+
   return (
     <Screen>
       <StatusBar style={statusBar} />
-      <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
-        <View style={{ height: 48, justifyContent: "center", paddingHorizontal: 8 }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={["top", "left", "right"]}>
+        <View style={{ height: layout.header, justifyContent: "center", paddingLeft: Math.max(0, gutter - 10), backgroundColor: c.bg }}>
           <BackButton />
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, smallTitle]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Txt variant="title3" style={{ fontSize: 17 }}>Settings</Txt>
+            <Txt variant="bodyMedium">Settings</Txt>
           </Animated.View>
         </View>
 
@@ -101,12 +103,12 @@ export default function SettingsScreen() {
           onScroll={onScroll}
           scrollEventThrottle={16}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 120 }}
+          contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: insets.bottom + 48 }}
         >
           <Animated.View style={fadeStyle}>
-            <Txt variant="largeTitle" accessibilityRole="header">Settings</Txt>
+            <Txt variant="title" accessibilityRole="header">Settings</Txt>
 
-            <View style={{ marginTop: 32 }}>
+            <View style={{ marginTop: 24 }}>
               <PlanSection
                 session={session}
                 subscription={subscription}
@@ -116,64 +118,47 @@ export default function SettingsScreen() {
               />
             </View>
 
-            <View style={{ marginTop: SECTION_GAP }}>
-              <SecuritySection
-                autoLockMs={autoLockMs}
-                setAutoLockMs={setAutoLockMs}
-                biometricEnabled={biometricEnabled}
-                setBiometricEnabled={setBiometricEnabled}
-              />
-            </View>
+            <SecuritySection
+              autoLockMs={autoLockMs}
+              setAutoLockMs={setAutoLockMs}
+              biometricEnabled={biometricEnabled}
+              setBiometricEnabled={setBiometricEnabled}
+              recovery={v2 ? { saved: kitSaved } : null}
+            />
 
-            <View style={{ marginTop: SECTION_GAP }}>
-              <Caption>Appearance</Caption>
-              <AppearancePicker value={appearance} onChange={pickAppearance} />
-            </View>
-
-            {keysV2Enabled() ? (
-              <View style={{ marginTop: SECTION_GAP }}>
+            {v2 ? (
+              <>
                 <Caption>People</Caption>
-                <FlatGroup>
-                  <FlatRow title="Trusted people" onPress={() => router.push("/people" as any)} accessibilityHint="Who receives your documents if something happens to you" />
-                </FlatGroup>
-              </View>
+                <Group>
+                  <ListRow icon="users" title="Trusted people" onPress={() => router.push("/people" as any)} accessibilityHint="Who can open what you share if something happens to you" />
+                </Group>
+              </>
             ) : null}
 
+            <Caption>Appearance</Caption>
+            <AppearancePicker value={appearance} onChange={pickAppearance} />
+
+            <Caption>Account</Caption>
             {session ? (
               <>
-                <View style={{ marginTop: SECTION_GAP }}>
-                  <Caption>Account</Caption>
-                  <FlatGroup>
-                    <FlatRow title="Account" value={session.user?.email || "Signed in"} />
-                    <FlatRow title="Invoices" value={invoices.length ? String(invoices.length) : "None yet"} onPress={invoices.length ? () => setSheet("invoices") : undefined} />
-                    <FlatRow title="Sign out" subtitle={keysV2Enabled() ? "Your vault key stays on this phone." : undefined} onPress={() => { signOut(); }} chevron={false} />
-                    {keysV2Enabled() ? <FlatRow title="Remove vault from this phone" subtitle="Removes the key and signs out. Your documents stay in your account." onPress={() => { void signOutOfThisPhone(); }} chevron={false} /> : null}
-                  </FlatGroup>
-                </View>
-                <View style={{ marginTop: SECTION_GAP }}>
-                  <DevicesSection />
-                </View>
+                <Group>
+                  {invoices.length ? <ListRow title="Invoices" value={String(invoices.length)} onPress={() => setSheet("invoices")} /> : null}
+                  <ListRow title="Sign out of this phone" chevron={false} onPress={() => { if (v2) void signOutOfThisPhone(); else signOut(); }} />
+                  <ListRow title="Delete this phone's vault" tone="danger" chevron={false} onPress={() => setSheet("deleteVault")} />
+                  <ListRow title="Delete account" tone="danger" chevron={false} onPress={() => setSheet("deleteAccount")} />
+                </Group>
+                {session.user?.email ? <Txt variant="caption" style={{ marginTop: 8, marginLeft: 16 }}>{`Signed in as ${session.user.email}`}</Txt> : null}
+                <DevicesSection />
               </>
             ) : (
-              <View style={{ marginTop: SECTION_GAP }}>
-                <Caption>Account</Caption>
-                <FlatGroup>
-                  <FlatRow title="Sign in" onPress={() => router.push("/(auth)/sign-in")} />
-                </FlatGroup>
-              </View>
+              <Group>
+                <ListRow title="Sign in" onPress={() => router.push("/(auth)/sign-in")} />
+                <ListRow title="Delete this phone's vault" tone="danger" chevron={false} onPress={() => setSheet("deleteVault")} />
+              </Group>
             )}
-
-            <View style={{ marginTop: 64 }}>
-              <Caption>Danger</Caption>
-              <FlatGroup>
-                <FlatRow title="Delete this phone's vault" tone="danger" onPress={() => setSheet("deleteVault")} />
-                {session ? <FlatRow title="Delete account" tone="danger" onPress={() => setSheet("deleteAccount")} /> : null}
-              </FlatGroup>
-            </View>
           </Animated.View>
         </Animated.ScrollView>
       </SafeAreaView>
-      <TopScrim />
 
       <InvoicesSheet visible={sheet === "invoices"} onClose={close} invoices={invoices} />
       <Sheet visible={sheet === "deleteVault"} onClose={close} title="Delete this phone's vault?">
@@ -266,9 +251,11 @@ const LOCK_OPTIONS: { label: string; value: number }[] = [
   { label: "1 hour", value: 3_600_000 }
 ];
 
-function SecuritySection({ autoLockMs, setAutoLockMs, biometricEnabled, setBiometricEnabled }: {
+function SecuritySection({ autoLockMs, setAutoLockMs, biometricEnabled, setBiometricEnabled, recovery }: {
   autoLockMs: number; setAutoLockMs: (ms: number) => Promise<void>;
   biometricEnabled: boolean; setBiometricEnabled: (b: boolean) => Promise<void>;
+  /** keys-v2 only: `saved` is null until the kit state has loaded. */
+  recovery: { saved: boolean | null } | null;
 }) {
   const { c } = useTheme();
   const [bioAvail, setBioAvail] = useState(false);
@@ -283,7 +270,7 @@ function SecuritySection({ autoLockMs, setAutoLockMs, biometricEnabled, setBiome
   async function onToggleBio(v: boolean) {
     if (v) {
       Alert.prompt?.(
-        "Enable Face ID / Touch ID",
+        "Turn on Face ID",
         "Confirm your vault passphrase to enable biometric unlock.",
         async (pp) => {
           if (!pp) return;
@@ -292,7 +279,7 @@ function SecuritySection({ autoLockMs, setAutoLockMs, biometricEnabled, setBiome
             await setBiometricEnabled(true);
             setBioConfigured(true);
           } catch (e: any) {
-            Alert.alert("Couldn't enable", e?.message ?? "Try again.");
+            Alert.alert("Couldn't turn it on", e?.message ?? "Try again.");
           }
         },
         "secure-text"
@@ -308,9 +295,9 @@ function SecuritySection({ autoLockMs, setAutoLockMs, biometricEnabled, setBiome
   const currentLabel = current ? current.label : `${Math.max(1, Math.round(autoLockMs / 60_000))} min`;
 
   return (
-    <View>
+    <>
       <Caption>Security</Caption>
-      <FlatGroup>
+      <Group>
         <SwitchRow
           title="Face ID"
           subtitle={bioAvail ? undefined : "Not available on this device"}
@@ -318,16 +305,25 @@ function SecuritySection({ autoLockMs, setAutoLockMs, biometricEnabled, setBiome
           disabled={!bioAvail}
           onValueChange={onToggleBio}
         />
-        <FlatRow title="Lock after" value={currentLabel} onPress={() => setLockOpen((o) => !o)} expanded={lockOpen}>
+        <ListRow title="Lock after" value={currentLabel} onPress={() => setLockOpen((o) => !o)} expanded={lockOpen}>
           {lockOpen ? (
-            <View style={{ paddingBottom: 16 }}>
+            <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
               <SegmentedControl label="Lock after" options={LOCK_OPTIONS} value={autoLockMs} onChange={(ms) => { setAutoLockMs(ms); }} />
-              <Txt variant="footnote" style={{ marginTop: 10, color: c.text3 }}>Also locks the moment the app goes to the background.</Txt>
+              <Txt variant="caption" style={{ marginTop: 8 }}>Also locks the moment the app goes to the background.</Txt>
             </View>
           ) : null}
-        </FlatRow>
-      </FlatGroup>
-    </View>
+        </ListRow>
+        {recovery ? (
+          <ListRow
+            icon="key"
+            title="Recovery page"
+            value={recovery.saved === null ? undefined : recovery.saved ? "Saved" : "Not saved yet"}
+            onPress={() => router.push("/kit-gate" as any)}
+            accessibilityHint="Show the page that opens your vault on a new phone"
+          />
+        ) : null}
+      </Group>
+    </>
   );
 }
 
@@ -361,30 +357,32 @@ function DevicesSection() {
 
   const others = devices.filter((d) => d.device_token !== currentToken);
   return (
-    <View>
+    <>
       <Caption>Devices</Caption>
-      <FlatGroup>
-        <FlatRow title="This device" value="Last seen today" />
-        {others.map((d) => (
-          <View key={d.id} style={{ minHeight: layout.rowSettings, paddingVertical: 6, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              {editingId === d.id ? (
-                <Input value={draft} onChangeText={setDraft} autoFocus onBlur={() => commitRename(d.id)} accessibilityLabel="Device name" />
-              ) : (
-                <Pressable onPress={() => { setEditingId(d.id); setDraft(d.label ?? ""); }} accessibilityRole="button" accessibilityLabel={`Rename ${d.label || "device"}`} style={{ minHeight: 44, justifyContent: "center" }}>
-                  <Txt variant="callout" style={{ fontSize: 17, lineHeight: 22 }}>{d.label || "Untitled device"}</Txt>
-                  <Txt variant="footnote" style={{ color: c.text3 }}>Last seen {new Date(d.last_seen_at).toLocaleDateString()}</Txt>
-                </Pressable>
-              )}
+      {others.length === 0 ? (
+        <Txt variant="caption" style={{ marginLeft: 16 }}>No other devices signed in.</Txt>
+      ) : (
+        <Group>
+          {others.map((d) => (
+            <View key={d.id} style={{ minHeight: layout.rowSettings, paddingHorizontal: 16, paddingVertical: 6, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                {editingId === d.id ? (
+                  <Input value={draft} onChangeText={setDraft} autoFocus onBlur={() => commitRename(d.id)} accessibilityLabel="Device name" />
+                ) : (
+                  <Pressable onPress={() => { setEditingId(d.id); setDraft(d.label ?? ""); }} accessibilityRole="button" accessibilityLabel={`Rename ${d.label || "device"}`} style={{ minHeight: 44, justifyContent: "center" }}>
+                    <Txt variant="bodyMedium">{d.label || "Untitled device"}</Txt>
+                    <Txt variant="caption">{`Last seen ${new Date(d.last_seen_at).toLocaleDateString()}`}</Txt>
+                  </Pressable>
+                )}
+              </View>
+              <View style={{ minHeight: 44, justifyContent: "center" }}>
+                <LinkText onPress={() => revoke(d.id)} style={{ color: c.danger }}>Sign out</LinkText>
+              </View>
             </View>
-            <View style={{ minHeight: 44, justifyContent: "center" }}>
-              <LinkText onPress={() => revoke(d.id)} style={{ color: c.redInk }}>Sign out</LinkText>
-            </View>
-          </View>
-        ))}
-      </FlatGroup>
-      {others.length === 0 ? <Txt variant="footnote" style={{ marginTop: 8, color: c.text3 }}>No other devices signed in.</Txt> : null}
-    </View>
+          ))}
+        </Group>
+      )}
+    </>
   );
 }
 
@@ -401,9 +399,9 @@ function InvoicesSheet({ visible, onClose, invoices }: { visible: boolean; onClo
   }
   return (
     <Sheet visible={visible} onClose={onClose} title="Invoices">
-      <FlatGroup>
+      <Group>
         {invoices.map((e) => (
-          <FlatRow
+          <ListRow
             key={e.id}
             title={e.invoice_number}
             subtitle={new Date(e.created_at).toLocaleDateString()}
@@ -413,8 +411,8 @@ function InvoicesSheet({ visible, onClose, invoices }: { visible: boolean; onClo
             accessibilityHint="Opens the invoice"
           />
         ))}
-      </FlatGroup>
-      {error ? <Txt variant="footnote" style={{ color: c.redInk, marginTop: 12 }} accessibilityLiveRegion="polite">{error}</Txt> : null}
+      </Group>
+      {error ? <Txt variant="caption" style={{ color: c.danger, marginTop: 12 }} accessibilityLiveRegion="polite">{error}</Txt> : null}
     </Sheet>
   );
 }
@@ -422,8 +420,8 @@ function InvoicesSheet({ visible, onClose, invoices }: { visible: boolean; onClo
 function DangerNote({ children }: { children: React.ReactNode }) {
   const { c } = useTheme();
   return (
-    <View style={{ backgroundColor: c.redSoft, borderRadius: 14, padding: 16, marginBottom: 20 }}>
-      <Txt variant="body" style={{ color: c.text }}>{children}</Txt>
+    <View style={{ borderRadius: radii.control, padding: 16, marginBottom: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}>
+      <Txt variant="body" style={{ color: c.danger }}>{children}</Txt>
     </View>
   );
 }
@@ -437,8 +435,8 @@ function DeleteVaultBody({ onClose, onConfirm }: { onClose: () => void; onConfir
   return (
     <View>
       <DangerNote>This removes the vault stored on this phone. Without an export, those records are gone for good. Your account and your other devices aren't touched.</DangerNote>
-      <DangerButton onPress={go} busy={busy} label="Delete this phone's vault" />
-      <View style={{ alignItems: "center", marginTop: 8, minHeight: 44, justifyContent: "center" }}><LinkText onPress={onClose}>Keep my vault</LinkText></View>
+      <Button variant="raised" danger onPress={go} busy={busy} label="Delete this phone's vault" />
+      <Button variant="text" onPress={onClose} label="Keep my vault" style={{ marginTop: 8 }} />
     </View>
   );
 }
@@ -465,9 +463,9 @@ function DeleteAccountBody({ onClose }: { onClose: () => void }) {
       <Field label='Type "delete my account" to confirm'>
         <Input value={text} onChangeText={(t) => { setText(t); setError(""); }} placeholder="delete my account" autoCapitalize="none" autoCorrect={false} />
       </Field>
-      {error ? <Txt variant="footnote" style={{ color: c.redInk, marginBottom: 12 }} accessibilityLiveRegion="polite">{error}</Txt> : null}
-      <DangerButton onPress={doIt} busy={busy} label="Delete account" />
-      <View style={{ alignItems: "center", marginTop: 8, minHeight: 44, justifyContent: "center" }}><LinkText onPress={onClose}>Keep my account</LinkText></View>
+      {error ? <Txt variant="caption" style={{ color: c.danger, marginBottom: 12 }} accessibilityLiveRegion="polite">{error}</Txt> : null}
+      <Button variant="raised" danger onPress={doIt} busy={busy} label="Delete account" />
+      <Button variant="text" onPress={onClose} label="Keep my account" style={{ marginTop: 8 }} />
     </View>
   );
 }
