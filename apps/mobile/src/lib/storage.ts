@@ -6,7 +6,7 @@
 //     size limit on iOS (~2 KB per value) — for the full vault blob
 //     we shard or fall back to FileSystem.
 //   - AsyncStorage for non-secret state (auto-lock policy, device
-//     token, pending audit events, backup health).
+//     token, backup health).
 //
 // On the web the vault record was a single localStorage key. We
 // preserve the JSON shape so the shared libs (vaultSync, audit, etc)
@@ -20,7 +20,6 @@ const VAULT_RECORD_CHUNK_PREFIX = "lyfos-vault-chunk-";
 const CHUNK_SIZE = 1800; // bytes — keep well under iOS SecureStore 2KB limit
 const BACKUP_HEALTH_KEY = "lyfos-backup-health-v1";
 const AUTO_LOCK_KEY     = "lyfos-auto-lock-v1";
-const PENDING_AUDIT_KEY = "lyfos-pending-audit-v1";
 const BIOMETRIC_KEY     = "lyfos-biometric-enabled-v1";
 
 // ============================================================
@@ -103,10 +102,3 @@ export type { AppearancePref } from "./deviceStore";
 export const loadBiometricEnabled  = () => get(BIOMETRIC_KEY, false);
 export const saveBiometricEnabled  = (v: boolean) => set(BIOMETRIC_KEY, v);
 
-export const loadPendingAuditEvents = () => get(PENDING_AUDIT_KEY, [] as any[]);
-export const savePendingAuditEvents = (arr: any[]) => set(PENDING_AUDIT_KEY, arr);
-export async function drainPendingAuditEvents(): Promise<any[]> {
-  const arr = await loadPendingAuditEvents();
-  await savePendingAuditEvents([]);
-  return arr ?? [];
-}

@@ -9,7 +9,7 @@ import { Session } from "@supabase/supabase-js";
 
 import { ensureDeviceToken } from "./lib/deviceStore";
 import { registerOrTouchDevice } from "./lib/devices";
-import { getSession, onAuthStateChange, signOut as authSignOut, appendServerAuditEvent, isSupabaseConfigured } from "./lib/auth";
+import { getSession, onAuthStateChange, signOut as authSignOut, isSupabaseConfigured } from "./lib/auth";
 import { fetchMySubscription } from "./lib/billing";
 import { entitlementsFor } from "./lib/plans";
 import { useEntitlementRefresh } from "./lib/entitlementRefresh";
@@ -77,7 +77,6 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEntitlementRefresh(session?.user?.id, refreshSubscription);
 
   const signOut = useCallback(async () => {
-    await appendServerAuditEvent("sign_out", {}).catch(() => {});
     await authSignOut();
     setSession(null);
     setSubscription(null);

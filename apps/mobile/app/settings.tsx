@@ -452,7 +452,7 @@ function DeleteAccountBody({ onClose }: { onClose: () => void }) {
 
   return (
     <View>
-      <DangerNote>This permanently deletes your account, the encrypted vault on our servers, every device record, the audit log, and the vault on this phone. It can't be undone.</DangerNote>
+      <DangerNote>This permanently deletes your account, the encrypted vault on our servers, every device record, and the vault on this phone. It can't be undone.</DangerNote>
       <Field label='Type "delete my account" to confirm'>
         <Input value={text} onChangeText={(t) => { setText(t); setError(""); }} placeholder="delete my account" autoCapitalize="none" autoCorrect={false} />
       </Field>

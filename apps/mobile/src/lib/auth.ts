@@ -55,18 +55,6 @@ export async function deleteAccount() {
   await sb.auth.signOut().catch(() => {});
 }
 
-export async function appendServerAuditEvent(eventType: string, meta: any = {}) {
-  const sb = getSupabase();
-  if (!sb) return;
-  try {
-    await sb.rpc("append_audit_event", {
-      p_event_type: eventType,
-      p_event_meta: meta,
-      p_device_token: await getDeviceToken()
-    });
-  } catch {}
-}
-
 function requireSupabase() {
   const sb = getSupabase();
   if (!sb) throw new Error("Cloud sync isn't configured in this build. Build with VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY in app.config.js.");

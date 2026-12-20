@@ -23,7 +23,6 @@ import {
 import {
   loadVaultRecord, saveVaultRecord, clearVaultRecord,
   loadAutoLockMs, saveAutoLockMs,
-  loadPendingAuditEvents, savePendingAuditEvents, drainPendingAuditEvents,
   loadBiometricEnabled, saveBiometricEnabled
 } from "./lib/storage";
 import {
@@ -31,7 +30,7 @@ import {
 } from "./lib/vaultSync";
 import { ensureDeviceToken } from "./lib/deviceStore";
 import { useSession } from "./SessionContext";
-import { createEmptyVault, appendAuditEvent } from "./lib/balanceSheet";
+import { createEmptyVault } from "./lib/balanceSheet";
 import { unlockWithBiometric, biometricUnlockConfigured } from "./lib/biometric";
 
 interface AppContextValue {
@@ -229,12 +228,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const result = await decryptWithPassphrase(storedRecord, passphrase);
     if (__DEV__) console.log(`[lyfos:unlock] key derived + vault decrypted in ${Date.now() - t0} ms`);
     vaultKeyRef.current = result.vaultKey;
-    // Append unlock audit + drain pending events from background-locked sessions
-    const pending = await drainPendingAuditEvents();
-    let auditedVault = appendAuditEvent(result.vault, "Vault unlocked with phrase");
-    for (const evt of pending.reverse()) auditedVault = appendAuditEvent(auditedVault, evt);
-    const updated = await reencryptVaultPayload(storedRecord, result.vaultKey, auditedVault);
-    await persistDecrypted(updated, auditedVault);
+    const updated = await reencryptVaultPayload(storedRecord, result.vaultKey, result.vault);
+    await persistDecrypted(updated, result.vault);
     lastActivityRef.current = Date.now();
   }, [storedRecord, persistDecrypted]);
 
@@ -242,11 +237,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (!storedRecord) throw new Error("No vault to unlock on this device.");
     const result = await decryptWithRecoveryPhrase(storedRecord, phrase);
     vaultKeyRef.current = result.vaultKey;
-    const pending = await drainPendingAuditEvents();
-    let auditedVault = appendAuditEvent(result.vault, "Vault unlocked with recovery key");
-    for (const evt of pending.reverse()) auditedVault = appendAuditEvent(auditedVault, evt);
-    const updated = await reencryptVaultPayload(storedRecord, result.vaultKey, auditedVault);
-    await persistDecrypted(updated, auditedVault);
+    const updated = await reencryptVaultPayload(storedRecord, result.vaultKey, result.vault);
+    await persistDecrypted(updated, result.vault);
     lastActivityRef.current = Date.now();
   }, [storedRecord, persistDecrypted]);
 
@@ -271,24 +263,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     isDemoRef.current = false;
     setVault(null);
-    if (reason && reason !== "manual") {
-      // Buffer the audit event for next unlock to record
-      loadPendingAuditEvents().then((arr) => savePendingAuditEvents([...arr, `Vault auto-locked (${reason})`]));
-    }
   }, []);
 
-  const save = useCallback(async (mutator: (vault: any) => any, eventLabel?: string) => {
+  const save = useCallback(async (mutator: (vault: any) => any, _eventLabel?: string) => { // label kept for callers; the audit log is gone
     // Demo mode: update in memory only, no encryption / persistence.
     if (isDemoRef.current) {
-      setVault((cur: any) => { const next = mutator(cur); return eventLabel ? appendAuditEvent(next, eventLabel) : next; });
+      setVault((cur: any) => mutator(cur));
       lastActivityRef.current = Date.now();
       return;
     }
     if (!vault || !vaultKeyRef.current || !storedRecord) throw new Error("Vault is locked.");
     const next = mutator(vault);
-    const audited = eventLabel ? appendAuditEvent(next, eventLabel) : next;
-    const updated = await reencryptVaultPayload(storedRecord, vaultKeyRef.current, audited);
-    await persistDecrypted(updated, audited);
+    const updated = await reencryptVaultPayload(storedRecord, vaultKeyRef.current, next);
+    await persistDecrypted(updated, next);
     lastActivityRef.current = Date.now();
   }, [vault, storedRecord, persistDecrypted]);
 
