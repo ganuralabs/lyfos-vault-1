@@ -137,3 +137,15 @@ for (const scheme of ["light", "dark"] as const) {
 test("both palettes define identical token names", () => {
   assert.deepEqual(Object.keys(palettes.dark).sort(), Object.keys(palettes.light).sort());
 });
+
+// The "Not verified" pill: amberInk text on amberSoft laid over the page and over a card, both themes, >= 4.5:1.
+for (const scheme of ["light", "dark"] as Scheme[]) {
+  for (const ground of ["bg", "surface"] as const) {
+    test(`amber pill text on its soft fill over ${ground} (${scheme}) >= 4.5:1`, () => {
+      const p = palettes[scheme];
+      const fill = css(over(p.amberSoft, p[ground]));
+      const r = ratio(p.amberInk, fill);
+      assert.ok(r >= 4.5, `${r.toFixed(2)}:1`);
+    });
+  }
+}

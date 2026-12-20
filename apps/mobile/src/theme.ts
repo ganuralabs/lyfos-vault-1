@@ -52,7 +52,7 @@ const light = {
   greenInk:   "#07503F",
   amber:      "#B47A1E",   // review (shape / dot only in light)
   amberSoft:  "rgba(180,122,30,0.10)",
-  amberInk:   "#7E5413",
+  amberInk:   "#6E4710",
   red:        "#B2433A",   // missing / destructive
   redSoft:    "rgba(178,67,58,0.09)",
   redInk:     "#8F2F27",
