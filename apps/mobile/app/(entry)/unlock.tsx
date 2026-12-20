@@ -17,7 +17,7 @@ import { success, warn, tap } from "../../src/ui";
 import { colors, fonts, type } from "../../src/theme";
 
 export default function UnlockScreen() {
-  const { unlockWithPassphrase, unlockWithRecovery, unlockWithBiometricIfReady, biometricEnabled, enterDemoVault } = useApp();
+  const { unlockWithPassphrase, unlockWithRecovery, unlockWithBiometricIfReady, biometricEnabled } = useApp();
   const [mode, setMode] = useState<"passphrase" | "recovery">("passphrase");
   const [text, setText] = useState("");
   const [phase, setPhase] = useState<"idle" | "working" | "open" | "error">("idle");
@@ -145,11 +145,6 @@ export default function UnlockScreen() {
               <Pressable hitSlop={12} onPress={() => { tap(); setError(""); setText(""); setPhase("idle"); setMode((m) => m === "passphrase" ? "recovery" : "passphrase"); }}>
                 <Text style={st.link}>{mode === "passphrase" ? "Forgot passphrase?" : "Use passphrase"}</Text>
               </Pressable>
-              {__DEV__ ? (
-                <Pressable hitSlop={12} onPress={() => { tap(); enterDemoVault(); router.replace("/(tabs)/home"); }}>
-                  <Text style={st.link}>Explore demo</Text>
-                </Pressable>
-              ) : null}
             </View>
           </Animated.View>
         </SafeAreaView>

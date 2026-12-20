@@ -37,7 +37,7 @@ function strength(p: string): { score: number; label: string } {
 }
 
 export default function CreateVaultScreen() {
-  const { createVault, enterDemoVault } = useApp();
+  const { createVault } = useApp();
   const [step, setStep] = useState<Step>(0);
   const [passphrase, setPassphrase] = useState("");
   const [confirmPp, setConfirmPp] = useState("");
@@ -308,11 +308,6 @@ export default function CreateVaultScreen() {
             {step === 0 && keysV2Enabled() ? (
               <Pressable hitSlop={8} accessibilityRole="button" onPress={() => { tap(); router.push("/restore"); }} style={{ alignItems: "center", marginTop: 16, minHeight: 44, justifyContent: "center" }}>
                 <Text maxFontSizeMultiplier={FONT_CAP} style={s.link}>Restore my vault</Text>
-              </Pressable>
-            ) : null}
-            {step === 0 && __DEV__ ? (
-              <Pressable hitSlop={8} onPress={() => { tap(); enterDemoVault(); router.replace("/(tabs)/home"); }} style={{ alignItems: "center", marginTop: 16 }}>
-                <Text maxFontSizeMultiplier={FONT_CAP} style={s.link}>Explore a demo vault</Text>
               </Pressable>
             ) : null}
           </View>

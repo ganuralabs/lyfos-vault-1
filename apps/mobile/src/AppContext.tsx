@@ -51,7 +51,6 @@ interface AppContextValue {
 
   // Actions
   createVault: (input: { passphrase: string; recoveryPhrase: string; initialVault?: any }) => Promise<void>;
-  enterDemoVault: () => void;
   unlockWithPassphrase: (passphrase: string) => Promise<void>;
   unlockWithRecovery: (phrase: string) => Promise<void>;
   unlockWithBiometricIfReady: () => Promise<boolean>;
@@ -87,7 +86,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [localLoaded, setLocalLoaded] = useState(false);
   const [vault, setVault] = useState<any | null>(null);
   const vaultKeyRef = useRef<Uint8Array | null>(null);
-  const isDemoRef = useRef(false);
   const [autoLockMs, setAutoLockMsState] = useState(300_000);
   const [biometricEnabled, setBiometricEnabledState] = useState(false);
   const lastActivityRef = useRef(Date.now());
@@ -178,50 +176,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     lastActivityRef.current = Date.now();
   }, [persistDecrypted]);
 
-  // OUT-OF-BAND: enter a fully in-memory demo vault with NO key derivation and
-  // NO persistence. Lets you explore/use the app instantly, bypassing the heavy
-  // Argon2id step entirely. Changes live only until the app is closed/locked.
-  const enterDemoVault = useCallback(() => {
-    const now = new Date().toISOString();
-    const mkId = () => (globalThis as any).crypto?.randomUUID?.() ?? `demo_${Math.random().toString(36).slice(2)}`;
-    const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
-    const item = (type: string, title: string, username: string, secret: string, notes: string, age = 3, emergencyEligible = true) =>
-      ({ id: mkId(), type, title, username, secret, notes, emergencyEligible, createdAt: daysAgo(age + 20), updatedAt: daysAgo(age), attachments: [] });
-    const months = Array.from({ length: 8 }).map((_, i) => {
-      const d = new Date(); d.setMonth(d.getMonth() - (7 - i));
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    });
-    const accounts = [
-      { id: "a1", name: "HDFC savings", category: "cash", kind: "asset" },
-      { id: "a2", name: "Zerodha portfolio", category: "investments", kind: "asset" },
-      { id: "a3", name: "Flat, Indiranagar", category: "real_estate", kind: "asset" },
-      { id: "a4", name: "Gold", category: "gold", kind: "asset" },
-      { id: "l1", name: "Home loan · SBI", category: "home_loan", kind: "liability" }
-    ];
-    const snapshots = months.map((m, i) => ({
-      month: m, createdAt: now,
-      values: { a1: 640000 + i * 38000, a2: 2150000 + i * 61000 + (i % 3) * 22000, a3: 9800000, a4: 420000 + i * 6000, l1: 4200000 - i * 41000 }
-    }));
-    const demo = {
-      ...createEmptyVault(),
-      balanceSheet: { accounts, snapshots },
-      releaseSettings: { mainNominee: "Priya Sharma", nomineeEmail: "priya@example.com", keyHolders: ["Anil Sharma", "Meera Iyer", "Dev Kapoor"] },
-      items: [
-        item("bank_account", "HDFC salary account", "A/C 50100123456789 · IFSC HDFC0001234", "NetBanking ID rahul.s · PIN 4471", "Primary salary account. Branch: Indiranagar, 100 Ft Road.", 2),
-        item("card", "ICICI Amazon Pay card", "Visa •••• 4821", "PIN 0912", "Auto-pays electricity and phone bills.", 12),
-        item("password", "Apple ID", "rahul@example.com", "correct-horse-battery", "Family Sharing organiser. Photos are in iCloud.", 6),
-        item("email_account", "Primary Gmail", "rahul.sharma@gmail.com", "mango-tree-1987!", "Recovery phone is Priya's number.", 30),
-        item("identity_document", "Passport", "M1234567", "", "Expires March 2031. Original in the blue folder, bedroom cupboard.", 4),
-        item("insurance_policy", "Term insurance · LIC", "Policy 0042-118-907", "Agent: Suresh, 98450 12345", "Cover ₹1 Cr. Nominee: Priya. Claim form inside the policy folder.", 140),
-        item("emergency_instruction", "First 72 hours", "For Priya, first", "", "1. Call Anil (brother) — he knows the CA.\n2. Don't sell the flat in the first year.\n3. Inform HDFC branch with the death certificate.", 9)
-      ]
-    };
-    isDemoRef.current = true;
-    vaultKeyRef.current = new Uint8Array(32); // dummy; never used to persist
-    setVault(demo);
-    lastActivityRef.current = Date.now();
-  }, []);
-
   const unlockWithPassphrase = useCallback(async (passphrase: string) => {
     if (!storedRecord) throw new Error("No vault to unlock on this device.");
     const t0 = Date.now();
@@ -261,17 +215,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       for (let i = 0; i < vaultKeyRef.current.length; i++) vaultKeyRef.current[i] = 0;
       vaultKeyRef.current = null;
     }
-    isDemoRef.current = false;
     setVault(null);
   }, []);
 
   const save = useCallback(async (mutator: (vault: any) => any, _eventLabel?: string) => { // label kept for callers; the audit log is gone
-    // Demo mode: update in memory only, no encryption / persistence.
-    if (isDemoRef.current) {
-      setVault((cur: any) => mutator(cur));
-      lastActivityRef.current = Date.now();
-      return;
-    }
     if (!vault || !vaultKeyRef.current || !storedRecord) throw new Error("Vault is locked.");
     const next = mutator(vault);
     const updated = await reencryptVaultPayload(storedRecord, vaultKeyRef.current, next);
@@ -303,13 +250,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     storedRecord, localLoaded, vault, unlocked: Boolean(vault),
     autoLockMs, setAutoLockMs,
     biometricEnabled, setBiometricEnabled,
-    createVault, enterDemoVault, unlockWithPassphrase, unlockWithRecovery, unlockWithBiometricIfReady,
+    createVault, unlockWithPassphrase, unlockWithRecovery, unlockWithBiometricIfReady,
     lock, save, deleteLocalVault
   }), [
     storedRecord, localLoaded, vault,
     autoLockMs, setAutoLockMs,
     biometricEnabled, setBiometricEnabled,
-    createVault, enterDemoVault, unlockWithPassphrase, unlockWithRecovery, unlockWithBiometricIfReady,
+    createVault, unlockWithPassphrase, unlockWithRecovery, unlockWithBiometricIfReady,
     lock, save, deleteLocalVault
   ]);
 
