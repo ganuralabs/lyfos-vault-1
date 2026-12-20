@@ -165,6 +165,12 @@ export async function saveDocument(input: SaveInput): Promise<SaveResult> {
   });
 }
 
+/** Drops queued (not yet uploaded) rows. Used when this phone's keys are wiped on sign-out. */
+export async function clearPendingDocRows(): Promise<void> {
+  const d = await deps();
+  await d.storage.removeItem(PENDING);
+}
+
 /** Retries queued rows. Returns true when none are left. */
 export async function flushPendingDocRows(): Promise<boolean> {
   const d = await deps();

@@ -29,6 +29,11 @@ import {
   isBiometricAvailable, enableBiometricUnlock, disableBiometricUnlock, biometricUnlockConfigured
 } from "../src/lib/biometric";
 import { deleteAccount } from "../src/lib/auth";
+import { keysV2Enabled } from "../src/lib/featureFlags";
+import { getKitState, wipeLocalKeys, lockVault } from "../src/lib/keys/keyService";
+import { clearKitQueue } from "../src/lib/keys/kitStore";
+import { clearPendingDocRows } from "../src/lib/keys/docStore";
+import { runSignOutFlow, type Prompt } from "../src/lib/keys/signOutWipe";
 import { formatCurrency } from "../src/lib/currency";
 import { getDeviceToken } from "../src/lib/deviceStore";
 import { motion, layout } from "../src/theme";
@@ -62,6 +67,23 @@ export default function SettingsScreen() {
     setAppearance(v);
     fade.value = reduce ? 1 : 0.35;
     fade.value = withTiming(1, { duration: reduce ? motion.duration.fast : motion.duration.base });
+  }
+
+  // keys-v2: remove this phone's vault key, then sign out. Documents stay in the account.
+  async function signOutOfThisPhone() {
+    const ask = (p: Prompt) => new Promise<boolean>((resolve) => {
+      Alert.alert(p.title, p.message, [
+        { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+        { text: p.confirmLabel, style: "destructive", onPress: () => resolve(true) },
+      ], { cancelable: true, onDismiss: () => resolve(false) });
+    });
+    const r = await runSignOutFlow({
+      getKitConfirmed: async () => (await getKitState()).kitConfirmed,
+      lockVault, wipeLocalKeys, clearKitQueue, clearDocQueue: clearPendingDocRows, signOut,
+    }, ask);
+    if (r === "cancelled") return;
+    if (!r.keysWiped) Alert.alert("Couldn't remove the key", "Something went wrong removing your vault key from this phone. Please try again.");
+    router.replace("/");
   }
 
   const goal = vault?.balanceSheet?.goal ?? null;
@@ -126,6 +148,7 @@ export default function SettingsScreen() {
                     <FlatRow title="Account" value={session.user?.email || "Signed in"} />
                     <FlatRow title="Invoices" value={invoices.length ? String(invoices.length) : "None yet"} onPress={invoices.length ? () => setSheet("invoices") : undefined} />
                     <FlatRow title="Sign out" onPress={() => { signOut(); }} chevron={false} />
+                    {keysV2Enabled() ? <FlatRow title="Sign out of this phone" onPress={() => { void signOutOfThisPhone(); }} chevron={false} /> : null}
                   </FlatGroup>
                 </View>
                 <View style={{ marginTop: SECTION_GAP }}>
