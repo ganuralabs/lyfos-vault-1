@@ -6,14 +6,14 @@
 import React from "react";
 import { View } from "react-native";
 import { Spinner } from "../src/components/Seal";
-import { Eyebrow } from "../src/ui";
+import { Txt } from "../src/ui";
 import { useColors } from "../src/ThemeContext";
 
 export default function Index() {
   const colors = useColors();
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, gap: 18 }}>
-      <Eyebrow>Lyfos</Eyebrow>
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, gap: 16 }}>
+      <Txt variant="bodyMedium" style={{ color: colors.text3 }}>Lyfos</Txt>
       <Spinner />
     </View>
   );

@@ -1,16 +1,21 @@
 // Sign in / sign up / magic link. Single-screen with mode toggle.
 
 import React, { useState } from "react";
-import { ScrollView, View, KeyboardAvoidingView, Platform } from "react-native";
+import { ScrollView, View, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 
-import { Screen, Eyebrow, H1, Body, Footnote, Field, Input, PrimaryButton, LinkText, Card } from "../../src/ui";
+import { Screen, Txt, Field, Input, Button, Chip } from "../../src/ui";
+import { gutterFor } from "../../src/theme";
+import { useTheme } from "../../src/ThemeContext";
 import { signInWithPassword, signUpWithPassword, signInWithMagicLink } from "../../src/lib/auth";
 
 type Mode = "sign-in" | "sign-up" | "magic";
 
 export default function SignInScreen() {
+  const { c } = useTheme();
+  const { width } = useWindowDimensions();
+  const gutter = gutterFor(width);
   const [mode, setMode] = useState<Mode>("sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -41,23 +46,21 @@ export default function SignInScreen() {
     <Screen>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <SafeAreaView style={{ flex: 1 }}>
-          <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 36, flexGrow: 1 }}>
-            <Eyebrow>Lyfos</Eyebrow>
-            <H1 style={{ marginTop: 14 }}>
-              {mode === "sign-up" ? "Create your account." : "Welcome back."}
-            </H1>
-            <Body style={{ marginTop: 12, color: "#6e6e73" }}>
+          <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={{ paddingHorizontal: gutter, paddingVertical: 32, flexGrow: 1 }}>
+            <Txt variant="bodyMedium" style={{ color: c.text3 }}>Lyfos</Txt>
+            <Txt variant="title" accessibilityRole="header" style={{ marginTop: 16 }}>
+              {mode === "sign-up" ? "Create your account" : "Welcome back"}
+            </Txt>
+            <Txt variant="body" style={{ marginTop: 8, color: c.text2 }}>
               {mode === "sign-up"
                 ? "Your account lets you open your vault on more than one device. Lyfos never sees your vault contents."
                 : "Sign in to sync your vault across devices. Your encrypted vault stays unreadable to Lyfos."}
-            </Body>
+            </Txt>
 
             <View style={{ flexDirection: "row", gap: 8, marginTop: 24 }}>
               {(["sign-in","sign-up","magic"] as Mode[]).map((m) => (
-                <LinkText key={m} onPress={() => { setMode(m); setError(""); setInfo(""); }}
-                  style={{ color: mode === m ? "#1d1d1f" : "#86868b", fontWeight: mode === m ? "600" : "400", textDecorationLine: "none" }}>
-                  {m === "sign-in" ? "Sign in" : m === "sign-up" ? "Sign up" : "Magic link"}
-                </LinkText>
+                <Chip key={m} selected={mode === m} onPress={() => { setMode(m); setError(""); setInfo(""); }}
+                  label={m === "sign-in" ? "Sign in" : m === "sign-up" ? "Sign up" : "Magic link"} />
               ))}
             </View>
 
@@ -73,7 +76,7 @@ export default function SignInScreen() {
                 />
               </Field>
               {mode !== "magic" && (
-                <Field label={mode === "sign-up" ? "Account password (min 12 chars)" : "Account password"}>
+                <Field label={mode === "sign-up" ? "Account password (at least 12 characters)" : "Account password"}>
                   <Input
                     value={password}
                     onChangeText={setPassword}
@@ -85,10 +88,12 @@ export default function SignInScreen() {
               )}
             </View>
 
-            {error ? <Card tone="danger" style={{ marginTop: 8 }}><Body style={{ color: "#b42318" }}>{error}</Body></Card> : null}
-            {info  ? <Card tone="success" style={{ marginTop: 8 }}><Body style={{ color: "#0b6b3a" }}>{info}</Body></Card> : null}
+            <View accessibilityLiveRegion="polite">
+              {error ? <Txt variant="body" style={{ color: c.danger, marginTop: 8 }}>{error}</Txt> : null}
+              {info  ? <Txt variant="body" style={{ color: c.text2, marginTop: 8 }}>{info}</Txt> : null}
+            </View>
 
-            <PrimaryButton
+            <Button
               onPress={submit}
               busy={busy}
               disabled={!email}
@@ -96,11 +101,9 @@ export default function SignInScreen() {
               style={{ marginTop: 20 }}
             />
 
-            <View style={{ alignItems: "center", marginTop: 36 }}>
-              <Footnote style={{ textAlign: "center" }}>
-                By continuing you agree to the Terms, Privacy and Product disclaimer.
-              </Footnote>
-            </View>
+            <Txt variant="caption" style={{ textAlign: "center", marginTop: 32 }}>
+              By continuing you agree to the Terms, Privacy and Product disclaimer.
+            </Txt>
           </ScrollView>
         </SafeAreaView>
       </KeyboardAvoidingView>
