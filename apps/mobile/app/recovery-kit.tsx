@@ -24,10 +24,10 @@ import { useSecureScreen } from "../src/lib/useSecureScreen";
 type Step = "intro" | "save" | "words" | "check" | "done";
 const ORDER: Step[] = ["intro", "save", "check", "done"];
 
-function Illustration({ c }: { c: any }) {
+function Illustration({ c, w = 300 }: { c: any; w?: number }) {
   // A page with a key on it, resting on a soft disc. Calm, no wallet look.
   return (
-    <Svg width={280} height={214} viewBox="0 0 220 168" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <Svg width={w} height={Math.round(w * 0.764)} viewBox="0 0 220 168" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Circle cx="110" cy="92" r="70" fill={c.greenSoft} />
       <G rotation="-6" origin="110, 88">
         <Rect x="68" y="30" width="84" height="108" rx="12" fill={c.surface} stroke={c.hairline} strokeWidth="1.5" />
@@ -111,8 +111,9 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
       setPdfFailed(true); setPdfNote("Couldn't make the page just now. Try again, or write the words by hand.");
     } finally { setBusy(false); }
   }
-  function verify() {
-    if (wrongAt.some(Boolean)) { warn(); setChecked(true); setQ(wrongAt.findIndex(Boolean)); doShake(); return; }
+  function verifyWith(ps: (string | null)[]) {
+    const bad = ps.map((p, i) => p !== words[asked[i]]);
+    if (bad.some(Boolean)) { warn(); setChecked(true); setQ(bad.findIndex(Boolean)); doShake(); return; }
     success(); setStep("done");
   }
   function finish() { if (onDone) onDone(); else if (router.canGoBack()) router.back(); else router.replace("/"); }
@@ -128,7 +129,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
 
         {step === "intro" && (
           <View style={{ flex: 1 }}>
-            <View style={{ alignItems: "center", marginTop: 4 }}><Illustration c={c} /></View>
+            <View style={{ alignItems: "center", marginTop: 12 }}><Illustration c={c} w={300} /></View>
             <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Your Recovery Page</Txt>
             <Text style={[st.lead, { color: c.text }]}>If you lose this phone, this page is how you open your vault on a new one. Lyfos can't open it for you. That is what keeps it private.</Text>
             <Text style={[st.body, { color: c.text3 }]}>Print it and keep it with your will and property papers.</Text>
@@ -146,7 +147,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
               <View style={st.paperHead}>
                 <View style={{ flex: 1, marginRight: 14 }}>
                   <Text style={[st.paperTitle, { color: c.text }]}>Lyfos Recovery Page</Text>
-                  <Text style={[st.paperSub, { color: c.text3 }]}>{ownerName || "Your name"}</Text>
+                  {ownerName ? <Text style={[st.paperSub, { color: c.text3 }]}>{ownerName}</Text> : null}
                   <Text style={[st.paperSub, { color: c.text3, marginTop: 2 }]}>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</Text>
                 </View>
                 <View style={st.qrTile}><QRCode value={`lyfos-kit:1:${phrase}`} size={72} color="#000000" bg="#FFFFFF" /></View>
@@ -155,7 +156,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
                 {[0, 1, 2, 3, 4, 5].map((g) => (
                   <View key={g} style={[st.miniGroup, { borderColor: c.hairline }]}>
                     {words.slice(g * 4, g * 4 + 4).map((w, k) => (
-                      <Text key={k} numberOfLines={1} style={[st.miniWord, { color: c.text }]}><Text style={{ color: c.textFaint }}>{g * 4 + k + 1}  </Text>{w}</Text>
+                      <Text key={k} numberOfLines={1} style={[st.miniWord, { color: c.text }]}><Text style={{ color: c.text3 }}>{g * 4 + k + 1}  </Text>{w}</Text>
                     ))}
                   </View>
                 ))}
@@ -179,7 +180,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
                   {words.slice(g * 4, g * 4 + 4).map((w, k) => (
                     <View key={k} style={st.wrow} accessible accessibilityLabel={`${g * 4 + k + 1}, ${w}`}>
                       <Text style={[st.num, { color: c.text3 }]}>{g * 4 + k + 1}</Text>
-                      <Text style={[st.word, { color: c.text }]} maxFontSizeMultiplier={1.3}>{w}</Text>
+                      <Text style={[st.word, { color: c.text }]} maxFontSizeMultiplier={1.3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{w}</Text>
                     </View>
                   ))}
                 </View>
@@ -206,8 +207,10 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
                       key={w} accessibilityRole="button" accessibilityLabel={`Word ${asked[q] + 1}, option ${w}`} accessibilityState={{ selected: on }}
                       onPress={() => {
                         tap(); setChecked(false);
-                        setPicked((p) => p.map((x, j) => (j === q ? w : x)));
-                        if (q < 2) setTimeout(() => setQ((n) => Math.min(2, n + 1)), 220);
+                        const next = picked.map((x, j) => (j === q ? w : x));
+                        setPicked(next);
+                        if (next.every(Boolean)) setTimeout(() => verifyWith(next), 320);
+                        else { const nq = next.findIndex((x, j) => !x && j !== q); setTimeout(() => setQ(nq >= 0 ? nq : Math.min(2, q + 1)), 220); }
                       }}
                       style={({ pressed }) => [st.opt, { backgroundColor: on ? (bad ? c.redSoft : c.greenSoft) : c.surface, borderColor: on ? (bad ? c.red : c.green) : "transparent", transform: [{ scale: pressed ? 0.98 : 1 }] }]}
                     >
@@ -222,7 +225,6 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
               {hasWrong ? <Text style={[st.err, { color: c.red }]}>Not quite. Look at your page and try again.</Text> : null}
             </View>
             <View style={{ flex: 1, minHeight: 20 }} />
-            {q === 2 || checked ? <PrimaryButton label="Check My Answers" disabled={!allPicked} onPress={verify} /> : null}
             {q > 0 ? <Pressable onPress={() => setQ((n) => Math.max(0, n - 1))} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.text3 }]}>Previous Question</Text></Pressable> : null}
             <Pressable onPress={() => go("save")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Show My Page Again</Text></Pressable>
           </Animated.View>
@@ -230,8 +232,11 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
 
         {step === "done" && (
           <View style={{ flex: 1 }}>
-            <Animated.View style={[st.badge, { backgroundColor: c.greenSoft, transform: [{ scale: pop }] }]}><Icon name="check" size={38} color={c.green} /></Animated.View>
-            <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 28 }}>You're Covered</Txt>
+            <Animated.View style={{ alignItems: "center", marginTop: 12, transform: [{ scale: pop }] }}>
+              <Illustration c={c} w={260} />
+              <View style={[st.seal, { backgroundColor: c.green, borderColor: c.bg }]}><Icon name="check" size={26} color={c.onInk} /></View>
+            </Animated.View>
+            <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 8 }}>Page Saved</Txt>
             <Text style={[st.lead, { color: c.text }]}>Your vault can come back on any phone.</Text>
             <Text style={[st.body, { color: c.text3 }]}>Keep the page where your family will find it.</Text>
             <View style={{ flex: 1 }} />
@@ -251,8 +256,9 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
 const st = StyleSheet.create({
   dots: { flexDirection: "row", gap: 6, marginBottom: 20 },
   dot: { height: 4, flex: 1, borderRadius: 2 },
+  seal: { position: "absolute", right: 38, bottom: 8, width: 52, height: 52, borderRadius: 26, borderWidth: 4, alignItems: "center", justifyContent: "center" },
   badge: { width: 72, height: 72, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  lead: { fontSize: 22, lineHeight: 30, fontWeight: "600", marginTop: 12 },
+  lead: { fontSize: 20, lineHeight: 28, fontWeight: "600", marginTop: 12 },
   body: { fontSize: 17, lineHeight: 24, marginTop: 12 },
   note: { fontSize: 15, lineHeight: 21, marginTop: 14 },
   paper: { marginTop: 22, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 18 },
@@ -264,12 +270,12 @@ const st = StyleSheet.create({
   miniGroup: { width: "31.5%", borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 7 },
   miniWord: { fontSize: 11, lineHeight: 16, fontWeight: "600" },
   groups: { marginTop: 20, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
-  group: { width: "48.5%", borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14 },
+  group: { width: "48.5%", borderRadius: 18, paddingVertical: 10, paddingHorizontal: 12 },
   wrow: { flexDirection: "row", alignItems: "baseline", paddingVertical: 4 },
-  num: { width: 32, fontSize: 16, fontWeight: "500", fontVariant: ["tabular-nums"] },
-  word: { fontSize: 24, fontWeight: "600", flexShrink: 1 },
+  num: { width: 28, fontSize: 16, fontWeight: "500", fontVariant: ["tabular-nums"] },
+  word: { fontSize: 22, fontWeight: "600", flexShrink: 1 },
   q: { fontSize: 20, fontWeight: "700" },
-  opts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10, marginTop: 10 },
+  opts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12, marginTop: 12 },
   opt: { width: "100%", minHeight: 64, flexDirection: "row", borderRadius: 16, alignItems: "center", justifyContent: "center", borderWidth: 2 },
   optText: { fontSize: 18, fontWeight: "600" },
   err: { marginTop: 16, fontSize: 15, fontWeight: "500" },
