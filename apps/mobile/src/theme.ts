@@ -265,9 +265,7 @@ export const motion = {
   spring: {
     layout: { damping: 22, stiffness: 220 },
     settle: { damping: 26, stiffness: 160 },
-    pop:    { damping: 26, stiffness: 220, mass: 1 },
-    pressDown: { damping: 26, stiffness: 420 },
-    pressUp:   { damping: 26, stiffness: 300 }
+    pop:    { damping: 26, stiffness: 220, mass: 1 }
   }
 };
 

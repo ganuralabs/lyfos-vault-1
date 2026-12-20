@@ -1,16 +1,19 @@
-// Shared UI primitives — Heirloom design system.
-// Every screen composes these, so restyling here restyles the app.
+// Shared UI primitives. Every screen composes these, so restyling here
+// restyles the app. Buttons: ink primary (default), seal (accent fill, used
+// only for "Seal it"), raised secondary, text. Surfaces: Group (radius 20).
+// Press = scale 0.98 over 120 ms (not with Reduce Motion), plus a visible
+// focus ring for hardware keyboards and Switch Control.
 
 import React, { useCallback, useState } from "react";
 import {
   Pressable, PressableProps, Text, TextInput, TextProps, View, ViewStyle, TextStyle,
-  StyleSheet, ActivityIndicator, Switch, Platform
+  StyleSheet, ActivityIndicator, Switch
 } from "react-native";
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { router, useFocusEffect } from "expo-router";
-import { radii, type, typography, fontCaps, motion, AreaState } from "./theme";
-import { useTheme, useStyles, Theme } from "./ThemeContext";
+import { radii, type, fontCaps, motion, layout, AreaState } from "./theme";
+import { useTheme, useStyles, easings, Theme } from "./ThemeContext";
 import { Icon, IconName } from "./icons";
 
 // Dynamic Type: let text grow with the user's setting, but cap it so fixed
@@ -52,8 +55,7 @@ export function Screen({ children, style }: { children: React.ReactNode; style?:
 
 export function Eyebrow({ children, style, ...rest }: TextComponentProps) {
   const s = useStyles(uiStyles);
-  const text = React.Children.toArray(children).join("").toUpperCase();
-  return <Text maxFontSizeMultiplier={fontCaps.caption} style={[s.eyebrow, style]} {...rest}>{text}</Text>;
+  return <Text maxFontSizeMultiplier={fontCaps.caption} style={[s.eyebrow, style]} {...rest}>{children}</Text>;
 }
 export function Display({ children, style, ...rest }: TextComponentProps) {
   const s = useStyles(uiStyles);
@@ -80,9 +82,14 @@ export function Footnote({ children, style, ...rest }: TextComponentProps) {
   return <Text maxFontSizeMultiplier={fontCaps.body} style={[s.foot, style]} {...rest}>{children}</Text>;
 }
 
-/** Text with a role: type style, theme colour and a Dynamic Type cap in one place. */
-type TxtVariant = "numeral" | "numeralM" | "largeTitle" | "title1" | "title2" | "title3" | "folio" | "areaTitle" | "italic" | "body" | "callout" | "label" | "footnote" | "caption" | "tabLabel";
+/** Text with a role: type style, theme colour and a Dynamic Type cap in one place. Roles: title, heading, body, bodyMedium, caption, captionMedium; the rest are legacy aliases. */
+type TxtVariant = "title" | "heading" | "bodyMedium" | "captionMedium"
+  | "numeral" | "numeralM" | "largeTitle" | "title1" | "title2" | "title3" | "folio" | "areaTitle" | "italic" | "body" | "callout" | "label" | "footnote" | "caption" | "tabLabel";
 const TXT: Record<TxtVariant, { style: TextStyle; cap: number; color: "text" | "text2" | "text3" }> = {
+  title:         { style: type.title as TextStyle,         cap: fontCaps.display, color: "text" },
+  heading:       { style: type.heading as TextStyle,       cap: fontCaps.heading, color: "text" },
+  bodyMedium:    { style: type.bodyMedium as TextStyle,    cap: fontCaps.body,    color: "text" },
+  captionMedium: { style: type.captionMedium as TextStyle, cap: fontCaps.caption, color: "text3" },
   numeral:    { style: type.numeral as TextStyle,    cap: fontCaps.display, color: "text" },
   numeralM:   { style: type.numeralM as TextStyle,   cap: fontCaps.display, color: "text" },
   largeTitle: { style: type.largeTitle as TextStyle, cap: fontCaps.display, color: "text" },
@@ -92,11 +99,11 @@ const TXT: Record<TxtVariant, { style: TextStyle; cap: number; color: "text" | "
   folio:      { style: type.folio as TextStyle,      cap: fontCaps.heading, color: "text" },
   areaTitle:  { style: type.areaTitle as TextStyle,  cap: fontCaps.heading, color: "text" },
   italic:     { style: type.italic as TextStyle,     cap: fontCaps.heading, color: "text2" },
-  body:       { style: typography.body as TextStyle,    cap: fontCaps.body, color: "text" },
-  callout:    { style: typography.callout as TextStyle, cap: fontCaps.body, color: "text" },
+  body:       { style: type.body as TextStyle,       cap: fontCaps.body,    color: "text" },
+  callout:    { style: type.body as TextStyle,       cap: fontCaps.body,    color: "text" },
   label:      { style: type.label as TextStyle,      cap: fontCaps.body,    color: "text2" },
-  footnote:   { style: { ...typography.footnote, color: undefined } as TextStyle, cap: fontCaps.body, color: "text2" },
-  caption:    { style: { ...typography.caption, color: undefined } as TextStyle,  cap: fontCaps.caption, color: "text3" },
+  footnote:   { style: type.caption as TextStyle,    cap: fontCaps.body,    color: "text2" },
+  caption:    { style: type.caption as TextStyle,    cap: fontCaps.caption, color: "text3" },
   tabLabel:   { style: type.tabLabel as TextStyle,   cap: fontCaps.caption, color: "text3" }
 };
 export function Txt({ variant = "body", style, ...rest }: TextComponentProps & { variant?: TxtVariant }) {
@@ -109,71 +116,99 @@ export function Txt({ variant = "body", style, ...rest }: TextComponentProps & {
 
 const APressable = Animated.createAnimatedComponent(Pressable);
 
-/** Pressable that settles down slightly on touch, like a physical key. */
-export function Press({ children, style, scaleTo = 0.975, haptic = true, onPress, ...rest }: PressableProps & { style?: any; scaleTo?: number; haptic?: boolean; children: React.ReactNode }) {
+/**
+ * Pressable that settles to scale 0.98 over 120 ms (no scale with Reduce Motion),
+ * optionally steps its fill with `pressedStyle`, and shows a 2 pt accent focus ring
+ * when focused from a hardware keyboard or Switch Control.
+ */
+export function Press({ children, style, pressedStyle, scaleTo = motion.pressScale, haptic = true, focusInset = false, onPress, ...rest }: PressableProps & { style?: any; pressedStyle?: any; scaleTo?: number; haptic?: boolean; focusInset?: boolean; children: React.ReactNode }) {
+  const { c } = useTheme();
   const sc = useSharedValue(1);
   const reduced = useReducedMotion();
+  const [pressed, setPressed] = useState(false);
+  const [focused, setFocused] = useState(false);
   const a = useAnimatedStyle(() => ({ transform: [{ scale: sc.value }] }));
+  const timing = { duration: motion.duration.press, easing: easings.ease };
   return (
     <APressable
       {...rest}
-      onPressIn={(e) => { sc.value = reduced ? 1 : withSpring(scaleTo, motion.spring.pressDown); rest.onPressIn?.(e); }}
-      onPressOut={(e) => { sc.value = withSpring(1, motion.spring.pressUp); rest.onPressOut?.(e); }}
+      onPressIn={(e) => { if (!reduced) sc.value = withTiming(scaleTo, timing); setPressed(true); rest.onPressIn?.(e); }}
+      onPressOut={(e) => { sc.value = withTiming(1, timing); setPressed(false); rest.onPressOut?.(e); }}
+      onFocus={(e) => { setFocused(true); rest.onFocus?.(e); }}
+      onBlur={(e) => { setFocused(false); rest.onBlur?.(e); }}
       onPress={(e) => { if (haptic) tap(); onPress?.(e); }}
-      style={[style, a]}
+      style={[style, pressed && pressedStyle, focused && focusRing(c.accent, focusInset), a]}
     >
       {children}
     </APressable>
   );
 }
 
-// ── Buttons ───────────────────────────────────────────────────────
+/** 2 pt accent outline, offset 2 (inset for rows inside a clipped group). */
+export const focusRing = (color: string, inset = false): ViewStyle => ({ outlineWidth: 2, outlineColor: color, outlineOffset: inset ? -2 : 2, outlineStyle: "solid" });
 
-export function PrimaryButton({ onPress, disabled, busy, busyLabel, label, style, icon, tone = "ink" }: { onPress: () => void; disabled?: boolean; busy?: boolean; busyLabel?: string; label: string; style?: ViewStyle; icon?: IconName; tone?: "ink" | "light" }) {
-  const s = useStyles(uiStyles);
+/** One loading indicator for every busy state. (Swaps to the sealing ring when `Seal` lands.) */
+export function Spinner({ color, size = 24 }: { color?: string; size?: number }) {
   const { c } = useTheme();
-  const light = tone === "light";
-  // Disabled = a quiet field-coloured button, never a faded one. Busy keeps its full fill.
-  const off = !!disabled && !busy;
-  const offText = light ? c.nightText3 : c.text3;
-  return (
-    <Press onPress={onPress} disabled={disabled || busy} style={[s.btnPrimary, light && { backgroundColor: c.nightText }, off && (light ? s.btnOffNight : s.btnOffPaper), style]}>
-      {busy ? (
-        <View style={s.row}>
-          <ActivityIndicator color={light ? c.night : c.onInk} />
-          {busyLabel ? <Text maxFontSizeMultiplier={fontCaps.body} style={[s.btnPrimaryText, light && { color: c.night }, { marginLeft: 8 }]}>{busyLabel}</Text> : null}
-        </View>
-      ) : (
-        <View style={s.row}>
-          {icon ? <Icon name={icon} size={18} color={off ? offText : light ? c.night : c.onInk} style={{ marginRight: 8 }} /> : null}
-          <Text maxFontSizeMultiplier={fontCaps.body} style={[s.btnPrimaryText, light && { color: c.night }, off && { color: offText }]}>{label}</Text>
-        </View>
-      )}
-    </Press>
-  );
+  return <ActivityIndicator color={color ?? c.text2} size={size > 24 ? "large" : "small"} />;
 }
 
-export function SecondaryButton({ onPress, disabled, label, style, icon }: { onPress: () => void; disabled?: boolean; label: string; style?: ViewStyle; icon?: IconName }) {
+// ── Buttons ───────────────────────────────────────────────────────
+
+export type ButtonVariant = "ink" | "seal" | "raised" | "text";
+
+/**
+ * ink (default primary), seal (accent fill, only for "Seal it"), raised (secondary), text.
+ * 52 pt tall (text 44), radius 12. Disabled = raised fill with a text3 label, never faded.
+ * Busy keeps the label and the width and shows the spinner in the label colour.
+ */
+export function Button({ onPress, label, variant = "ink", disabled, busy, busyLabel, icon, danger, light, style }: {
+  onPress: () => void; label: string; variant?: ButtonVariant; disabled?: boolean; busy?: boolean; busyLabel?: string; icon?: IconName;
+  /** Label in the danger colour (raised and text variants). */
+  danger?: boolean;
+  /** Light button on a dark ground (legacy `tone="light"`). */
+  light?: boolean;
+  style?: ViewStyle;
+}) {
   const s = useStyles(uiStyles);
   const { c } = useTheme();
+  const off = !!disabled && !busy;
+  const fill = off ? (variant === "text" ? "transparent" : c.raised)
+    : variant === "ink" ? (light ? c.nightText : c.ink)
+    : variant === "seal" ? c.accent
+    : variant === "raised" ? c.raised
+    : "transparent";
+  const fg = off ? c.text3
+    : variant === "ink" ? (light ? c.night : c.onInk)
+    : variant === "seal" ? c.onAccent
+    : danger ? c.danger
+    : variant === "text" ? c.accent
+    : c.text;
+  const isText = variant === "text";
   return (
-    <Press onPress={onPress} disabled={disabled} style={[s.btnSecondary, disabled && s.btnDisabled, style]}>
+    <Press onPress={onPress} disabled={disabled || busy} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, busy: !!busy }}
+      style={[s.btn, isText && s.btnText, { backgroundColor: fill }, style]}>
       <View style={s.row}>
-        {icon ? <Icon name={icon} size={17} color={c.text} style={{ marginRight: 8 }} /> : null}
-        <Text maxFontSizeMultiplier={fontCaps.body} style={s.btnSecondaryText}>{label}</Text>
+        {busy ? <Spinner color={fg} /> : icon ? <Icon name={icon} size={20} color={fg} /> : null}
+        <Text maxFontSizeMultiplier={fontCaps.body} style={[s.btnLabel, { color: fg }, (busy || icon) && { marginLeft: 8 }]}>{busy && busyLabel ? busyLabel : label}</Text>
       </View>
     </Press>
   );
 }
 
+/** Alias of `Button` variant ink. Prefer `Button`. */
+export function PrimaryButton({ tone = "ink", ...rest }: { onPress: () => void; disabled?: boolean; busy?: boolean; busyLabel?: string; label: string; style?: ViewStyle; icon?: IconName; tone?: "ink" | "light" }) {
+  return <Button variant="ink" light={tone === "light"} {...rest} />;
+}
+
+/** Alias of `Button` variant raised. Prefer `Button`. */
+export function SecondaryButton({ onPress, disabled, label, style, icon }: { onPress: () => void; disabled?: boolean; label: string; style?: ViewStyle; icon?: IconName }) {
+  return <Button variant="raised" onPress={onPress} disabled={disabled} label={label} style={style} icon={icon} />;
+}
+
+/** Alias: raised button with a danger label. Prefer `Button` with `danger`. */
 export function DangerButton({ onPress, busy, label }: { onPress: () => void; busy?: boolean; label: string }) {
-  const s = useStyles(uiStyles);
-  const { c } = useTheme();
-  return (
-    <Press onPress={onPress} disabled={busy} style={[s.btnDanger, busy && s.btnDisabled]}>
-      {busy ? <ActivityIndicator color={c.red} /> : <Text maxFontSizeMultiplier={fontCaps.body} style={[s.btnPrimaryText, { color: c.redInk }]}>{label}</Text>}
-    </Press>
-  );
+  return <Button variant="raised" danger onPress={onPress} busy={busy} label={label} />;
 }
 
 export function LinkText({ onPress, children, style }: { onPress: () => void; children: React.ReactNode; style?: TextStyle }) {
@@ -185,16 +220,16 @@ export function LinkText({ onPress, children, style }: { onPress: () => void; ch
   );
 }
 
-/** Round glass-ish icon button used in headers. */
-export function IconButton({ name, onPress, size = 40, tone = "paper", label }: { name: IconName; onPress: () => void; size?: number; tone?: "paper" | "ink" | "night"; label?: string }) {
-  const { c, shadow } = useTheme();
-  const bg = tone === "ink" ? c.inkBtn : tone === "night" ? c.nightField : c.surface;
+/** Icon button used in headers. 44 pt hit area at minimum; `paper` and `night` keep a fill until headers are rebuilt as bare glyphs. */
+export function IconButton({ name, onPress, size = 44, tone = "paper", label }: { name: IconName; onPress: () => void; size?: number; tone?: "paper" | "ink" | "night"; label?: string }) {
+  const { c } = useTheme();
+  const bg = tone === "ink" ? c.ink : tone === "night" ? c.nightField : c.surface;
   const fg = tone === "ink" ? c.onInk : tone === "night" ? c.nightText : c.text;
   return (
-    <Press onPress={onPress} accessibilityLabel={label} scaleTo={0.92}
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={label} scaleTo={0.94} hitSlop={hitSlop44(size, size)}
       style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: "center", justifyContent: "center" },
-        tone === "paper" && { borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline, ...shadow.card }]}>
-      <Icon name={name} size={Math.round(size * 0.45)} color={fg} />
+        tone === "paper" && { borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }]}>
+      <Icon name={name} size={size >= 44 ? 24 : 20} color={fg} />
     </Press>
   );
 }
@@ -209,9 +244,9 @@ export function NavBar({ title, back = true, onBack, trailing, backLabel }: { ti
     <View style={s.navbar}>
       <View style={{ width: 88, alignItems: "flex-start" }}>
         {back ? (
-          <Pressable hitSlop={{ top: 12, bottom: 12, left: 12, right: 16 }} accessibilityRole="button" accessibilityLabel={backLabel ? `Back, ${backLabel}` : "Back"} onPress={() => { tap(); onBack ? onBack() : router.back(); }} style={({ pressed }) => [s.row, { minHeight: 44, minWidth: 44 }, pressed && { opacity: 0.45 }]}>
-            <Icon name="chevronLeft" size={22} color={c.text} />
-            {backLabel ? <Text maxFontSizeMultiplier={fontCaps.body} style={{ fontSize: 16, color: c.text, marginLeft: 2, letterSpacing: -0.3 }}>{backLabel}</Text> : null}
+          <Pressable hitSlop={{ top: 12, bottom: 12, left: 12, right: 16 }} accessibilityRole="button" accessibilityLabel={backLabel ? `Back, ${backLabel}` : "Back"} onPress={() => { tap(); onBack ? onBack() : router.back(); }} style={({ pressed }) => [s.row, { minHeight: layout.minTap, minWidth: layout.minTap }, pressed && { opacity: 0.45 }]}>
+            <Icon name="chevronLeft" size={24} color={c.text} />
+            {backLabel ? <Text maxFontSizeMultiplier={fontCaps.body} style={[type.body, { color: c.text, marginLeft: 2 }]}>{backLabel}</Text> : null}
           </Pressable>
         ) : null}
       </View>
@@ -223,49 +258,48 @@ export function NavBar({ title, back = true, onBack, trailing, backLabel }: { ti
 
 // ── Inputs ────────────────────────────────────────────────────────
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+/** Label above, field below, hint or error under it. */
+export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
   const s = useStyles(uiStyles);
   return (
     <View style={{ marginBottom: 16 }}>
       <Text maxFontSizeMultiplier={fontCaps.body} style={s.fieldLabel}>{label}</Text>
       {children}
-      {hint ? <Text maxFontSizeMultiplier={fontCaps.body} style={s.fieldHint}>{hint}</Text> : null}
+      {error ? <Text maxFontSizeMultiplier={fontCaps.body} style={s.fieldError}>{error}</Text>
+        : hint ? <Text maxFontSizeMultiplier={fontCaps.body} style={s.fieldHint}>{hint}</Text> : null}
     </View>
   );
 }
 
-export function Input(props: React.ComponentProps<typeof TextInput>) {
+/** 56 pt field, radius 12, `raised` fill. Focus = 2 pt accent outline; `invalid` = danger hairline. */
+export function Input(props: React.ComponentProps<typeof TextInput> & { invalid?: boolean }) {
   const [focus, setFocus] = useState(false);
   const s = useStyles(uiStyles);
   const { c, isDark } = useTheme();
+  const { invalid, ...rest } = props;
   return (
     <TextInput
       maxFontSizeMultiplier={fontCaps.body}
-      placeholderTextColor={c.placeholder}
-      selectionColor={c.green}
+      placeholderTextColor={c.text3}
+      selectionColor={c.accent}
       keyboardAppearance={isDark ? "dark" : "light"}
-      {...props}
+      {...rest}
       onFocus={(e) => { setFocus(true); props.onFocus?.(e); }}
       onBlur={(e) => { setFocus(false); props.onBlur?.(e); }}
-      style={[s.input, focus && s.inputFocus, props.style]}
+      style={[s.input, props.multiline && s.inputMulti, invalid && { borderColor: c.danger }, focus && focusRing(c.accent), props.style]}
     />
   );
 }
 
 // ── Surfaces ──────────────────────────────────────────────────────
 
-export function Card({ children, tone, style, padded = true }: { children: React.ReactNode; tone?: "default" | "amber" | "danger" | "success"; style?: ViewStyle | ViewStyle[] | any; padded?: boolean }) {
+/** Surface block, radius 20, hairline. `tone` is accepted for old call sites and ignored (tinted washes are gone). */
+export function Card({ children, style, padded = true }: { children: React.ReactNode; tone?: "default" | "amber" | "danger" | "success"; style?: ViewStyle | ViewStyle[] | any; padded?: boolean }) {
   const s = useStyles(uiStyles);
-  const toneStyle = {
-    default: null,
-    amber:   s.cardAmber,
-    danger:  s.cardDanger,
-    success: s.cardSuccess
-  }[tone ?? "default"];
-  return <View style={[s.card, !padded && { padding: 0 }, toneStyle, style]}>{children}</View>;
+  return <View style={[s.group, padded && { padding: 16 }, style]}>{children}</View>;
 }
 
-/** Grouped list container (iOS inset-grouped style, warmer). */
+/** Grouped list container: radius 20 on `surface`, hairline, separators inset 16. */
 export function Group({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
   const s = useStyles(uiStyles);
   const items = React.Children.toArray(children).filter(Boolean);
@@ -281,11 +315,30 @@ export function Group({ children, style }: { children: React.ReactNode; style?: 
   );
 }
 
-export function GroupLabel({ children, style }: { children: React.ReactNode; style?: TextStyle }) {
+/** Section label: sentence case, 13/18 weight 500, text3. 32 above, 8 below its list. */
+export function SectionLabel({ children, style }: { children: React.ReactNode; style?: TextStyle }) {
   const s = useStyles(uiStyles);
-  return <Text maxFontSizeMultiplier={fontCaps.caption} style={[s.groupLabel, style]}>{String(children).toUpperCase()}</Text>;
+  return <Text maxFontSizeMultiplier={fontCaps.caption} accessibilityRole="header" style={[s.sectionLabel, style]}>{children}</Text>;
+}
+/** Alias of `SectionLabel` (no longer uppercased). */
+export const GroupLabel = SectionLabel;
+
+/** Filter or choice chip: pill, hairline; selected = accentSoft fill with an accent label. 44 pt hit area. */
+export function Chip({ label, selected, onPress, icon, style }: { label: string; selected?: boolean; onPress?: () => void; icon?: IconName; style?: ViewStyle }) {
+  const s = useStyles(uiStyles);
+  const { c } = useTheme();
+  const fg = selected ? c.accent : c.text2;
+  return (
+    <Press onPress={onPress} disabled={!onPress} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!selected }}
+      pressedStyle={!selected && { backgroundColor: c.raised }}
+      style={[s.chip, selected ? { backgroundColor: c.accentSoft, borderColor: c.accent } : { borderColor: c.hairline }, style]}>
+      {icon ? <Icon name={icon} size={16} color={fg} style={{ marginRight: 6 }} /> : null}
+      <Text maxFontSizeMultiplier={fontCaps.caption} style={[type.captionMedium, { color: fg }]}>{label}</Text>
+    </Press>
+  );
 }
 
+/** List row, 56 pt minimum. Icon sits bare in a 24 pt box, 12 pt gap to the label. */
 export function Row({ icon, iconTint, title, subtitle, value, onPress, chevron = true, trailing, destructive }: {
   icon?: IconName; iconTint?: string; title: string; subtitle?: string; value?: string; onPress?: () => void; chevron?: boolean; trailing?: React.ReactNode; destructive?: boolean;
 }) {
@@ -293,25 +346,21 @@ export function Row({ icon, iconTint, title, subtitle, value, onPress, chevron =
   const { c } = useTheme();
   const content = (
     <View style={s.rowItem}>
-      {icon ? (
-        <View style={[s.rowIcon, { backgroundColor: (iconTint ?? c.text) + "14" }]}>
-          <Icon name={icon} size={17} color={iconTint ?? c.text} />
-        </View>
-      ) : null}
+      {icon ? <View style={s.rowIcon}><Icon name={icon} size={24} color={destructive ? c.danger : iconTint ?? c.text2} /></View> : null}
       <View style={{ flex: 1 }}>
-        <Text maxFontSizeMultiplier={fontCaps.body} style={[s.rowTitle, destructive && { color: c.redInk }]} numberOfLines={1}>{title}</Text>
+        <Text maxFontSizeMultiplier={fontCaps.body} style={[s.rowTitle, destructive && { color: c.danger }]} numberOfLines={1}>{title}</Text>
         {subtitle ? <Text maxFontSizeMultiplier={fontCaps.body} style={s.rowSub} numberOfLines={2}>{subtitle}</Text> : null}
       </View>
       {value ? <Text maxFontSizeMultiplier={fontCaps.body} style={s.rowValue} numberOfLines={1}>{value}</Text> : null}
       {trailing}
-      {onPress && chevron ? <Icon name="chevronRight" size={16} color={c.textFaint} style={{ marginLeft: 6 }} /> : null}
+      {onPress && chevron ? <Icon name="chevronRight" size={20} color={c.faint} style={{ marginLeft: 8 }} /> : null}
     </View>
   );
   if (!onPress) return content;
   return (
-    <Pressable onPress={() => { tap(); onPress(); }} style={({ pressed }) => pressed && { backgroundColor: c.bgDeep }}>
+    <Press onPress={onPress} scaleTo={1} focusInset accessibilityRole="button" pressedStyle={{ backgroundColor: c.raised }}>
       {content}
-    </Pressable>
+    </Press>
   );
 }
 
@@ -319,7 +368,7 @@ export function ToggleRow({ title, subtitle, value, onValueChange, icon, iconTin
   const { c } = useTheme();
   return (
     <Row icon={icon} iconTint={iconTint} title={title} subtitle={subtitle} chevron={false}
-      trailing={<Switch value={value} onValueChange={(v) => { thud(); onValueChange(v); }} trackColor={{ true: c.green, false: c.track }} ios_backgroundColor={c.track} />} />
+      trailing={<Switch value={value} onValueChange={(v) => { thud(); onValueChange(v); }} trackColor={{ true: c.accent, false: c.track }} thumbColor="#FFFFFF" ios_backgroundColor={c.track} />} />
   );
 }
 
@@ -328,18 +377,19 @@ export function Divider({ space = 16 }: { space?: number }) {
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.hairline, marginVertical: space }} />;
 }
 
+/** Status as text: a 6 pt dot plus a 13/18 word. No fill, no pill. */
 export function StatusPill({ label, tone }: { label: string; tone: "amber" | "green" | "red" | "neutral" }) {
   const { c } = useTheme();
-  const palette = {
-    amber:   { bg: c.amberSoft,   fg: c.amberInk },
-    green:   { bg: c.greenSoft,   fg: c.greenInk },
-    red:     { bg: c.redSoft,     fg: c.redInk },
-    neutral: { bg: c.neutralSoft, fg: c.text2 }
+  const t = {
+    amber:   { dot: c.amber,  fg: c.amberInk },
+    green:   { dot: c.accent, fg: c.accent },
+    red:     { dot: c.danger, fg: c.danger },
+    neutral: { dot: c.text3,  fg: c.text2 }
   }[tone];
   return (
-    <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", paddingHorizontal: 9, paddingVertical: 3, borderRadius: radii.pill, backgroundColor: palette.bg }}>
-      <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: palette.fg, marginRight: 6 }} />
-      <Text maxFontSizeMultiplier={fontCaps.caption} style={{ fontSize: 12, fontWeight: "600", letterSpacing: -0.1, color: palette.fg }}>{label}</Text>
+    <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center" }}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.dot, marginRight: 6 }} />
+      <Text maxFontSizeMultiplier={fontCaps.caption} style={[type.caption, { color: t.fg }]}>{label}</Text>
     </View>
   );
 }
@@ -349,17 +399,17 @@ export function StateDot({ state, size = 8 }: { state: AreaState; size?: number 
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tone[state].fg }} />;
 }
 
-/** Fades content in once — used for staged screen reveals. */
+/** Fades content in once (300 ms, rising 8 pt). Reduce Motion: no travel, 150 ms fade. */
 export function Reveal({ children, delay = 0, style }: { children: React.ReactNode; delay?: number; style?: any }) {
   const reduced = useReducedMotion();
   const o = useSharedValue(0);
-  const y = useSharedValue(reduced ? 0 : 10);
+  const y = useSharedValue(reduced ? 0 : motion.rise);
   React.useEffect(() => {
-    // Reduce Motion: no travel, a 150 ms opacity fade only.
     const t = setTimeout(() => {
       if (reduced) { y.value = 0; o.value = withTiming(1, { duration: motion.duration.fast }); return; }
-      o.value = withTiming(1, { duration: motion.duration.slow });
-      y.value = withSpring(0, motion.spring.settle);
+      const cfg = { duration: motion.duration.content, easing: easings.ease };
+      o.value = withTiming(1, cfg);
+      y.value = withTiming(0, cfg);
     }, delay);
     return () => clearTimeout(t);
   }, [reduced]);
@@ -367,62 +417,48 @@ export function Reveal({ children, delay = 0, style }: { children: React.ReactNo
   return <Animated.View style={[style, a]}>{children}</Animated.View>;
 }
 
-const uiStyles = ({ c, shadow }: Theme) => StyleSheet.create({
+const uiStyles = ({ c }: Theme) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.bg },
   row: { flexDirection: "row", alignItems: "center" },
-  eyebrow: { ...typography.caption, color: c.text3, marginBottom: 2 },
-  display: { ...typography.display, color: c.text },
-  h1: { ...typography.title1, color: c.text },
-  h2: { ...typography.title2, color: c.text },
-  h3: { ...typography.title3, color: c.text },
-  body: { ...typography.body, color: c.text },
-  foot: { ...typography.footnote, color: c.text2 },
+  eyebrow: { ...type.caption, color: c.text3, marginBottom: 2 },
+  display: { ...type.title, color: c.text },
+  h1: { ...type.title, color: c.text },
+  h2: { ...type.heading, color: c.text },
+  h3: { ...type.bodyMedium, color: c.text },
+  body: { ...type.body, color: c.text },
+  foot: { ...type.caption, color: c.text2 },
 
-  btnPrimary: {
-    backgroundColor: c.inkBtn, paddingHorizontal: 24, paddingVertical: 14, minHeight: 54,
-    borderRadius: radii.pill, alignItems: "center", justifyContent: "center"
+  btn: {
+    minHeight: layout.button, paddingHorizontal: 24, paddingVertical: 14,
+    borderRadius: radii.control, alignItems: "center", justifyContent: "center"
   },
-  btnPrimaryText: { color: c.onInk, fontSize: 16, fontWeight: "600", letterSpacing: -0.3 },
-  btnSecondary: {
-    borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline, paddingHorizontal: 20, paddingVertical: 12, minHeight: 48,
-    borderRadius: radii.pill, alignItems: "center", justifyContent: "center", backgroundColor: c.surface
-  },
-  btnSecondaryText: { color: c.text, fontSize: 15, fontWeight: "600", letterSpacing: -0.25 },
-  btnDanger: {
-    backgroundColor: c.redSoft, paddingHorizontal: 24, paddingVertical: 14, minHeight: 52,
-    borderRadius: radii.pill, alignItems: "center", justifyContent: "center"
-  },
-  btnDisabled: { opacity: 0.35 },
-  btnOffNight: { backgroundColor: c.nightField, borderWidth: 1, borderColor: c.nightLine },
-  btnOffPaper: { backgroundColor: c.inkOff },
+  btnText: { minHeight: layout.textButton, paddingHorizontal: 16, paddingVertical: 10 },
+  btnLabel: { ...type.bodyMedium },
 
-  link: { color: c.text2, fontSize: 14, fontWeight: "500", letterSpacing: -0.15 },
+  link: { ...type.bodyMedium, color: c.accent },
 
   navbar: { minHeight: 48, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
-  navTitle: { flex: 1, textAlign: "center", fontSize: 16, fontWeight: "600", letterSpacing: -0.3, color: c.text },
+  navTitle: { ...type.bodyMedium, flex: 1, textAlign: "center", color: c.text },
 
-  fieldLabel: { fontSize: 13, fontWeight: "500", color: c.text2, marginBottom: 8, letterSpacing: -0.1 },
-  fieldHint:  { ...typography.footnote, color: c.text3, marginTop: 6 },
+  fieldLabel: { ...type.captionMedium, color: c.text2, marginBottom: 8 },
+  fieldHint:  { ...type.caption, color: c.text3, marginTop: 8 },
+  fieldError: { ...type.caption, color: c.danger, marginTop: 8 },
   input: {
-    borderWidth: 1, borderColor: c.divider, paddingHorizontal: 16, paddingVertical: Platform.OS === "ios" ? 15 : 11,
-    borderRadius: radii.md, fontSize: 16, letterSpacing: -0.2, color: c.text, backgroundColor: c.surface
+    minHeight: layout.field, paddingHorizontal: 16, paddingVertical: 0,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline, borderRadius: radii.control,
+    ...type.body, color: c.text, backgroundColor: c.raised
   },
-  inputFocus: { borderColor: c.text, },
+  inputMulti: { paddingVertical: 16, textAlignVertical: "top" },
 
-  card: {
-    backgroundColor: c.surface, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth,
-    borderColor: c.hairline, padding: 18, ...shadow.card
-  },
-  cardAmber:   { borderColor: c.borderAmber, backgroundColor: c.washAmber, shadowOpacity: 0 },
-  cardDanger:  { borderColor: c.borderRed,   backgroundColor: c.washRed,   shadowOpacity: 0 },
-  cardSuccess: { borderColor: c.borderGreen, backgroundColor: c.washGreen, shadowOpacity: 0 },
-
-  group: { backgroundColor: c.surface, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline, overflow: "hidden" },
+  group: { backgroundColor: c.surface, borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline, overflow: "hidden" },
   groupDivider: { height: StyleSheet.hairlineWidth, backgroundColor: c.hairline, marginLeft: 16 },
-  groupLabel: { fontSize: 12, fontWeight: "600", letterSpacing: 0.6, color: c.text3, marginBottom: 8, marginLeft: 4, marginTop: 24 },
-  rowItem: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, minHeight: 54, paddingVertical: 12 },
-  rowIcon: { width: 32, height: 32, borderRadius: 9, alignItems: "center", justifyContent: "center", marginRight: 12 },
-  rowTitle: { fontSize: 16, letterSpacing: -0.3, color: c.text },
-  rowSub: { fontSize: 13, color: c.text3, marginTop: 2, letterSpacing: -0.05 },
-  rowValue: { fontSize: 15, color: c.text3, marginLeft: 8, maxWidth: 160, letterSpacing: -0.2 }
+  sectionLabel: { ...type.captionMedium, color: c.text3, marginTop: layout.sectionGap, marginBottom: layout.labelGap, marginLeft: 16 },
+
+  chip: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", height: 36, paddingHorizontal: 16, borderRadius: radii.pill, borderWidth: StyleSheet.hairlineWidth },
+
+  rowItem: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, minHeight: layout.rowList, paddingVertical: 8 },
+  rowIcon: { width: 24, height: 24, alignItems: "center", justifyContent: "center", marginRight: 12 },
+  rowTitle: { ...type.bodyMedium, color: c.text },
+  rowSub: { ...type.caption, color: c.text3, marginTop: 2 },
+  rowValue: { ...type.caption, color: c.text3, marginLeft: 8, maxWidth: 160 }
 });
