@@ -27,10 +27,10 @@ export function buildKitHtml({ phrase, ownerName, dateISO, appName }: KitPdfArgs
       `<li><span class="n">${g * 4 + i + 1}</span><span class="w">${esc(w)}</span></li>`).join("");
     groups.push(`<ol class="group">${items}</ol>`);
   }
-  const qr = qrSvgString(kitPayload(phrase), 150);
+  const qr = qrSvgString(kitPayload(phrase), 190);
   const app = esc(appName);
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>${app} Recovery Kit</title>
+<html lang="en"><head><meta charset="utf-8"><title>${app} Recovery Page</title>
 <style>
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
@@ -41,23 +41,23 @@ h1 { font-size: 26pt; font-weight: 600; margin: 0 0 2mm; letter-spacing: -0.01em
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; }
 .group { list-style: none; margin: 0; padding: 4mm 4mm; border: 0.3mm solid #bbb; border-radius: 3mm; }
 .group li { display: flex; align-items: baseline; padding: 1.6mm 0; }
-.n { width: 8mm; font-size: 10pt; color: #888; font-variant-numeric: tabular-nums; }
-.w { font-size: 17pt; font-weight: 600; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.n { width: 9mm; font-size: 11pt; color: #666; font-variant-numeric: tabular-nums; }
+.w { font-size: 18pt; font-weight: 600; }
 .row { display: flex; gap: 10mm; align-items: center; margin-top: 10mm; }
-.meta { font-size: 11pt; line-height: 1.5; }
-.meta b { display: block; font-size: 13pt; }
+.meta { font-size: 12pt; line-height: 1.55; max-width: 95mm; }
+.meta b { display: block; font-size: 14pt; margin-bottom: 1.5mm; }
 .notes { margin-top: 10mm; font-size: 11.5pt; line-height: 1.55; }
 .notes p { margin: 0 0 3mm; }
 .warn { font-weight: 600; }
 .foot { margin-top: auto; font-size: 9pt; color: #888; }
 </style></head><body>
-<h1>${app} Recovery Kit</h1>
-<p class="sub">24 words, in this order.</p>
+<h1>${app} Recovery Page</h1>
+<p class="sub">For ${esc(ownerName) || "the owner"} · ${esc(formatKitDate(dateISO))}. Your 24 words, in this order.</p>
 <div class="grid">${groups.join("")}</div>
-<div class="row">${qr}<div class="meta"><b>${esc(ownerName)}</b>${esc(formatKitDate(dateISO))}</div></div>
+<div class="row">${qr}<div class="meta"><b>Opening your vault on a new phone</b>Install ${app}, choose Restore, then scan this code with the camera. Or type the 24 words above, in order.</div></div>
 <div class="notes">
 <p>Keep this page with your will and property papers.</p>
-<p>If you lose your phone, this is the only way back into your vault. Not even ${app} can open it.</p>
+<p>If you lose your phone, this page is how you open your vault on a new one. ${app} cannot open it for you. That is what keeps it private.</p>
 <p class="warn">Anyone who holds this page can open your vault. Do not photograph or share it.</p>
 </div>
 <div class="foot">${app}</div>
@@ -72,5 +72,5 @@ export async function makeKitPdf(args: KitPdfArgs): Promise<string> {
 
 export async function shareKitPdf(uri: string): Promise<void> {
   const Sharing = await import("expo-sharing");
-  await Sharing.shareAsync(uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: "Save your Recovery Kit" });
+  await Sharing.shareAsync(uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: "Save your Recovery Page" });
 }

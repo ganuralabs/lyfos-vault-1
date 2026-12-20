@@ -72,18 +72,26 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
   const [q, setQ] = useState(0);
   const reduced = useReducedMotion();
   const fade = useRef(new Animated.Value(1)).current;
+  const pop = useRef(new Animated.Value(0.6)).current;
   const shake = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (reduced) { fade.setValue(1); return; }
     fade.setValue(0);
     Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
   }, [step, q, reduced, fade]);
+  useEffect(() => {
+    if (step !== "done") return;
+    if (reduced) { pop.setValue(1); return; }
+    pop.setValue(0.6);
+    Animated.spring(pop, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }).start();
+  }, [step, reduced, pop]);
   function doShake() {
     if (reduced) return;
     Animated.sequence([8, -8, 8, -8, 0].map((v) => Animated.timing(shake, { toValue: v, duration: 48, useNativeDriver: true }))).start();
   }
   const [busy, setBusy] = useState(false);
   const [pdfNote, setPdfNote] = useState<string | null>(null);
+  const [pdfFailed, setPdfFailed] = useState(false);
 
   const sensitive = step === "save" || step === "words";
   const { covered } = useSecureScreen(sensitive);
@@ -94,20 +102,20 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
 
   function go(s: Step) { tap(); if (s === "check") { setQ(0); setPicked([null, null, null]); setChecked(false); } setStep(s); }
   async function printKit() {
-    setBusy(true); setPdfNote(null);
+    setBusy(true); setPdfNote(null); setPdfFailed(false);
     try {
       const uri = await makeKitPdf({ phrase, ownerName, dateISO: new Date().toISOString().slice(0, 10), appName: "Lyfos" });
       await shareKitPdf(uri);
       setPdfNote("Saved. Keep it with your will and property papers.");
     } catch (e) {
-      setPdfNote("Couldn't make the page just now. Try again, or write the words by hand.");
+      setPdfFailed(true); setPdfNote("Couldn't make the page just now. Try again, or write the words by hand.");
     } finally { setBusy(false); }
   }
   function verify() {
     if (wrongAt.some(Boolean)) { warn(); setChecked(true); setQ(wrongAt.findIndex(Boolean)); doShake(); return; }
     success(); setStep("done");
   }
-  function finish() { if (onDone) onDone(); else router.back(); }
+  function finish() { if (onDone) onDone(); else if (router.canGoBack()) router.back(); else router.replace("/"); }
   const pos = Math.max(0, ORDER.indexOf(step === "words" ? "save" : step));
 
   return (
@@ -136,19 +144,26 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
             <Text style={[st.body, { color: c.text3 }]}>Your 24 words and a QR code on one page. Scan the code on a new phone to open your vault. Print it, or save it to Files.</Text>
             <View style={[st.paper, { backgroundColor: c.surface, borderColor: c.hairline }]}>
               <View style={st.paperHead}>
-                <View>
+                <View style={{ flex: 1, marginRight: 14 }}>
                   <Text style={[st.paperTitle, { color: c.text }]}>Lyfos Recovery Page</Text>
-                  <Text style={[st.paperSub, { color: c.textFaint }]}>{ownerName || "Your name"}</Text>
+                  <Text style={[st.paperSub, { color: c.text3 }]}>{ownerName || "Your name"}</Text>
+                  <Text style={[st.paperSub, { color: c.text3, marginTop: 2 }]}>{new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</Text>
                 </View>
-                <View style={st.qrTile}><QRCode value={`lyfos-kit:1:${phrase}`} size={84} color="#000000" bg="#FFFFFF" /></View>
+                <View style={st.qrTile}><QRCode value={`lyfos-kit:1:${phrase}`} size={72} color="#000000" bg="#FFFFFF" /></View>
               </View>
-              <View style={[st.paperLines]}>
-                {[0, 1, 2, 3, 4, 5].map((i) => <View key={i} style={[st.paperLine, { backgroundColor: c.hairline }]} />)}
+              <View style={st.miniGrid}>
+                {[0, 1, 2, 3, 4, 5].map((g) => (
+                  <View key={g} style={[st.miniGroup, { borderColor: c.hairline }]}>
+                    {words.slice(g * 4, g * 4 + 4).map((w, k) => (
+                      <Text key={k} numberOfLines={1} style={[st.miniWord, { color: c.text }]}><Text style={{ color: c.textFaint }}>{g * 4 + k + 1}  </Text>{w}</Text>
+                    ))}
+                  </View>
+                ))}
               </View>
             </View>
             {pdfNote ? <Text style={[st.note, { color: c.text3 }]}>{pdfNote}</Text> : null}
             <View style={{ flex: 1, minHeight: 20 }} />
-            <PrimaryButton label="Print or Save as PDF" busy={busy} onPress={printKit} icon="arrowUp" />
+            <PrimaryButton label={pdfFailed ? "Try Again" : "Print or Save as PDF"} busy={busy} onPress={printKit} icon="arrowUp" />
             <Pressable onPress={() => go("words")} style={st.link} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.green }]}>Show the Words</Text></Pressable>
             <Pressable onPress={() => go("check")} style={st.linkTight} hitSlop={8} accessibilityRole="button"><Text style={[st.linkText, { color: c.text3 }]}>I've Saved It</Text></Pressable>
           </View>
@@ -215,7 +230,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
 
         {step === "done" && (
           <View style={{ flex: 1 }}>
-            <View style={[st.badge, { backgroundColor: c.greenSoft }]}><Icon name="check" size={38} color={c.green} /></View>
+            <Animated.View style={[st.badge, { backgroundColor: c.greenSoft, transform: [{ scale: pop }] }]}><Icon name="check" size={38} color={c.green} /></Animated.View>
             <Txt variant="title1" accessibilityRole="header" style={{ marginTop: 28 }}>You're Covered</Txt>
             <Text style={[st.lead, { color: c.text }]}>Your vault can come back on any phone.</Text>
             <Text style={[st.body, { color: c.text3 }]}>Keep the page where your family will find it.</Text>
@@ -245,11 +260,12 @@ const st = StyleSheet.create({
   qrTile: { backgroundColor: "#FFFFFF", borderRadius: 10, padding: 4 },
   paperTitle: { fontSize: 20, fontWeight: "700" },
   paperSub: { fontSize: 15, marginTop: 4 },
-  paperLines: { marginTop: 18, gap: 10 },
-  paperLine: { height: 6, borderRadius: 3 },
+  miniGrid: { marginTop: 14, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 },
+  miniGroup: { width: "31.5%", borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 7 },
+  miniWord: { fontSize: 11, lineHeight: 16, fontWeight: "600" },
   groups: { marginTop: 20, flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 },
   group: { width: "48.5%", borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14 },
-  wrow: { flexDirection: "row", alignItems: "baseline", paddingVertical: 6 },
+  wrow: { flexDirection: "row", alignItems: "baseline", paddingVertical: 4 },
   num: { width: 32, fontSize: 16, fontWeight: "500", fontVariant: ["tabular-nums"] },
   word: { fontSize: 24, fontWeight: "600", flexShrink: 1 },
   q: { fontSize: 20, fontWeight: "700" },
