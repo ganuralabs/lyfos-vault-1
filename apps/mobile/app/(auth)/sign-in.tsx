@@ -15,6 +15,7 @@ import { Button, Txt, focusRing, success, warn, tap } from "../../src/ui";
 import { fontCaps, gutterFor, layout, radii, tabular, type } from "../../src/theme";
 import { ThemeScope, useTheme } from "../../src/ThemeContext";
 import { balanceHeadline, welcome } from "../../src/lib/screenCopy";
+import { formatPhoneNoBreak } from "../../src/lib/phoneDisplay";
 
 export default function SignIn() {
   const parent = useTheme();
@@ -91,7 +92,7 @@ function SignInView({ step, digits, code, busy, error, kb, wait, full, phoneOk, 
           </View>
 
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <Seal state={busy ? "loading" : error && step === "code" ? "error" : "idle"} size={ring} />
+            <Seal state={busy ? "loading" : error && step === "code" ? "error" : "idle"} size={ring} intro />
             <Txt
               variant={headType} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}
               {...(Platform.OS === "android" ? { textBreakStrategy: "balanced" as const } : {})}
@@ -99,7 +100,7 @@ function SignInView({ step, digits, code, busy, error, kb, wait, full, phoneOk, 
             >{headline}</Txt>
             {!kb || step === "code" ? (
               <Txt variant="body" style={{ color: c.text2, textAlign: "center", marginTop: 8, maxWidth: 300 }}>
-                {step === "phone" ? welcome.sub : `We sent a 6-digit code to ${full.replace(/(\+91)(\d{5})(\d{5})/, "$1 $2 $3")}.`}
+                {step === "phone" ? welcome.sub : `We sent a 6-digit code to ${formatPhoneNoBreak(full)}.`}
               </Txt>
             ) : null}
           </View>
@@ -121,15 +122,20 @@ function SignInView({ step, digits, code, busy, error, kb, wait, full, phoneOk, 
                 <Button label={welcome.sendCode} onPress={onSend} busy={busy} disabled={!phoneOk} style={{ marginTop: 12 }} />
               </>
             ) : (
-              <Pressable onPress={() => codeRef.current?.focus()} style={st.cells} accessibilityLabel="Code">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <View key={i} style={[st.cell, { backgroundColor: c.raised, borderColor: error ? c.danger : code.length === i ? c.accent : c.hairline, borderWidth: code.length === i || error ? 1.5 : StyleSheet.hairlineWidth }]}>
-                    <Text maxFontSizeMultiplier={fontCaps.heading} style={[type.heading, tabular, { color: c.text }]}>{code[i] ?? ""}</Text>
-                  </View>
-                ))}
-                <TextInput ref={codeRef} value={code} onChangeText={onCode}
-                  keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="sms-otp" keyboardAppearance={isDark ? "dark" : "light"} caretHidden style={st.hidden} />
-              </Pressable>
+              <View>
+                <View style={st.cells} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <View key={i} style={[st.cell, { backgroundColor: c.raised, borderColor: error ? c.danger : code.length === i ? c.accent : c.hairline, borderWidth: code.length === i || error ? 1.5 : StyleSheet.hairlineWidth }]}>
+                      <Text maxFontSizeMultiplier={fontCaps.heading} style={[type.heading, tabular, { color: c.text }]}>{code[i] ?? ""}</Text>
+                    </View>
+                  ))}
+                </View>
+                {/* The real input overlays the cells at near-zero opacity: VoiceOver reaches it, a tap on the cells focuses it, autofill still lands. */}
+                <TextInput ref={codeRef} value={code} onChangeText={onCode} maxLength={6}
+                  accessibilityLabel="6-digit code" accessibilityHint="Enter the code from your text message"
+                  keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="sms-otp" keyboardAppearance={isDark ? "dark" : "light"} caretHidden
+                  style={st.hidden} />
+              </View>
             )}
             <Text style={[type.caption, { color: c.danger, minHeight: 18, marginTop: 8, textAlign: "center" }]} maxFontSizeMultiplier={fontCaps.caption} accessibilityLiveRegion="polite">{error}</Text>
             <View style={step === "code" ? st.links : { alignItems: "center" }}>
@@ -153,6 +159,6 @@ const st = StyleSheet.create({
   input: { flex: 1, paddingHorizontal: 12, paddingVertical: 0, minHeight: layout.field },
   cells: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   cell: { flex: 1, height: layout.field, borderRadius: radii.control, alignItems: "center", justifyContent: "center" },
-  hidden: { position: "absolute", opacity: 0, width: 1, height: 1 },
+  hidden: { ...StyleSheet.absoluteFillObject, opacity: 0.015, color: "transparent" },
   links: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" }
 });

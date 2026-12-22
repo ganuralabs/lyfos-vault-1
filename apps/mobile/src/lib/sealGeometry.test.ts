@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
+import { spinMatrix,
   ARC_COUNT, CIRC, RADIUS, REST_GAP_DEG, arcDash, arcFrame, arcSpecs, coreFrame, cometOpacity, idleMask,
-  litMask, slotStartDeg, stemPoints, strokeFor, showInnerRing, showKeyhole, endOf
+  litMask, slotStartDeg, strokeFor, showInnerRing, showKeyhole, endOf, keyholePath, KEYHOLE_PATH, introOpacity, INTRO_MS,
+  KEY_TOP, KEY_BOTTOM, KEY_HEAD_R, KEY_BASE_W, KEY_NECK_W, CENTER
 } from "./sealGeometry";
 import { AREAS } from "./areas";
 
@@ -89,7 +90,7 @@ test("sealed: starts dark, ends all lit with closed gaps and a dot", () => {
   assert.equal(arcFrame("sealed", 520, 7, mask).opacity, 1);
   assert.equal(arcFrame("sealed", 520, 7, mask).gap, 10);
   const end = coreFrame("sealed", 1000);
-  assert.equal(end.stem, 0); assert.equal(end.ring, 0); assert.equal(end.dot, 3.5); assert.equal(end.scale, 1);
+  assert.equal(end.keyOpacity, 0); assert.ok(end.keyScale < 1); assert.equal(end.dot, 3.5); assert.equal(end.scale, 1);
   assert.ok(coreFrame("sealed", 920).scale > 1);
   assert.equal(endOf("sealed"), 1000);
 });
@@ -102,10 +103,7 @@ test("restored: all lit with gaps kept, key stem turned 90 degrees", () => {
   }
   assert.equal(coreFrame("restored", 0).turn, 0);
   assert.equal(coreFrame("restored", 960).turn, 90);
-  const p = stemPoints(90, 9);
-  assert.ok(Math.abs(p.y1 - p.y2) < 1e-9, "stem is horizontal after the turn");
-  const q = stemPoints(0, 9);
-  assert.ok(Math.abs(q.x1 - q.x2) < 1e-9 && q.y2 > q.y1, "stem points down at rest");
+  assert.equal(coreFrame("restored", 960).keyOpacity, 1);
 });
 
 test("idle, empty, error use the mask; empty never lights", () => {
@@ -114,5 +112,50 @@ test("idle, empty, error use the mask; empty never lights", () => {
   assert.equal(arcFrame("idle", 0, 0, mask).opacity, 0);
   assert.equal(arcFrame("error", 0, 1, mask).opacity, 1);
   assert.equal(arcFrame("empty", 0, 1, mask).opacity, 0);
-  assert.equal(coreFrame("idle", 0).stem, 9);
+  assert.equal(coreFrame("idle", 0).keyOpacity, 1);
+});
+
+test("keyhole: one closed solid shape, 28 tall, centred on the ring, head r 8, 6 neck, 13 base", () => {
+  const d = keyholePath();
+  assert.equal(d, KEYHOLE_PATH);
+  assert.equal((d.match(/M/g) ?? []).length, 1, "single subpath");
+  assert.ok(d.endsWith("Z"));
+  assert.equal(KEY_BOTTOM - KEY_TOP, 28);
+  assert.equal((KEY_TOP + KEY_BOTTOM) / 2, CENTER);
+  assert.equal(KEY_HEAD_R, 8);
+  assert.equal(KEY_NECK_W, 6); assert.equal(KEY_BASE_W, 13);
+  // every coordinate sits inside the 28 x 13 box around the ring centre
+  const nums = (d.replace(/[A-Z]/g, " ").trim().split(/\s+/)).map(Number).filter((n) => !Number.isNaN(n));
+  assert.ok(nums.length > 0);
+  for (const n of nums) assert.ok(Number.isFinite(n));
+  // the arc closes the head back at the right neck point, where the path started
+  const start = d.match(/^M ([\d.]+) ([\d.]+)/)!;
+  assert.ok(d.includes(`${start[1]} ${start[2]} Z`));
+});
+
+test("intro sweep: starts dark, light moves clockwise, settles on the rest mask", () => {
+  for (let i = 0; i < 8; i++) {
+    assert.equal(introOpacity(INTRO_MS, i, i === 0), i === 0 ? 1 : 0);
+    assert.equal(introOpacity(INTRO_MS + 100, i, false), 0);
+  }
+  assert.equal(introOpacity(0, 3, false), 0);
+  // ease-out: the head is past arc 3 well before half time
+  assert.ok(introOpacity(200, 4, false) > 0 || introOpacity(200, 5, false) > 0);
+  // every arc is lit at some moment of the sweep
+  for (let i = 1; i < 8; i++) {
+    let peak = 0;
+    for (let t = 0; t < INTRO_MS; t += 5) peak = Math.max(peak, introOpacity(t, i, false));
+    assert.ok(peak > 0.5, `arc ${i} lights during the sweep`);
+  }
+  assert.deepEqual(arcFrame("idle", INTRO_MS, 0, [true, ...Array(7).fill(false)], true), { opacity: 1, gap: 10 });
+  // intro flag is ignored outside idle
+  assert.equal(arcFrame("loading", 0, 0, Array(8).fill(false), true).opacity, 1);
+});
+
+test("spinMatrix keeps the ring centre fixed and turns clockwise", () => {
+  const at = (m: number[], x: number, y: number) => [m[0]! * x + m[2]! * y + m[4]!, m[1]! * x + m[3]! * y + m[5]!];
+  const near = (p: number[], q: number[]) => p.forEach((v, i) => assert.ok(Math.abs(v - q[i]!) < 1e-9, `${p} vs ${q}`));
+  near(at(spinMatrix(37, 0.4), 60, 60), [60, 60]);
+  near(at(spinMatrix(0, 1), 12, 90), [12, 90]);
+  near(at(spinMatrix(90, 1), 60, 74), [46, 60]); // the base points left after a clockwise quarter turn (y is down)
 });

@@ -151,7 +151,7 @@ function Routing() {
         <Stack.Screen name="edit-document" options={{ presentation: "modal" }} />
         <Stack.Screen name="nominee" options={{ presentation: "modal" }} />
         <Stack.Screen name="restore" options={{ gestureEnabled: true }} />
-        <Stack.Screen name="settings" options={{ presentation: "modal" }} />
+        <Stack.Screen name="settings" options={{ presentation: "modal", contentStyle: { backgroundColor: c.bg } }} />
       </Stack>
       <PrivacyCover active={unlocked} />
     </NavThemeProvider>

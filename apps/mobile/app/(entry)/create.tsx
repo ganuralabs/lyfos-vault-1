@@ -22,6 +22,7 @@ import { holdKitPhrase, clearKitPhrase } from "../../src/lib/keys/kitSession";
 import RecoveryKitScreen from "../recovery-kit";
 import { Icon } from "../../src/icons";
 import { Button, Chip, Reveal, Txt, tap, success, warn, FONT_CAP, hitSlop44 } from "../../src/ui";
+import { StepBar, BackButton } from "../../src/components/StepBar";
 import { RecoveryPaper } from "../../src/components/kit/RecoveryPaper";
 import { gutterFor, layout, radii, type } from "../../src/theme";
 import { useTheme } from "../../src/ThemeContext";
@@ -190,27 +191,18 @@ export default function CreateVaultScreen() {
       <StatusBar style={statusBar} />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <SafeAreaView style={{ flex: 1 }}>
-          {/* Header: back + progress */}
-          <View style={s.header}>
-            <View style={{ width: 40 }}>
-              {step > 0 ? (
-                <Pressable hitSlop={hitSlop44(24, 24)} accessibilityRole="button" accessibilityLabel="Back" onPress={() => { tap(); setError(""); setPpError(""); setStep((x) => (x - 1) as Step); }}>
-                  <Icon name="chevronLeft" size={24} color={c.text} />
-                </Pressable>
-              ) : null}
+          {/* Progress, then the back chevron (its row is always reserved so nothing jumps) */}
+          <View style={{ paddingTop: 16, paddingHorizontal: gutter }}>
+            <StepBar step={step} total={4} />
+            <View style={{ height: 52, justifyContent: "center" }}>
+              {step > 0 ? <BackButton onPress={() => { tap(); setError(""); setPpError(""); setStep((x) => (x - 1) as Step); }} /> : null}
             </View>
-            <View style={s.progress} accessible accessibilityLabel={`Step ${step + 1} of 4`}>
-              {[0, 1, 2, 3].map((n) => (
-                <View key={n} style={[s.progressBar, { backgroundColor: step >= n ? c.text : c.track }]} />
-              ))}
-            </View>
-            <View style={{ width: 40 }} />
           </View>
 
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 24, flexGrow: 1 }}>
             {step === 0 && (
               <View key="s0" style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingTop: compact ? 0 : 16 }}>
-                <Reveal><Seal state="idle" size={ring} /></Reveal>
+                <Reveal><Seal state="idle" size={ring} intro /></Reveal>
                 <Reveal delay={120} style={{ alignSelf: "stretch" }}>
                   <Txt
                     variant="title" accessibilityRole="header" numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.82}
@@ -350,9 +342,6 @@ export default function CreateVaultScreen() {
 
 const s = StyleSheet.create({
   ceremony: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", paddingHorizontal: 40 },
-  header: { minHeight: layout.header + 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20 },
-  progress: { flexDirection: "row", gap: 6 },
-  progressBar: { width: 28, height: 4, borderRadius: 2 },
   promise: { flexDirection: "row", alignItems: "center", minHeight: 32 },
   group: { marginTop: 24, borderRadius: radii.control, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
   groupRow: { flexDirection: "row", alignItems: "center", minHeight: layout.field },

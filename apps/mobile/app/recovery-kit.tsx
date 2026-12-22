@@ -20,6 +20,7 @@ import { optionState } from "../src/lib/keys/kitLayout";
 import { recovery } from "../src/lib/screenCopy";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
 import { Seal } from "../src/components/Seal";
+import { StepBar } from "../src/components/StepBar";
 import { RecoveryPaper } from "../src/components/kit/RecoveryPaper";
 import { makeKitPdf, shareKitPdf } from "../src/lib/keys/kitPdf";
 import { useSecureScreen } from "../src/lib/useSecureScreen";
@@ -98,18 +99,16 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={statusBar} />
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 16, paddingHorizontal: gutter, paddingBottom: insets.bottom + 16 }}>
-        <View style={st.bars} accessible accessibilityLabel={`Step ${pos + 1} of ${ORDER.length}`}>
-          {ORDER.map((s, i) => <View key={s} style={[st.bar, { backgroundColor: i <= pos ? c.text : c.track }]} />)}
-        </View>
+        <StepBar step={pos} total={ORDER.length} style={{ marginBottom: 32 }} />
 
         <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateY: rise }] }}>
           {step === "intro" && (
             <View style={{ flex: 1 }}>
-              <View style={{ flex: 1, justifyContent: "center" }}>
-                <View style={{ alignSelf: "flex-start" }}><Seal state="idle" size={112} /></View>
-                <Txt variant="title" accessibilityRole="header" style={{ marginTop: 32 }}>{recovery.introTitle}</Txt>
-                <Txt variant="body" style={{ marginTop: 12 }}>{recovery.introBody}</Txt>
-                <Txt variant="caption" style={{ marginTop: 12 }}>{recovery.introCaption}</Txt>
+              <View style={{ flex: 1, alignItems: "center", paddingTop: 40, paddingBottom: 24 }}>
+                <Seal state="idle" size={112} intro />
+                <Txt variant="title" accessibilityRole="header" style={{ marginTop: 32, textAlign: "center", alignSelf: "stretch" }}>{recovery.introTitle}</Txt>
+                <Txt variant="body" style={{ marginTop: 12, textAlign: "center", maxWidth: 320 }}>{recovery.introBody}</Txt>
+                <Txt variant="caption" style={{ marginTop: 12, textAlign: "center", maxWidth: 320 }}>{recovery.introCaption}</Txt>
               </View>
               <Button label={recovery.printCta} onPress={() => go("save")} />
               <Button variant="text" label={recovery.handCta} onPress={() => go("words")} style={st.textBtn} />
@@ -190,10 +189,11 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
 
           {step === "done" && (
             <View style={{ flex: 1 }}>
-              <View style={{ flex: 0.5, minHeight: 8 }} />
-              <View style={{ alignSelf: "flex-start" }}><Seal state="sealed" size={112} /></View>
-              <Txt variant="heading" accessibilityRole="header" style={{ marginTop: 32 }}>{recovery.savedTitle}</Txt>
-              <Txt variant="body" style={{ marginTop: 4, color: c.text2 }}>{recovery.savedBody}</Txt>
+              <View style={{ alignItems: "center", paddingTop: 40 }}>
+                <Seal state="sealed" size={112} />
+                <Txt variant="heading" accessibilityRole="header" style={{ marginTop: 32, textAlign: "center", alignSelf: "stretch" }}>{recovery.savedTitle}</Txt>
+                <Txt variant="body" style={{ marginTop: 4, color: c.text2, textAlign: "center", maxWidth: 320 }}>{recovery.savedBody}</Txt>
+              </View>
               <View style={{ flex: 1, minHeight: 24 }} />
               <Button label="Continue" onPress={finish} />
             </View>
@@ -210,8 +210,6 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
 }
 
 const st = StyleSheet.create({
-  bars: { flexDirection: "row", gap: 6, marginBottom: 32 },
-  bar: { height: 4, flex: 1, borderRadius: 2 },
   opts: { gap: 12, marginTop: 16 },
   opt: { minHeight: 56, flexDirection: "row", alignItems: "center", borderRadius: radii.control, paddingHorizontal: 16 },
   textBtn: { alignSelf: "center", marginTop: 4 },

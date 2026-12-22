@@ -97,8 +97,9 @@ export default function SettingsScreen() {
         <View style={{ height: layout.header, justifyContent: "center", paddingLeft: Math.max(0, gutter - 10), backgroundColor: c.bg }}>
           <BackButton />
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, smallTitle]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Txt variant="bodyMedium">Settings</Txt>
+            <Txt style={{ fontSize: 17, lineHeight: 22, fontWeight: "600" }} accessibilityRole="header">Settings</Txt>
           </Animated.View>
+          <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.hairline }, smallTitle]} />
         </View>
 
         <Animated.ScrollView

@@ -26,28 +26,33 @@ export type PlanPanelProps = {
   error?: string;
 };
 
+const headline = { fontSize: 20, lineHeight: 26, fontWeight: "600" as const };
+
 export function PlanPanel(p: PlanPanelProps) {
   const { c } = useTheme();
   const finite = Number.isFinite(p.limit);
   const frac = finite && p.limit! > 0 ? Math.min(1, (p.used ?? 0) / p.limit!) : 0;
   const trialLine = p.daysLeft == null ? "Free trial" : `Free trial, ${p.daysLeft} day${p.daysLeft === 1 ? "" : "s"} left`;
 
+  // One child inside the Group: the Group draws a hairline between its children, and this card has none.
+  // Side inset 16 matches the list rows below, so every text left edge lines up.
   return (
-    <Group style={{ padding: 20 }}>
+    <Group>
+     <View style={{ paddingHorizontal: 16, paddingVertical: 20 }}>
       {p.variant === "paid" ? (
         <>
-          <Txt variant="heading" accessibilityRole="header">Lyfos Vault</Txt>
+          <Txt variant="heading" style={headline} accessibilityRole="header">Lyfos Vault</Txt>
           <Txt variant="caption" style={{ marginTop: 4 }}>{`Yours for life.${p.provenance ? ` ${p.provenance}` : ""}`}</Txt>
         </>
       ) : null}
 
       {p.variant === "trial" ? (
-        <Txt variant="heading" accessibilityRole="header">{trialLine}</Txt>
+        <Txt variant="heading" style={headline} accessibilityRole="header">{trialLine}</Txt>
       ) : null}
 
       {p.variant === "free" ? (
         <>
-          <Txt variant="heading" accessibilityRole="header">Lyfos Free</Txt>
+          <Txt variant="heading" style={headline} accessibilityRole="header">Lyfos Free</Txt>
           {finite ? (
             <>
               <Txt variant="caption" style={{ marginTop: 4, fontVariant: ["tabular-nums"] }}>{`${p.used ?? 0} of ${p.limit} records used`}</Txt>
@@ -85,6 +90,7 @@ export function PlanPanel(p: PlanPanelProps) {
         {p.note ? <Txt variant="caption" style={{ marginTop: 12, color: c.accent }}>{p.note}</Txt> : null}
         {p.error ? <Txt variant="caption" style={{ marginTop: 12, color: c.danger }}>{p.error}</Txt> : null}
       </View>
+     </View>
     </Group>
   );
 }

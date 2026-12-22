@@ -3,7 +3,7 @@
 // `loadKitBlob` supplies the sealed kit (from the server) in the real flow; the preview route has none.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, ScrollView, StyleSheet, Pressable, useWindowDimensions, Animated, Linking, KeyboardAvoidingView, Platform } from "react-native";
+import { View, ScrollView, StyleSheet, useWindowDimensions, Animated, Linking, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
@@ -12,6 +12,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 
 import { Icon } from "../src/icons";
 import { Seal } from "../src/components/Seal";
+import { BackButton } from "../src/components/StepBar";
 import { Button, Input, Txt, tap, success, warn, useReducedMotion } from "../src/ui";
 import { gutterFor, tabular } from "../src/theme";
 import { restore as copy, vaultChoice } from "../src/lib/screenCopy";
@@ -90,7 +91,6 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
 
   // Back from the entry step: pop if something is under us, else (root after sign-out or a replace) go to the vault choice.
   function leave() {
-    tap();
     if (router.canGoBack()) router.back();
     else router.replace("/(entry)/create" as any);
   }
@@ -115,10 +115,8 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 16, paddingHorizontal: gutter, paddingBottom: insets.bottom + 16 }}>
           {status !== "success" ? (
-            <Pressable onPress={mode === "home" ? leave : () => open("home")} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" style={st.back}>
-              <Icon name="chevronLeft" size={24} color={c.text} /><Txt variant="body">Back</Txt>
-            </Pressable>
-          ) : <View style={st.back} />}
+            <BackButton onPress={mode === "home" ? () => { tap(); leave(); } : () => open("home")} style={st.back} />
+          ) : <View style={{ height: 44, marginBottom: 8 }} />}
 
           <Animated.View style={{ flex: 1, opacity: fade }}>
             {status === "success" ? (
@@ -148,7 +146,7 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
             ) : mode === "home" ? (
               <View style={{ flex: 1 }}>
                 <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-                  <Seal state="idle" size={ring} />
+                  <Seal state="idle" size={ring} intro />
                   <Txt variant="title" accessibilityRole="header" style={{ marginTop: 32, textAlign: "center", alignSelf: "stretch" }}>{copy.title}</Txt>
                   <Txt variant="body" style={{ color: c.text2, marginTop: 8, textAlign: "center", maxWidth: 320 }}>Use the recovery page you printed or saved when you set up Lyfos.</Txt>
                   <Txt variant="body" style={{ color: c.text2, marginTop: 12, textAlign: "center", maxWidth: 320 }}>Scan its code with the camera, or type the 24 words in order.</Txt>
@@ -229,7 +227,7 @@ export default function RestoreScreen({ loadKitBlob = fetchKitBlob, onDone }: { 
 }
 
 const st = StyleSheet.create({
-  back: { flexDirection: "row", alignItems: "center", minHeight: 48, marginBottom: 8, alignSelf: "flex-start" },
+  back: { marginBottom: 8, alignSelf: "flex-start" },
   camWrap: { marginTop: 24, aspectRatio: 1, width: "100%", borderRadius: 28, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   frame: { width: "62%", aspectRatio: 1, borderWidth: 3, borderRadius: 20, opacity: 0.9 },
   textBtn: { alignSelf: "center", marginTop: 4 },

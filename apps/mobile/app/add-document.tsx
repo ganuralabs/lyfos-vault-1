@@ -29,7 +29,7 @@ export default function AddDocument() {
   const { save, vault } = useApp();
   const { c, statusBar, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();   // fontScale in keys: re-lay out on a live text-size change
   const gutter = gutterFor(width);
   const [step, setStep] = useState<"choose" | "name" | "seal">("choose");
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -169,7 +169,7 @@ export default function AddDocument() {
             </>
           ) : (
             <>
-              <Txt variant="title" style={{ marginTop: 8, paddingBottom: 4 }} accessibilityRole="header">{add.nameTitle}</Txt>
+              <Txt key={`t${fontScale}`} variant="title" numberOfLines={undefined} style={{ marginTop: 8, paddingBottom: 4, flexShrink: 1 }} accessibilityRole="header">{add.nameTitle}</Txt>
               <View style={[st.preview, { backgroundColor: c.surface, borderColor: c.hairline }]}>
                 {picked?.isImage ? <Image source={{ uri: picked.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Icon name="documents" size={40} color={c.text3} />}
               </View>
@@ -181,14 +181,14 @@ export default function AddDocument() {
               </View>
               <Txt variant="captionMedium" accessibilityRole="header" style={{ marginBottom: 8 }}>{add.areaLabel}</Txt>
               <AreaGrid value={area} onChange={setArea} />
-              <Group style={{ marginTop: 24 }}>
+              <Group key={`g${fontScale}`} style={{ marginTop: 24 }}>
                 <ToggleRow title={add.shareTitle} subtitle={add.shareSub} wrap value={share} onValueChange={setShare} />
               </Group>
             </>
           )}
         </ScrollView>
         {step === "name" ? (
-          <View style={[st.footer, { paddingHorizontal: gutter, paddingBottom: insets.bottom + layout.bottomInset, backgroundColor: c.bg, borderTopColor: c.hairline }]}>
+          <View key={`f${fontScale}`} style={[st.footer, { paddingHorizontal: gutter, paddingBottom: insets.bottom + layout.bottomInset, backgroundColor: c.bg, borderTopColor: c.hairline }]}>
             {error ? <Txt variant="caption" style={{ color: c.danger, marginBottom: 8 }} accessibilityLiveRegion="polite">{error}</Txt> : null}
             <Button variant="seal" label={add.seal} icon="lock" busy={gating} onPress={seal} disabled={!title.trim()} />
           </View>

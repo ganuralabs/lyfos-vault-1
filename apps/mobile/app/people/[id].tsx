@@ -16,7 +16,7 @@ import { listDocuments, type DocSummary } from "../../src/lib/keys/docStore";
 import { removeNominee, sharedDocIdsFor } from "../../src/lib/keys/nomineeShares";
 import { canSendCheck, checkStage, firstName, isLockedError, peopleErrorCopy, shareConfirm, shareDecision, shareErrorCopy, statusPill, yearlyCheckLine } from "../../src/lib/keys/nomineeView";
 import { previewDetail, previewOf } from "../../src/lib/keys/nomineePreview";
-import { docAreaLabel } from "../../src/lib/areas";
+import { AREAS, docAreaLabel } from "../../src/lib/areas";
 
 interface Detail { nominee: NomineeRow; words: string[] | null; wordsLocked: boolean; wordsFailed: boolean; docs: DocSummary[] | null; docsLocked: boolean; shared: string[]; check: CheckStatus | null; }
 const NOT_FOUND = Object.assign(new Error("not found"), { name: "PersonNotFound" });
@@ -129,7 +129,7 @@ export default function PersonDetail() {
         </View>}>
         <Reveal style={{ flex: 1 }}>
           <View style={{ flex: 1, minHeight: 24 }} />
-          <View style={{ alignItems: "center" }}><Seal state="error" size={80} /></View>
+          <View style={{ alignItems: "center" }}><Seal state="idle" size={80} litAreas={[AREAS[0].id]} accent={c.amber} /></View>
           <Txt variant="title" accessibilityRole="header" style={{ textAlign: "center", marginTop: 24 }}>Stop</Txt>
           <Lead style={{ textAlign: "center" }}>Don't share anything. Remove this person and invite them again.</Lead>
           <ErrorLine text={error} />

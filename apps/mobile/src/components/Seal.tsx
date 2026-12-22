@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import Svg, { Circle, G, Line } from "react-native-svg";
+import Svg, { Circle, G, Path } from "react-native-svg";
 import Animated, {
   Easing, cancelAnimation, runOnJS, useAnimatedProps, useAnimatedStyle, useReducedMotion,
   useSharedValue, withRepeat, withSequence, withTiming
@@ -18,15 +18,15 @@ import * as Haptics from "expo-haptics";
 import { Palette, Scheme, palettes } from "../theme";
 import { useTheme } from "../ThemeContext";
 import {
-  ARC_COUNT, CENTER, CIRC, INNER_RADIUS, KEY_CY, KEY_R, KEY_STEM, LOADING_MS, RADIUS,
+  ARC_COUNT, CENTER, CIRC, INNER_RADIUS, INTRO_MS, KEYHOLE_PATH, LOADING_MS, RADIUS,
   SEALED_MS, SEAL_HAPTIC_MS, RESTORED_MS, SealState, VIEWBOX, arcDash, arcFrame, coreFrame, endOf,
-  idleMask, litMask, showInnerRing, showKeyhole, slotStartDeg, stemPoints, strokeFor
+  idleMask, litMask, showInnerRing, showKeyhole, slotStartDeg, spinMatrix, strokeFor
 } from "../lib/sealGeometry";
 
 export type { SealState } from "../lib/sealGeometry";
 
 const ACircle = Animated.createAnimatedComponent(Circle);
-const ALine = Animated.createAnimatedComponent(Line);
+const AG = Animated.createAnimatedComponent(G);
 
 /** Stops the loading loop on screens that are not in front. */
 function useFocused() {
@@ -51,9 +51,13 @@ export interface SealProps {
   label?: string;
   /** Override the system Reduce Motion setting (the dev lab uses this). */
   reducedMotion?: boolean;
+  /** Idle only: once on first mount, a light sweeps clockwise through the 8 arcs (600 ms), then settles. Never replays. */
+  intro?: boolean;
+  /** Colour for lit arcs when idle, in place of the accent (the stop screen uses the amber token). */
+  accent?: string;
 }
 
-export function Seal({ size = 112, state = "idle", litAreas, onDone, scheme, color, label, reducedMotion }: SealProps) {
+export function Seal({ size = 112, state = "idle", litAreas, onDone, scheme, color, label, reducedMotion, intro, accent }: SealProps) {
   const theme = useTheme();
   const c: Palette = scheme ? palettes[scheme] : theme.c;
   const systemReduced = useReducedMotion();
@@ -66,6 +70,7 @@ export function Seal({ size = 112, state = "idle", litAreas, onDone, scheme, col
   const [errorOn, setErrorOn] = useState(false);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
+  const firstRun = useRef(true);
   const finish = useCallback(() => { doneRef.current?.(); }, []);
 
   const key = state === "loading" ? `loading-${focused}` : state;
@@ -77,9 +82,17 @@ export function Seal({ size = 112, state = "idle", litAreas, onDone, scheme, col
     const buzz = (kind: Haptics.NotificationFeedbackType) => { Haptics.notificationAsync(kind).catch(() => {}); };
     setErrorOn(false);
     shake.value = 0;
-    if (reduced && state !== "loading") {
+    const isFirst = firstRun.current;
+    firstRun.current = false;
+    if (state === "idle" && intro && !reduced) {
+      fade.value = 1;
+      if (isFirst) {
+        t.value = 0;
+        t.value = withTiming(INTRO_MS, { duration: INTRO_MS, easing: Easing.linear });
+      } else t.value = INTRO_MS;
+    } else if (reduced && state !== "loading") {
       // Instant state switch with a 150 ms cross-fade. Haptics still fire.
-      t.value = endOf(state);
+      t.value = state === "idle" && intro ? INTRO_MS : endOf(state);
       fade.value = 0.4;
       fade.value = withTiming(1, { duration: 150 });
       if (state === "sealed") buzz(Haptics.NotificationFeedbackType.Success);
@@ -105,14 +118,14 @@ export function Seal({ size = 112, state = "idle", litAreas, onDone, scheme, col
     return () => { alive = false; timers.forEach(clearTimeout); };
   }, [key, reduced]);
 
+  const introOn = !!intro && state === "idle";
   const mask = state === "idle" || state === "error" ? idleMask(litAreas) : litMask(litAreas);
   const unit = VIEWBOX / size;                 // points to viewBox units
   const sw = strokeFor(size) * unit;
-  const lit = errorOn ? c.danger : color ?? c.accent;
+  const lit = errorOn ? c.danger : color ?? accent ?? c.accent;
   const trackColor = color ?? c.track;
   const trackOpacity = color ? 0.25 : 1;
   const ink = color ?? (state === "empty" ? c.text3 : c.text);
-  const coreSw = Math.max(2, 1.5 * unit);
 
   const wrapStyle = useAnimatedStyle(() => ({
     opacity: fade.value,
@@ -130,25 +143,25 @@ export function Seal({ size = 112, state = "idle", litAreas, onDone, scheme, col
           <Circle cx={CENTER} cy={CENTER} r={INNER_RADIUS} stroke={c.hairline} strokeWidth={unit} fill="none" />
         ) : null}
         {Array.from({ length: ARC_COUNT }, (_, i) => (
-          <Arc key={i} i={i} state={state} t={t} mask={mask} sw={sw} lit={lit} track={trackColor} trackOpacity={trackOpacity} />
+          <Arc key={i} i={i} state={state} t={t} mask={mask} intro={introOn} sw={sw} lit={lit} track={trackColor} trackOpacity={trackOpacity} />
         ))}
         {showKeyhole(size)
-          ? <Core state={state} t={t} sw={coreSw} ink={ink} accent={lit} />
+          ? <Core state={state} t={t} ink={ink} accent={lit} />
           : state === "sealed" || state === "restored" ? null : <Circle cx={CENTER} cy={CENTER} r={1.5 * unit} fill={ink} />}
       </Svg>
     </Animated.View>
   );
 }
 
-function Arc({ i, state, t, mask, sw, lit, track, trackOpacity }: {
-  i: number; state: SealState; t: { value: number }; mask: boolean[]; sw: number; lit: string; track: string; trackOpacity: number;
+function Arc({ i, state, t, mask, intro, sw, lit, track, trackOpacity }: {
+  i: number; state: SealState; t: { value: number }; mask: boolean[]; intro: boolean; sw: number; lit: string; track: string; trackOpacity: number;
 }) {
   const trackProps = useAnimatedProps(() => {
-    const d = arcDash(arcFrame(state, t.value, i, mask).gap);
+    const d = arcDash(arcFrame(state, t.value, i, mask, intro).gap);
     return { strokeDasharray: [d.length, CIRC], strokeDashoffset: d.offset };
   });
   const litProps = useAnimatedProps(() => {
-    const f = arcFrame(state, t.value, i, mask);
+    const f = arcFrame(state, t.value, i, mask, intro);
     const d = arcDash(f.gap);
     return { strokeDasharray: [d.length, CIRC], strokeDashoffset: d.offset, strokeOpacity: f.opacity };
   });
@@ -160,18 +173,19 @@ function Arc({ i, state, t, mask, sw, lit, track, trackOpacity }: {
   );
 }
 
-function Core({ state, t, sw, ink, accent }: { state: SealState; t: { value: number }; sw: number; ink: string; accent: string }) {
-  const ringProps = useAnimatedProps(() => ({ strokeOpacity: coreFrame(state, t.value).ring }));
-  const dotProps = useAnimatedProps(() => ({ r: Math.max(0.001, coreFrame(state, t.value).dot) }));
-  const stemProps = useAnimatedProps(() => {
+function Core({ state, t, ink, accent }: { state: SealState; t: { value: number }; ink: string; accent: string }) {
+  // One filled path under one group, so opacity applies once to the whole keyhole.
+  const keyProps = useAnimatedProps(() => {
     const f = coreFrame(state, t.value);
-    const p = stemPoints(f.turn, f.stem);
-    return { x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, strokeOpacity: f.stem > 0.4 ? 1 : 0 };
+    // The native group only knows `matrix`: rotation and scale are turned into one in JS, which animated props skip.
+    return { matrix: spinMatrix(f.turn, Math.max(0.001, f.keyScale)), opacity: f.keyOpacity } as any;
   });
+  const dotProps = useAnimatedProps(() => ({ r: Math.max(0.001, coreFrame(state, t.value).dot) }));
   return (
     <G>
-      <ACircle cx={CENTER} cy={KEY_CY} r={KEY_R} stroke={ink} strokeWidth={sw} fill="none" animatedProps={ringProps} />
-      <ALine x1={CENTER} y1={KEY_CY + KEY_R} x2={CENTER} y2={KEY_CY + KEY_R + KEY_STEM} stroke={ink} strokeWidth={sw} strokeLinecap="round" animatedProps={stemProps} />
+      <AG animatedProps={keyProps}>
+        <Path d={KEYHOLE_PATH} fill={ink} />
+      </AG>
       <ACircle cx={CENTER} cy={CENTER} fill={accent} animatedProps={dotProps} />
     </G>
   );

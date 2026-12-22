@@ -7,7 +7,7 @@
 import React, { useCallback, useState } from "react";
 import {
   Pressable, PressableProps, Text, TextInput, TextProps, View, ViewStyle, TextStyle,
-  StyleSheet, Switch
+  StyleSheet, Switch, useWindowDimensions
 } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
@@ -183,12 +183,13 @@ export function Button({ onPress, label, variant = "ink", disabled, busy, busyLa
     : variant === "text" ? c.accent
     : c.text;
   const isText = variant === "text";
+  const { fontScale } = useWindowDimensions();   // live text scale: re-measure the label without a relaunch
   return (
     <Press onPress={onPress} disabled={disabled || busy} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       style={[s.btn, isText && s.btnText, { backgroundColor: fill }, style]}>
       <View style={s.row}>
         {busy ? <Spinner color={fg} /> : icon ? <Icon name={icon} size={20} color={fg} /> : null}
-        <Text maxFontSizeMultiplier={fontCaps.body} style={[s.btnLabel, { color: fg, flexShrink: 1, textAlign: "center" }, (busy || icon) && { marginLeft: 8 }]}>{busy && busyLabel ? busyLabel : label}</Text>
+        <Text key={fontScale} maxFontSizeMultiplier={fontCaps.body} style={[s.btnLabel, { color: fg, flexShrink: 1, textAlign: "center" }, (busy || icon) && { marginLeft: 8 }]}>{busy && busyLabel ? busyLabel : label}</Text>
       </View>
     </Press>
   );
@@ -344,8 +345,9 @@ export function Row({ icon, iconTint, title, subtitle, value, onPress, chevron =
 }) {
   const s = useStyles(uiStyles);
   const { c } = useTheme();
+  const { fontScale } = useWindowDimensions();   // live text scale: wrapped rows re-lay out without a relaunch
   const content = (
-    <View style={s.rowItem}>
+    <View key={fontScale} style={s.rowItem}>
       {icon ? <View style={s.rowIcon}><Icon name={icon} size={24} color={destructive ? c.danger : iconTint ?? c.text2} /></View> : null}
       <View style={{ flex: 1 }}>
         <Text maxFontSizeMultiplier={fontCaps.body} style={[s.rowTitle, destructive && { color: c.danger }]} numberOfLines={wrap ? undefined : 1}>{title}</Text>
@@ -368,7 +370,7 @@ export function ToggleRow({ title, subtitle, value, onValueChange, icon, iconTin
   const { c } = useTheme();
   return (
     <Row icon={icon} iconTint={iconTint} title={title} subtitle={subtitle} chevron={false} wrap={wrap}
-      trailing={<Switch value={value} onValueChange={(v) => { thud(); onValueChange(v); }} trackColor={{ true: c.accent, false: c.track }} thumbColor="#FFFFFF" ios_backgroundColor={c.track} />} />
+      trailing={<View style={{ marginLeft: 16 }}><Switch value={value} onValueChange={(v) => { thud(); onValueChange(v); }} trackColor={{ true: c.accent, false: c.track }} thumbColor="#FFFFFF" ios_backgroundColor={c.track} /></View>} />
   );
 }
 

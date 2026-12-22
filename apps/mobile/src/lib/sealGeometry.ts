@@ -13,11 +13,44 @@ export const SLOT_DEG = 360 / ARC_COUNT; // 45
 export const REST_GAP_DEG = 10;
 export const CIRC = 2 * Math.PI * RADIUS;
 
-/** Keyhole core, in viewBox units. Circle centre is chosen so circle + stem is centred on the ring. */
-export const KEY_R = 6;
-export const KEY_STEM = 9;
-export const KEY_CY = CENTER - KEY_STEM / 2; // 55.5: circle spans 49.5 to 61.5, stem to 70.5
+/**
+ * Keyhole, in viewBox units: one solid silhouette. A round head joined to a body that
+ * flares downward, 28 tall in all, its bounding box centred on the ring (60,60).
+ */
+export const KEY_HEAD_R = 8;
+export const KEY_HEIGHT = 28;
+export const KEY_TOP = CENTER - KEY_HEIGHT / 2;     // 46
+export const KEY_HEAD_CY = KEY_TOP + KEY_HEAD_R;    // 54
+export const KEY_BOTTOM = KEY_TOP + KEY_HEIGHT;     // 74
+export const KEY_NECK_W = 6;
+export const KEY_BASE_W = 13;
+export const KEY_CORNER = 1.5;
 export const DOT_R = 3.5;
+
+const f3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/** SVG path of the keyhole. One closed shape: head arc and body share their neck points, so there is no seam. */
+export function keyholePath(): string {
+  const nh = KEY_NECK_W / 2;
+  const bh = KEY_BASE_W / 2;
+  const neckY = KEY_HEAD_CY + Math.sqrt(KEY_HEAD_R * KEY_HEAD_R - nh * nh);
+  // Rounded base corners: stop short of each corner along the flared side, curve into the base.
+  const dx = bh - nh, dy = KEY_BOTTOM - neckY, len = Math.hypot(dx, dy);
+  const ox = (dx / len) * KEY_CORNER, oy = (dy / len) * KEY_CORNER;
+  const P = (x: number, y: number) => `${f3(x)} ${f3(y)}`;
+  return [
+    `M ${P(CENTER + nh, neckY)}`,
+    `L ${P(CENTER + bh - ox, KEY_BOTTOM - oy)}`,
+    `Q ${P(CENTER + bh, KEY_BOTTOM)} ${P(CENTER + bh - KEY_CORNER, KEY_BOTTOM)}`,
+    `L ${P(CENTER - bh + KEY_CORNER, KEY_BOTTOM)}`,
+    `Q ${P(CENTER - bh, KEY_BOTTOM)} ${P(CENTER - bh + ox, KEY_BOTTOM - oy)}`,
+    `L ${P(CENTER - nh, neckY)}`,
+    `A ${KEY_HEAD_R} ${KEY_HEAD_R} 0 1 1 ${P(CENTER + nh, neckY)}`,
+    "Z"
+  ].join(" ");
+}
+
+export const KEYHOLE_PATH = keyholePath();
 
 export type SealState = "idle" | "loading" | "sealed" | "restored" | "empty" | "error";
 
@@ -25,6 +58,7 @@ export const LOADING_MS = 1600;
 export const SEALED_MS = 1000;
 export const RESTORED_MS = 960;
 export const SEAL_HAPTIC_MS = 840;
+export const INTRO_MS = 600;
 
 /** Stroke of the arcs in points: clamp(size * 0.03, 2, 5). */
 export function strokeFor(size: number): number {
@@ -84,11 +118,26 @@ export function cometOpacity(t: number, i: number): number {
 /** Time (ms) at which arc i finishes lighting in a given sequence. */
 export function lightEnd(i: number, stagger: number, each: number): number { "worklet"; return i * stagger + each; }
 
+/**
+ * Entry-screen intro (idle only): a light sweeps clockwise through all 8 arcs over INTRO_MS, easing out,
+ * then settles on the resting mask. `t` is ms from 0 to INTRO_MS; at INTRO_MS the result is the resting mask.
+ */
+export function introOpacity(t: number, i: number, restLit: boolean): number {
+  "worklet";
+  const rest = restLit ? 1 : 0;
+  if (t >= INTRO_MS) return rest;
+  const head = ARC_COUNT * easeOutCubic(t / INTRO_MS);
+  const settle = 1 - easeOutCubic((t - 450) / 150);
+  const sweep = cometOpacity(head, i) * clamp01(t / 60) * settle;
+  return Math.max(rest, sweep);
+}
+
 export interface ArcFrame { opacity: number; gap: number }
 
 /** One arc at timeline value `t` (ms for sealed/restored, 0 to 8 for loading). */
-export function arcFrame(state: SealState, t: number, i: number, mask: readonly boolean[]): ArcFrame {
+export function arcFrame(state: SealState, t: number, i: number, mask: readonly boolean[], intro: boolean = false): ArcFrame {
   "worklet";
+  if (intro && state === "idle") return { opacity: introOpacity(t, i, mask[i]), gap: REST_GAP_DEG };
   if (state === "loading") return { opacity: cometOpacity(t, i), gap: REST_GAP_DEG };
   if (state === "sealed") {
     const lit = easeOutCubic((t - i * 42) / 220);
@@ -103,9 +152,9 @@ export function arcFrame(state: SealState, t: number, i: number, mask: readonly 
 }
 
 export interface CoreFrame {
-  /** stem length in viewBox units */ stem: number;
-  /** stem turn in degrees */ turn: number;
-  /** outline circle opacity */ ring: number;
+  /** keyhole scale about the ring centre */ keyScale: number;
+  /** keyhole opacity (group opacity, so head and body never double up) */ keyOpacity: number;
+  /** keyhole turn in degrees, clockwise about the ring centre */ turn: number;
   /** filled dot radius */ dot: number;
   /** whole-mark scale */ scale: number;
 }
@@ -115,12 +164,12 @@ export function coreFrame(state: SealState, t: number): CoreFrame {
   if (state === "sealed") {
     const k = easeInOutCubic((t - 520) / 320);
     const x = clamp01((t - SEAL_HAPTIC_MS) / 160);
-    return { stem: KEY_STEM * (1 - k), turn: 0, ring: 1 - k, dot: DOT_R * k, scale: 1 + 0.04 * Math.sin(Math.PI * x) };
+    return { keyScale: 1 - 0.7 * k, keyOpacity: 1 - k, turn: 0, dot: DOT_R * k, scale: 1 + 0.04 * Math.sin(Math.PI * x) };
   }
   if (state === "restored") {
-    return { stem: KEY_STEM, turn: 90 * easeOutCubic((t - 640) / 320), ring: 1, dot: 0, scale: 1 };
+    return { keyScale: 1, keyOpacity: 1, turn: 90 * easeOutCubic((t - 640) / 320), dot: 0, scale: 1 };
   }
-  return { stem: KEY_STEM, turn: 0, ring: 1, dot: 0, scale: 1 };
+  return { keyScale: 1, keyOpacity: 1, turn: 0, dot: 0, scale: 1 };
 }
 
 /** Final timeline value of a state's ceremony (what reduced motion jumps to). */
@@ -128,13 +177,10 @@ export function endOf(state: SealState): number {
   return state === "sealed" ? SEALED_MS : state === "restored" ? RESTORED_MS : 0;
 }
 
-/** Stem end point after the key turns `turn` degrees (clockwise from pointing down). */
-export function stemPoints(turn: number, len: number): { x1: number; y1: number; x2: number; y2: number } {
+/** SVG matrix [a, b, c, d, tx, ty] that turns (clockwise degrees) and scales about the ring centre. */
+export function spinMatrix(turnDeg: number, scale: number): number[] {
   "worklet";
-  const a = (turn * Math.PI) / 180;
-  const dx = -Math.sin(a), dy = Math.cos(a);
-  return {
-    x1: CENTER + dx * KEY_R, y1: KEY_CY + dy * KEY_R,
-    x2: CENTER + dx * (KEY_R + len), y2: KEY_CY + dy * (KEY_R + len)
-  };
+  const r = (turnDeg * Math.PI) / 180;
+  const a = scale * Math.cos(r), b = scale * Math.sin(r);
+  return [a, b, -b, a, CENTER - a * CENTER + b * CENTER, CENTER - b * CENTER - a * CENTER];
 }

@@ -6,8 +6,9 @@ import { ScrollView, View, Text, KeyboardAvoidingView, Platform, Pressable, Styl
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 
-import { Txt, Field, Input, Button, tap } from "../../src/ui";
+import { Txt, Field, Input, Button, tap, useReducedMotion } from "../../src/ui";
 import { Seal } from "../../src/components/Seal";
 import { Icon } from "../../src/icons";
 import { fontCaps, gutterFor, type } from "../../src/theme";
@@ -43,7 +44,13 @@ function EmailView() {
     return () => { a.remove(); b.remove(); };
   }, []);
 
-  const ring = kb ? 80 : height < 700 ? 96 : 120;
+  const ring = height < 700 ? 96 : 120;
+  // With the keyboard up the ring folds away so the form and its button stay in view. The Seal stays
+  // mounted (its intro must not replay); only its box fades and collapses.
+  const reduced = useReducedMotion();
+  const away = useSharedValue(0);
+  useEffect(() => { away.value = withTiming(kb ? 1 : 0, { duration: reduced ? 0 : 180 }); }, [kb, reduced, away]);
+  const ringBox = useAnimatedStyle(() => ({ height: ring * (1 - away.value), opacity: 1 - away.value }));
 
   function switchMode(m: Mode) { tap(); setMode(m); setError(""); setInfo(""); }
 
@@ -81,10 +88,13 @@ function EmailView() {
             <Text maxFontSizeMultiplier={fontCaps.body} style={[type.bodyMedium, { color: c.text3 }]}>Lyfos</Text>
           </View>
 
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+            style={{ marginHorizontal: -8 }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 8 }}>
             <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 16 }}>
-              <Seal state={busy ? "loading" : error ? "error" : "idle"} size={ring} />
-              <Txt variant="heading" accessibilityRole="header" style={{ textAlign: "center", marginTop: kb ? 12 : 24, alignSelf: "stretch" }}>{emailTitle(mode)}</Txt>
+              <Animated.View style={[{ width: ring, overflow: "hidden", alignItems: "center", justifyContent: "center" }, ringBox]} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden={kb}>
+                <Seal state={busy ? "loading" : error ? "error" : "idle"} size={ring} intro />
+              </Animated.View>
+              <Txt variant="heading" accessibilityRole="header" style={{ textAlign: "center", marginTop: kb ? 4 : 24, alignSelf: "stretch" }}>{emailTitle(mode)}</Txt>
               {!kb ? <Txt variant="body" style={{ color: c.text2, textAlign: "center", marginTop: 8, maxWidth: 320 }}>{sub}</Txt> : null}
             </View>
 
