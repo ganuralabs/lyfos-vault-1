@@ -9,12 +9,21 @@ export type ReminderKind =
   | "owner_hold"              // daily reminder inside the hold window
   | "owner_released"
   | "nominees_pending"        // informational, sent to the owner's nominees when the hold begins
-  | "nominees_released";
+  | "nominees_released"
+  | "device_change";          // a phone was added or is being removed, or the Recovery Kit is being replaced (see `change`)
+
+/** What changed and when it takes (or took) effect. Kinds and times only: never a key, a label or a document name. */
+export interface DeviceChangeInfo {
+  kind: "device_added" | "device_removal" | "kit_replacement";
+  phase: "requested" | "effective";
+  effectiveAtMs?: number;
+}
 
 export interface ReminderMessage {
   ownerId: string;
   kind: ReminderKind;
   daysLeft?: number;
+  change?: DeviceChangeInfo;
 }
 
 export interface ReminderProvider {

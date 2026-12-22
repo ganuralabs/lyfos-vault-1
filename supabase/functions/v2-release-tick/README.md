@@ -12,6 +12,9 @@ The hold length (14 days) lives only in the one-row table `v2_release_config`.
 
 Reminders go through `ReminderProvider` (sms, push, email) and ops alerts through `OpsProvider`. Only dev log adapters exist; they report `delivered=false`, so with no real provider nothing can ever reach `released`. Logs hold the channel and kind only, never a phone number, message or document name.
 
+## Device and kit changes (migration 0038)
+After the release pass the same run calls `v2_apply_due_changes` (the ONLY thing that applies a pending phone removal or Recovery Kit replacement once its 72 hours are up) and then sends, through the same providers, the alerts for changes that were requested or have taken effect. An alert is marked done only when a provider confirms delivery, so undelivered alerts are retried; dev log providers never confirm. Repeating a run changes nothing. See `../v2-device`.
+
 ## Env var names
 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `V2_TICK_SECRET`.
 

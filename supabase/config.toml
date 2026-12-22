@@ -101,3 +101,6 @@ verify_jwt = true
 
 [functions.v2-release-tick]
 verify_jwt = false
+
+[functions.v2-device]
+verify_jwt = true

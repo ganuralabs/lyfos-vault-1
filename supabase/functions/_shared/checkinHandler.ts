@@ -16,8 +16,8 @@ export type RecordResult =
 export interface CheckinDeps {
   /** Verified owner id from the user JWT, or null. */
   authenticate(authorizationHeader: string | null): Promise<string | null>;
-  /** vault_kits.device_public_key (base64 SPKI) or null. */
-  getDevicePublicKey(ownerId: string): Promise<string | null>;
+  /** The owner's registered, unrevoked device keys (v2_active_device_keys), base64 SPKI. Empty when none. */
+  getDevicePublicKeys(ownerId: string): Promise<string[]>;
   verify(spkiB64: string, data: Uint8Array, sigB64: string): Promise<boolean>;
   /** Calls v2_record_checkin with the service role. Throws on unexpected database errors. */
   record(args: { ownerId: string; devicePub: string; tsMs: number; nonce: string; sig: string }): Promise<RecordResult>;
@@ -83,10 +83,14 @@ export async function handleCheckin(req: Request, d: CheckinDeps): Promise<Respo
       || typeof sig !== "string" || sig.length < 80 || sig.length > 100 || !b64decode(sig)) return refuse("malformed");
 
   try {
-    const devicePub = await d.getDevicePublicKey(owner);
-    if (!devicePub) return refuse("no_key");
-    const ok = await d.verify(devicePub, checkinBytes(owner, ts, nonce), sig);
-    if (!ok) return refuse("bad_signature");
+    const keys = (await d.getDevicePublicKeys(owner)).slice(0, 16);   // the database caps an owner at 8 live phones
+    if (keys.length === 0) return refuse("no_key");
+    // The bytes do not name the phone, so try each registered key; the one that verifies is the signer. The RPC
+    // re-checks that this key is registered, unrevoked and not due to be removed.
+    const bytes = checkinBytes(owner, ts, nonce);
+    let devicePub: string | null = null;
+    for (const k of keys) { if (await d.verify(k, bytes, sig)) { devicePub = k; break; } }
+    if (!devicePub) return refuse("bad_signature");
     const res = await d.record({ ownerId: owner, devicePub, tsMs: ts, nonce, sig });
     if (res.ok) return json(200, { ok: true });
     // A replay of an already accepted nonce is not a failure: they are already checked in. Not logged.

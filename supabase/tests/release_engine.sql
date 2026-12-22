@@ -51,7 +51,7 @@ do $$ declare s text := repeat('S', 94) || '=='; begin
   if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'v2_release_settings' and column_name = 'hold_days')
     then raise exception 'FAIL: per-owner hold_days column still exists'; end if;
   -- the owner can read the log of that change and only own rows
-  if (select count(*) from public.v2_release_log) <> 1 then raise exception 'FAIL: owner log count'; end if;
+  if (select count(*) from public.v2_release_log where event = 'settings') <> 1 then raise exception 'FAIL: owner log count'; end if;   -- (the signup device key also logs device_registered since 0038)
 end $$;
 reset role;
 

@@ -28,7 +28,7 @@ function world(spkiB64: string | null) {
   };
   const deps: CheckinDeps = {
     authenticate: async (h) => (h?.startsWith("Bearer ") ? w.owner : null),
-    getDevicePublicKey: async () => spkiB64,
+    getDevicePublicKeys: async () => (spkiB64 ? [spkiB64] : []),
     verify: verifyP256,
     record: async ({ ownerId, devicePub, tsMs, nonce }): Promise<RecordResult> => {
       if (devicePub !== spkiB64) return { ok: false, kind: "key_mismatch" };
@@ -160,7 +160,7 @@ test("only POST; a refusal log failure does not change the answer; server errors
   w.refusalFails = true;
   const res = await handleCheckin(req({ ...(await signed(key)), nonce: "nonce-0002-abc" , ts: NOW + 1 }), deps);
   assert.equal(res.status, 400);
-  deps.getDevicePublicKey = async () => { throw new Error("secret detail postgres://user:pw@host"); };
+  deps.getDevicePublicKeys = async () => { throw new Error("secret detail postgres://user:pw@host"); };
   const boom = await handleCheckin(req(await signed(key)), deps);
   assert.equal(boom.status, 500);
   assert.equal(JSON.stringify(await boom.json()), JSON.stringify({ ok: false, code: "server_error" }));
@@ -233,4 +233,17 @@ test("verifyP256 rejects bad keys and garbage without throwing", async () => {
   assert.equal(await verifyP256("A".repeat(124), data, der), false);                    // not a key
   assert.equal(await verifyP256(key.spkiB64, data, "not base64!"), false);
   assert.equal(b64decode("AAA"), null);
+});
+
+test("two registered phones: a check-in signed by either is accepted, by a third key is refused", async () => {
+  const a = await newDeviceKey(), b = await newDeviceKey(), c = await newDeviceKey();
+  const { w, deps } = world(b.spkiB64);
+  deps.getDevicePublicKeys = async () => [a.spkiB64, b.spkiB64];
+  const rec = deps.record;
+  deps.record = async (x) => (x.devicePub === a.spkiB64 ? { ok: true } : rec({ ...x }));
+  assert.equal((await handleCheckin(req(await signed(a, OWNER, NOW, "nonce-two-0001")), deps)).status, 200);
+  assert.equal((await handleCheckin(req(await signed(b, OWNER, NOW, "nonce-two-0002")), deps)).status, 200);
+  const res = await handleCheckin(req(await signed(c, OWNER, NOW, "nonce-two-0003")), deps);
+  assert.equal(res.status, 400); assert.equal(await code(res), "bad_signature");
+  assert.equal(w.recorded.length, 1);
 });

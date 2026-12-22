@@ -76,9 +76,9 @@ async function dbNowMs(): Promise<number> { return Number(await asOwner(() => db
 
 const deps: CheckinDeps = {
   authenticate: async () => OWNER,
-  getDevicePublicKey: async (id) => {
-    const o = await db.ok(`select device_public_key from public.vault_kits where user_id = ${lit(id)}`);
-    return o || null;
+  getDevicePublicKeys: async (id) => {
+    const o = await db.ok(`select string_agg(k, ',') from public.v2_active_device_keys(${lit(id)}) k`);
+    return o ? o.split(",") : [];
   },
   verify: verifyP256,
   async record({ ownerId, devicePub, tsMs, nonce, sig }): Promise<RecordResult> {
