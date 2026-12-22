@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CLOCK_SKEW_TOLERANCE_MS, DAY_MS, HOLD_DAYS, emptyReminders, evaluateRelease, reminderOffsets,
+  CLOCK_SKEW_TOLERANCE_MS, DAY_MS, emptyReminders, evaluateRelease, reminderOffsets,
   type ReleaseInput, type ReleaseResult, type ReleaseState,
 } from "./releaseMachine";
 
 const T0 = Date.UTC(2027, 0, 1);
+/** The decided hold length (migration 0037 config). Tests pass it in; the machine has no default. */
+const HOLD_DAYS = 14;
 const day = (n: number) => T0 + n * DAY_MS;
 
 function base(over: Partial<ReleaseInput> & { nowDay?: number } = {}): ReleaseInput {
@@ -13,7 +15,7 @@ function base(over: Partial<ReleaseInput> & { nowDay?: number } = {}): ReleaseIn
   return {
     lastCheckinAt: T0,
     now: day(nowDay ?? 0),
-    config: { inactivityDays: 90 },
+    config: { inactivityDays: 90, holdDays: HOLD_DAYS },
     state: "active",
     stateSince: T0,
     remindersSent: emptyReminders(T0),
@@ -27,7 +29,21 @@ function next(prev: ReleaseInput, r: ReleaseResult, nowDay: number, over: Partia
 }
 const types = (r: ReleaseResult) => r.actions.map((a) => a.type);
 
-test("HOLD_DAYS is 7 until Signor decides", () => assert.equal(HOLD_DAYS, 7));
+test("holdDays has no default: it is a required input", () => {
+  assert.throws(() => evaluateRelease(base({ config: { inactivityDays: 90 } as any })), RangeError);
+});
+test("total: release comes no earlier than 104 days after the last check-in at the default 90", () => {
+  let inp = base({ nowDay: 0 });
+  let r = evaluateRelease(inp);
+  let releasedAt: number | null = null;
+  for (let d = 1; d <= 120 && releasedAt == null; d++) {
+    inp = next(inp, r, d);
+    r = evaluateRelease(inp);
+    if (r.state === "released") releasedAt = d;
+  }
+  assert.equal(releasedAt, 90 + HOLD_DAYS);
+  assert.equal(releasedAt, 104);
+});
 
 test("reminder offsets: default 60/75/85/89", () => assert.deepEqual(reminderOffsets(90), [60, 75, 85, 89]));
 test("reminder offsets scale with inactivityDays and stay inside 1..N-1", () => {
@@ -42,9 +58,9 @@ test("reminder offsets scale with inactivityDays and stay inside 1..N-1", () => 
 });
 test("inactivityDays outside 30..365 or non-integer is rejected", () => {
   for (const d of [29, 366, 0, -1, 45.5, NaN]) {
-    assert.throws(() => evaluateRelease(base({ config: { inactivityDays: d } })), RangeError);
+    assert.throws(() => evaluateRelease(base({ config: { holdDays: HOLD_DAYS, inactivityDays: d } })), RangeError);
   }
-  for (const d of [30, 365]) assert.doesNotThrow(() => evaluateRelease(base({ config: { inactivityDays: d } })));
+  for (const d of [30, 365]) assert.doesNotThrow(() => evaluateRelease(base({ config: { holdDays: HOLD_DAYS, inactivityDays: d } })));
 });
 
 test("day 0 and day 59.99: active, nothing due", () => {
@@ -142,7 +158,7 @@ test("after a check-in the next cycle sends reminders again", () => {
 });
 
 test("config change: shortening inactivityDays pulls the state forward (hold starts now)", () => {
-  const r = evaluateRelease(base({ nowDay: 50, state: "active", config: { inactivityDays: 30 } }));
+  const r = evaluateRelease(base({ nowDay: 50, state: "active", config: { holdDays: HOLD_DAYS, inactivityDays: 30 } }));
   assert.equal(r.state, "pending_release");
   assert.equal(r.stateSince, day(50));
   assert.ok(!types(r).includes("release"));
@@ -150,30 +166,30 @@ test("config change: shortening inactivityDays pulls the state forward (hold sta
 
 test("config change: lengthening inactivityDays moves pending_release back", () => {
   const r = evaluateRelease(base({
-    nowDay: 92, state: "pending_release", stateSince: day(90), config: { inactivityDays: 180 },
+    nowDay: 92, state: "pending_release", stateSince: day(90), config: { holdDays: HOLD_DAYS, inactivityDays: 180 },
     remindersSent: { cycleCheckinAt: T0, inactivity: [60, 75, 85, 89], hold: [0, 1] },
   }));
   assert.equal(r.state, "active"); // 92 < scaled first offset 120
 });
 
 test("config change: longer window sends scaled reminders, not the old ones twice", () => {
-  const r = evaluateRelease(base({ nowDay: 61, state: "reminding", stateSince: day(60), config: { inactivityDays: 180 } }));
+  const r = evaluateRelease(base({ nowDay: 61, state: "reminding", stateSince: day(60), config: { holdDays: HOLD_DAYS, inactivityDays: 180 } }));
   // scaled first offset is 120, so day 61 is simply active again
   assert.equal(r.state, "active");
   assert.deepEqual(r.actions, []);
 });
 
 test("pause: active, no actions, from any non-released state; expires normally", () => {
-  const paused = evaluateRelease(base({ nowDay: 95, state: "pending_release", stateSince: day(90), config: { inactivityDays: 90, pausedUntil: day(120) } }));
+  const paused = evaluateRelease(base({ nowDay: 95, state: "pending_release", stateSince: day(90), config: { holdDays: HOLD_DAYS, inactivityDays: 90, pausedUntil: day(120) } }));
   assert.equal(paused.state, "active");
   assert.deepEqual(paused.actions, []);
   // pause over, still no check-in: goes to pending_release again with a fresh full hold
-  const after = evaluateRelease(base({ nowDay: 121, state: "active", stateSince: day(95), config: { inactivityDays: 90, pausedUntil: day(120) } }));
+  const after = evaluateRelease(base({ nowDay: 121, state: "active", stateSince: day(95), config: { holdDays: HOLD_DAYS, inactivityDays: 90, pausedUntil: day(120) } }));
   assert.equal(after.state, "pending_release");
   assert.equal(after.stateSince, day(121));
 });
 test("pause cannot undo released", () => {
-  const r = evaluateRelease(base({ nowDay: 200, state: "released", stateSince: day(97), config: { inactivityDays: 90, pausedUntil: day(300) } }));
+  const r = evaluateRelease(base({ nowDay: 200, state: "released", stateSince: day(97), config: { holdDays: HOLD_DAYS, inactivityDays: 90, pausedUntil: day(300) } }));
   assert.equal(r.state, "released");
 });
 
@@ -241,7 +257,7 @@ test("holdDays override is honored and validated", () => {
 test("full lifecycle: active -> reminding -> pending_release -> released, tick by tick, no duplicate actions", () => {
   let inp = base();
   const log: string[] = [];
-  for (let d = 0; d <= 100; d++) {
+  for (let d = 0; d <= 110; d++) {
     // two ticks per day: the second must be silent
     for (let tick = 0; tick < 2; tick++) {
       const r = evaluateRelease({ ...inp, now: day(d) });
@@ -253,5 +269,40 @@ test("full lifecycle: active -> reminding -> pending_release -> released, tick b
   assert.equal(log.filter((l) => l.endsWith(":release")).length, 1);
   assert.equal(log.filter((l) => l.endsWith(":notify_nominees_pending")).length, 1);
   assert.deepEqual(log.filter((l) => l.endsWith(":remind_owner")).map((l) => l.split(":")[0]), ["60", "75", "85", "89"]);
-  assert.ok(log.includes("97:release"));
+  assert.ok(log.includes("104:release"));
+});
+
+test("one setting: changing holdDays changes when release happens (3, 14, 30)", () => {
+  for (const h of [3, 14, 30]) {
+    const mk = (nowDay: number) => evaluateRelease(base({
+      nowDay, state: "pending_release", stateSince: day(90), config: { inactivityDays: 90, holdDays: h },
+    }));
+    assert.equal(mk(90 + h - 1).state, "pending_release");
+    assert.equal(mk(90 + h).state, "released");
+  }
+});
+
+test("refusal newer than the last check-in delays release by a full hold window and alerts once", () => {
+  const stateSince = day(90);
+  const refusalAt = day(90 + HOLD_DAYS) - 1000; // just before the hold would end
+  const at = (nowDay: number, over: Partial<ReleaseInput> = {}) =>
+    base({ nowDay, state: "pending_release", stateSince, lastRefusalAt: refusalAt, ...over });
+  const r1 = evaluateRelease(at(90 + HOLD_DAYS));
+  assert.equal(r1.state, "pending_release");
+  assert.deepEqual(types(r1), ["alert_ops_refusal"]);
+  // repeat tick: no second alert
+  const r2 = evaluateRelease(at(90 + HOLD_DAYS, { remindersSent: r1.remindersSent }));
+  assert.deepEqual(r2.actions, []);
+  // a full hold after the refusal: now it may release
+  const late = evaluateRelease(at(90 + 2 * HOLD_DAYS, { remindersSent: r1.remindersSent }));
+  assert.equal(late.state, "released");
+  // a refusal OLDER than the last check-in is ignored
+  const old = evaluateRelease(base({ nowDay: 90 + HOLD_DAYS, state: "pending_release", stateSince, lastCheckinAt: T0, lastRefusalAt: T0 - 5 }));
+  assert.equal(old.state, "released");
+});
+
+test("a refusal never advances the state or sends anything by itself", () => {
+  const r = evaluateRelease(base({ nowDay: 10, lastRefusalAt: day(10) - 5 }));
+  assert.equal(r.state, "active");
+  assert.deepEqual(r.actions, []);
 });

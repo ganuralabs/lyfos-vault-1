@@ -95,3 +95,9 @@ verify_jwt = true
 # webhook delivery gets rejected with 401 before our own HMAC check runs.
 [functions.razorpay-webhook]
 verify_jwt = false
+
+[functions.v2-checkin]
+verify_jwt = true
+
+[functions.v2-release-tick]
+verify_jwt = false

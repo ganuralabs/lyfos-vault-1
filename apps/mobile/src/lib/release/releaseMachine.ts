@@ -11,8 +11,8 @@
 // "elapsed" = now - lastCheckinAt, where lastCheckinAt is the server receive time of the last device-signed
 // check-in. A newer lastCheckinAt (or a longer inactivityDays, or an active pause) moves the state back.
 
-/** Hold window length in days. Signor has not confirmed 7 yet: change it here only. */
-export const HOLD_DAYS = 7;
+// The hold window length is NOT defined here. It lives in exactly one place, the single-row database table
+// public.v2_release_config (migration 0037), and arrives as the required input config.holdDays.
 export const DEFAULT_INACTIVITY_DAYS = 90;
 export const MIN_INACTIVITY_DAYS = 30;
 export const MAX_INACTIVITY_DAYS = 365;
@@ -26,7 +26,7 @@ export type ReleaseState = "active" | "reminding" | "pending_release" | "release
 
 export interface ReleaseConfig {
   inactivityDays: number; // integer 30..365
-  holdDays?: number; // defaults to HOLD_DAYS
+  holdDays: number; // REQUIRED, from v2_release_config; there is no default in code
   pausedUntil?: number | null; // epoch ms; a pause is only ever set after a device signature
 }
 
@@ -35,6 +35,8 @@ export interface RemindersSent {
   cycleCheckinAt: number | null;
   inactivity: number[]; // scaled day offsets already sent (or skipped on catch-up)
   hold: number[]; // hold day numbers already sent (0 = the day the hold began)
+  /** Latest refusal time for which the ops alert was already raised (so a repeat tick does not alert again). */
+  refusalAlertedAt?: number | null;
 }
 
 export interface ReleaseInput {
@@ -46,6 +48,12 @@ export interface ReleaseInput {
   remindersSent: RemindersSent;
   /** True once at least one owner reminder in the hold window was confirmed delivered (design section 6). */
   holdReminderDelivered: boolean;
+  /**
+   * Epoch ms of the latest REFUSED check-in (bad signature, stale clock, wrong key...), or null. A refusal never
+   * resets the clock and never advances the state. While it is newer than lastCheckinAt, `released` cannot be
+   * entered until a full hold window has passed since it.
+   */
+  lastRefusalAt?: number | null;
 }
 
 export type ReleaseAction =
@@ -55,7 +63,8 @@ export type ReleaseAction =
   | { type: "release" } // service role: set released_at on every non-removed nominee
   | { type: "notify_nominees_released" }
   | { type: "notify_owner_released" }
-  | { type: "extend_hold_alert_ops" }; // hold elapsed but no reminder was delivered: do not release
+  | { type: "extend_hold_alert_ops" } // hold elapsed but no reminder was delivered: do not release
+  | { type: "alert_ops_refusal" }; // hold elapsed but a newer refused check-in delays release by a full hold window
 
 export interface ReleaseResult {
   state: ReleaseState;
@@ -89,14 +98,15 @@ export function reminderOffsets(inactivityDays: number): number[] {
 export function evaluateRelease(input: ReleaseInput): ReleaseResult {
   const { now, config, state } = input;
   validateInactivityDays(config.inactivityDays);
-  const holdDays = config.holdDays ?? HOLD_DAYS;
-  if (!Number.isInteger(holdDays) || holdDays < 1) throw new RangeError("holdDays must be an integer >= 1");
+  const holdDays = config.holdDays;
+  if (!Number.isInteger(holdDays) || holdDays < 1) throw new RangeError("holdDays is required and must be an integer >= 1");
 
   const clockSkew = input.lastCheckinAt - now > CLOCK_SKEW_TOLERANCE_MS;
   const cycle = input.lastCheckinAt;
   const sentIn = input.remindersSent.cycleCheckinAt === cycle ? input.remindersSent : emptyReminders(cycle);
   const keep = (s: RemindersSent): ReleaseResult["remindersSent"] => ({
     cycleCheckinAt: cycle, inactivity: [...s.inactivity], hold: [...s.hold],
+    ...(s.refusalAlertedAt != null ? { refusalAlertedAt: s.refusalAlertedAt } : {}),
   });
 
   // released is final.
@@ -128,6 +138,17 @@ export function evaluateRelease(input: ReleaseInput): ReleaseResult {
     if (state === "pending_release") {
       const holdMs = holdDays * DAY_MS;
       if (now - input.stateSince >= holdMs) {
+        const refusal = input.lastRefusalAt ?? null;
+        if (refusal != null && refusal > input.lastCheckinAt && now - refusal < holdMs) {
+          // A refused check-in is newer than the last valid one: wait a full hold window after it. Alert ops once.
+          const kept = keep(sentIn);
+          const alerted = sentIn.refusalAlertedAt === refusal;
+          return {
+            state, stateSince: input.stateSince,
+            remindersSent: { ...kept, refusalAlertedAt: refusal },
+            actions: alerted ? [] : [{ type: "alert_ops_refusal" }], clockSkew,
+          };
+        }
         if (!input.holdReminderDelivered) {
           return { state, stateSince: input.stateSince, remindersSent: keep(sentIn), actions: [{ type: "extend_hold_alert_ops" }], clockSkew };
         }
@@ -145,7 +166,10 @@ export function evaluateRelease(input: ReleaseInput): ReleaseResult {
       }
       return {
         state, stateSince: input.stateSince,
-        remindersSent: { cycleCheckinAt: cycle, inactivity: [...sentIn.inactivity], hold: [...sent, ...due].sort((a, b) => a - b) },
+        remindersSent: {
+          cycleCheckinAt: cycle, inactivity: [...sentIn.inactivity], hold: [...sent, ...due].sort((a, b) => a - b),
+          ...(sentIn.refusalAlertedAt != null ? { refusalAlertedAt: sentIn.refusalAlertedAt } : {}),
+        },
         actions, clockSkew,
       };
     }
