@@ -3,8 +3,8 @@
 // Props come from route params in the real flow; the preview route generates a demo phrase.
 // Look: the page is a sheet of paper (RecoveryPaper); the ring sits at 112 on the first and last steps.
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions, Animated } from "react-native";
+import React, { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
+import { View, Text, ScrollView, StyleSheet, useWindowDimensions, Animated, Pressable, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
@@ -24,9 +24,9 @@ import { StepBar } from "../src/components/StepBar";
 import { RecoveryPaper } from "../src/components/kit/RecoveryPaper";
 import { makeKitPdf, shareKitPdf } from "../src/lib/keys/kitPdf";
 import { useSecureScreen } from "../src/lib/useSecureScreen";
+import { kitProgress } from "../src/lib/stepCount";
 
 type Step = "intro" | "save" | "words" | "check" | "done";
-const ORDER: Step[] = ["intro", "save", "check", "done"];
 
 function decoys(words: string[], idx: number): string[] {
   const set = new Set<string>([words[idx]]);
@@ -36,11 +36,17 @@ function decoys(words: string[], idx: number): string[] {
   return arr;
 }
 
-export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDone }: { phrase?: string; ownerName?: string; onDone?: () => void }) {
+export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDone, firstRun = false, inSheet = false }: {
+  phrase?: string; ownerName?: string; onDone?: () => void;
+  /** First run: the vault choice was step 1, so this page continues the count from step 2 and has no close button. */
+  firstRun?: boolean;
+  /** Shown inside a sheet (from Settings): the sheet already clears the status bar, so top padding is 16 pt. */
+  inSheet?: boolean;
+}) {
   const { c, statusBar } = useTheme();
   const { preview } = useLocalSearchParams<{ preview?: string }>();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();   // fontScale in keys: re-lay out on a live text-size change
   const gutter = gutterFor(width);
   const phrase = useMemo(() => given ?? generateRecoveryPhrase(), [given]);
   const words = useMemo(() => phrase.split(" "), [phrase]);
@@ -51,15 +57,23 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
   const [checked, setChecked] = useState(false);
   const [q, setQ] = useState(0);
   const reduced = useReducedMotion();
-  const fade = useRef(new Animated.Value(1)).current;
-  const rise = useRef(new Animated.Value(0)).current;
+  // Each step paints hidden and fades in. The values are set to hidden BEFORE the state changes (see `hide`),
+  // so the new step is never painted at full opacity first.
+  const fade = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const rise = useRef(new Animated.Value(reduced ? 0 : 8)).current;
   const shake = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
+  // Every hide must be followed by a fade in, even when the step and question stay the same (a wrong answer on the
+  // question already on screen), or the page would stay blank. So hiding also bumps `shown`, which reruns the effect.
+  const [shown, setShown] = useState(0);
+  const hide = () => { if (!reduced) { fade.setValue(0); rise.setValue(8); setShown((n) => n + 1); } };
+  useLayoutEffect(() => {
     if (reduced) { fade.setValue(1); rise.setValue(0); return; }
     fade.setValue(0); rise.setValue(8);
     const cfg = { duration: 300, useNativeDriver: true };
-    Animated.parallel([Animated.timing(fade, { toValue: 1, ...cfg }), Animated.timing(rise, { toValue: 0, ...cfg })]).start();
-  }, [step, q, reduced, fade, rise]);
+    const run = Animated.parallel([Animated.timing(fade, { toValue: 1, ...cfg }), Animated.timing(rise, { toValue: 0, ...cfg })]);
+    run.start();
+    return () => run.stop();
+  }, [step, q, shown, reduced, fade, rise]);
   useEffect(() => { if (preview === "selected") setPicked([words[asked[0]], null, null]); }, [preview, words, asked]);
   function doShake() {
     if (reduced) return;
@@ -75,7 +89,8 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
   const wrongAt = picked.map((p, i) => p !== null && p !== words[asked[i]]);
   const hasWrong = checked && wrongAt.some(Boolean);
 
-  function go(s: Step) { tap(); if (s === "check") { setQ(0); setPicked([null, null, null]); setChecked(false); } setStep(s); }
+  function moveQ(n: number) { hide(); setQ(n); }
+  function go(s: Step) { tap(); hide(); if (s === "check") { setQ(0); setPicked([null, null, null]); setChecked(false); } setStep(s); }
   async function printKit() {
     setBusy(true); setPdfNote(null); setPdfFailed(false);
     try {
@@ -88,27 +103,43 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
   }
   function verifyWith(ps: (string | null)[]) {
     const bad = ps.map((p, i) => p !== words[asked[i]]);
-    if (bad.some(Boolean)) { warn(); setChecked(true); setQ(bad.findIndex(Boolean)); doShake(); return; }
-    success(); setStep("done");
+    if (bad.some(Boolean)) { warn(); setChecked(true); moveQ(bad.findIndex(Boolean)); doShake(); return; }
+    success(); hide(); setStep("done");
   }
   function finish() { if (onDone) onDone(); else if (router.canGoBack()) router.back(); else router.replace("/"); }
-  const pos = Math.max(0, ORDER.indexOf(step === "words" ? "save" : step));
+  const progress = kitProgress(step, firstRun);
+  function close() { tap(); if (router.canGoBack()) router.back(); else router.replace("/(tabs)/home"); }
+  const ringStep = step === "intro" || step === "done";
   const dateLabel = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <StatusBar style={statusBar} />
-      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 16, paddingHorizontal: gutter, paddingBottom: insets.bottom + 16 }}>
-        <StepBar step={pos} total={ORDER.length} style={{ marginBottom: 32 }} />
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: (inSheet ? 0 : insets.top) + 16, paddingHorizontal: gutter, paddingBottom: insets.bottom + 16 }}>
+        {/* Opened on its own (Settings, the recovery gate) there is a way out. First run has none: the vault is not safe yet. */}
+        {!firstRun ? (
+          <View style={{ height: 44, alignItems: "flex-end", marginBottom: 8 }}>
+            <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close" style={({ pressed }) => [st.close, pressed && { opacity: 0.45 }]}>
+              <Icon name="close" size={24} color={c.text} />
+            </Pressable>
+          </View>
+        ) : null}
+        <StepBar step={progress.step} total={progress.total} style={{ marginBottom: 32 }} />
+
+        {/* The ring lives outside the fade: it is never blank, and its sweep waits until the text has finished fading in (300 ms). */}
+        {ringStep ? (
+          <View style={{ alignItems: "center", paddingTop: 40 }}>
+            {step === "intro" ? <Seal key="intro" state="idle" size={112} intro introDelay={320} /> : <Seal key="done" state="sealed" size={112} />}
+          </View>
+        ) : null}
 
         <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateY: rise }] }}>
           {step === "intro" && (
-            <View style={{ flex: 1 }}>
-              <View style={{ flex: 1, alignItems: "center", paddingTop: 40, paddingBottom: 24 }}>
-                <Seal state="idle" size={112} intro />
+            <View key={`intro${fontScale}`} style={{ flex: 1 }}>
+              <View style={{ flex: 1, alignItems: "center", paddingBottom: 24 }}>
                 <Txt variant="title" accessibilityRole="header" style={{ marginTop: 32, textAlign: "center", alignSelf: "stretch" }}>{recovery.introTitle}</Txt>
-                <Txt variant="body" style={{ marginTop: 12, textAlign: "center", maxWidth: 320 }}>{recovery.introBody}</Txt>
-                <Txt variant="caption" style={{ marginTop: 12, textAlign: "center", maxWidth: 320 }}>{recovery.introCaption}</Txt>
+                <Txt variant="body" style={{ marginTop: 12, textAlign: "center", maxWidth: 300 }} {...balanced}>{recovery.introBody}</Txt>
+                <Txt variant="caption" style={{ marginTop: 12, textAlign: "center", maxWidth: 300 }} {...balanced}>{recovery.introCaption}</Txt>
               </View>
               <Button label={recovery.printCta} onPress={() => go("save")} />
               <Button variant="text" label={recovery.handCta} onPress={() => go("words")} style={st.textBtn} />
@@ -116,7 +147,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
           )}
 
           {step === "save" && (
-            <View style={{ flex: 1 }}>
+            <View key={`save${fontScale}`} style={{ flex: 1 }}>
               <Txt variant="heading" accessibilityRole="header">{recovery.saveTitle}</Txt>
               <Txt variant="body" style={{ marginTop: 4, color: c.text2 }}>Your 24 words and a QR code on one page. Scan the code on a new phone to open your vault. Print it, or save it to Files.</Txt>
               <View style={{ marginTop: 24 }}>
@@ -131,7 +162,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
           )}
 
           {step === "words" && (
-            <View style={{ flex: 1 }}>
+            <View key={`words${fontScale}`} style={{ flex: 1 }}>
               <Txt variant="heading" accessibilityRole="header">{recovery.wordsTitle}</Txt>
               <Txt variant="body" style={{ marginTop: 4, color: c.text2 }}>On paper, in order. Keep it with your will and property papers.</Txt>
               <View style={{ marginTop: 24 }}>
@@ -144,7 +175,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
           )}
 
           {step === "check" && (
-            <View style={{ flex: 1 }}>
+            <View key={`check${fontScale}`} style={{ flex: 1 }}>
               <Txt variant="heading" accessibilityRole="header">{recovery.checkTitle}</Txt>
               <Txt variant="caption" style={[tabular, { marginTop: 4 }]}>Question {q + 1} of 3</Txt>
               <Animated.View style={{ marginTop: 32, transform: [{ translateX: shake }] }}>
@@ -163,7 +194,7 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
                           const next = picked.map((x, j) => (j === q ? w : x));
                           setPicked(next);
                           if (next.every(Boolean)) setTimeout(() => verifyWith(next), 320);
-                          else { const nq = next.findIndex((x, j) => !x && j !== q); setTimeout(() => setQ(nq >= 0 ? nq : Math.min(2, q + 1)), 220); }
+                          else { const nq = next.findIndex((x, j) => !x && j !== q); setTimeout(() => moveQ(nq >= 0 ? nq : Math.min(2, q + 1)), 220); }
                         }}
                         style={[st.opt, {
                           backgroundColor: bad ? c.surface : on ? c.accentSoft : c.surface,
@@ -182,15 +213,14 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
                 {hasWrong ? <Txt variant="body" style={{ color: c.danger, marginTop: 16 }}>Not quite. Look at your page and try again.</Txt> : null}
               </View>
               <View style={{ flex: 1, minHeight: 24 }} />
-              {q > 0 ? <Button variant="text" label="Previous question" onPress={() => setQ((n) => Math.max(0, n - 1))} style={st.textBtn} /> : null}
+              {q > 0 ? <Button variant="text" label="Previous question" onPress={() => moveQ(Math.max(0, q - 1))} style={st.textBtn} /> : null}
               <Button variant="text" label="Show my page again" onPress={() => go("save")} style={st.textBtn} />
             </View>
           )}
 
           {step === "done" && (
-            <View style={{ flex: 1 }}>
-              <View style={{ alignItems: "center", paddingTop: 40 }}>
-                <Seal state="sealed" size={112} />
+            <View key={`done${fontScale}`} style={{ flex: 1 }}>
+              <View style={{ alignItems: "center" }}>
                 <Txt variant="heading" accessibilityRole="header" style={{ marginTop: 32, textAlign: "center", alignSelf: "stretch" }}>{recovery.savedTitle}</Txt>
                 <Txt variant="body" style={{ marginTop: 4, color: c.text2, textAlign: "center", maxWidth: 320 }}>{recovery.savedBody}</Txt>
               </View>
@@ -209,7 +239,10 @@ export default function RecoveryKitScreen({ phrase: given, ownerName = "", onDon
   );
 }
 
+const balanced = Platform.OS === "android" ? { textBreakStrategy: "balanced" as const } : {};
+
 const st = StyleSheet.create({
+  close: { width: 44, height: 44, marginRight: -10, alignItems: "center", justifyContent: "center" },
   opts: { gap: 12, marginTop: 16 },
   opt: { minHeight: 56, flexDirection: "row", alignItems: "center", borderRadius: radii.control, paddingHorizontal: 16 },
   textBtn: { alignSelf: "center", marginTop: 4 },

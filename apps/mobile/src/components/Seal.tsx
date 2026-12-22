@@ -11,7 +11,7 @@ import { View } from "react-native";
 import Svg, { Circle, G, Path } from "react-native-svg";
 import Animated, {
   Easing, cancelAnimation, runOnJS, useAnimatedProps, useAnimatedStyle, useReducedMotion,
-  useSharedValue, withRepeat, withSequence, withTiming
+  useSharedValue, withDelay, withRepeat, withSequence, withTiming
 } from "react-native-reanimated";
 import { useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -53,11 +53,13 @@ export interface SealProps {
   reducedMotion?: boolean;
   /** Idle only: once on first mount, a light sweeps clockwise through the 8 arcs (600 ms), then settles. Never replays. */
   intro?: boolean;
+  /** With `intro`: ms to wait on the resting ring before the sweep starts (default 0). The welcome screen uses it so the sweep plays on a still screen. */
+  introDelay?: number;
   /** Colour for lit arcs when idle, in place of the accent (the stop screen uses the amber token). */
   accent?: string;
 }
 
-export function Seal({ size = 112, state = "idle", litAreas, onDone, scheme, color, label, reducedMotion, intro, accent }: SealProps) {
+export function Seal({ size = 112, state = "idle", litAreas, onDone, scheme, color, label, reducedMotion, intro, introDelay = 0, accent }: SealProps) {
   const theme = useTheme();
   const c: Palette = scheme ? palettes[scheme] : theme.c;
   const systemReduced = useReducedMotion();
@@ -88,7 +90,7 @@ export function Seal({ size = 112, state = "idle", litAreas, onDone, scheme, col
       fade.value = 1;
       if (isFirst) {
         t.value = 0;
-        t.value = withTiming(INTRO_MS, { duration: INTRO_MS, easing: Easing.linear });
+        t.value = withDelay(Math.max(0, introDelay), withTiming(INTRO_MS, { duration: INTRO_MS, easing: Easing.linear }));
       } else t.value = INTRO_MS;
     } else if (reduced && state !== "loading") {
       // Instant state switch with a 150 ms cross-fade. Haptics still fire.

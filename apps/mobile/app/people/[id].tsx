@@ -129,9 +129,10 @@ export default function PersonDetail() {
         </View>}>
         <Reveal style={{ flex: 1 }}>
           <View style={{ flex: 1, minHeight: 24 }} />
-          <View style={{ alignItems: "center" }}><Seal state="idle" size={80} litAreas={[AREAS[0].id]} accent={c.amber} /></View>
+          <View style={{ alignItems: "center" }}><Seal state="idle" size={112} litAreas={AREAS.map((a) => a.id)} accent={c.amber} /></View>
           <Txt variant="title" accessibilityRole="header" style={{ textAlign: "center", marginTop: 24 }}>Stop</Txt>
-          <Lead style={{ textAlign: "center" }}>Don't share anything. Remove this person and invite them again.</Lead>
+          {/* This screen only opens from "They don't match" (or the dev preview of it), so the reason is always the words. */}
+          <Lead style={{ textAlign: "center" }}>The words didn't match. Don't share anything with this person. Remove them and invite them again.</Lead>
           <ErrorLine text={error} />
           <View style={{ flex: 1.4, minHeight: 24 }} />
         </Reveal>

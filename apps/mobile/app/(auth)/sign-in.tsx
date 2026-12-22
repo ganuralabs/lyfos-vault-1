@@ -92,7 +92,7 @@ function SignInView({ step, digits, code, busy, error, kb, wait, full, phoneOk, 
           </View>
 
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <Seal state={busy ? "loading" : error && step === "code" ? "error" : "idle"} size={ring} intro />
+            <Seal state={busy ? "loading" : error && step === "code" ? "error" : "idle"} size={ring} intro introDelay={350} />
             <Txt
               variant={headType} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}
               {...(Platform.OS === "android" ? { textBreakStrategy: "balanced" as const } : {})}
@@ -105,11 +105,11 @@ function SignInView({ step, digits, code, busy, error, kb, wait, full, phoneOk, 
             ) : null}
           </View>
 
-          <View style={{ paddingBottom: 16 }}>
+          <View style={{ paddingTop: 20, paddingBottom: 16 }}>
             {step === "phone" ? (
               <>
                 <View style={[st.field, { backgroundColor: c.raised, borderColor: c.hairline }, focus && focusRing(c.accent)]}>
-                  <Text maxFontSizeMultiplier={fontCaps.body} style={[type.body, tabular, { color: c.text, paddingLeft: 16 }]}>+91</Text>
+                  <Text maxFontSizeMultiplier={fontCaps.body} style={[type.body, tabular, { color: c.text, paddingLeft: 16, position: "relative", top: 3 }]}>+91</Text>
                   <View style={[st.sep, { backgroundColor: c.hairline }]} />
                   <TextInput
                     value={digits} onChangeText={onDigits} placeholder={welcome.phonePlaceholder} placeholderTextColor={c.text3}

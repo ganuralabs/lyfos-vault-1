@@ -23,6 +23,7 @@ import RecoveryKitScreen from "../recovery-kit";
 import { Icon } from "../../src/icons";
 import { Button, Chip, Reveal, Txt, tap, success, warn, FONT_CAP, hitSlop44 } from "../../src/ui";
 import { StepBar, BackButton } from "../../src/components/StepBar";
+import { choiceProgress, LEGACY_ORDER } from "../../src/lib/stepCount";
 import { RecoveryPaper } from "../../src/components/kit/RecoveryPaper";
 import { gutterFor, layout, radii, type } from "../../src/theme";
 import { useTheme } from "../../src/ThemeContext";
@@ -180,7 +181,7 @@ export default function CreateVaultScreen() {
   const allPicked = checks.every((c) => picked[c.index]);
   const canNext = step === 0 || step === 2 || (step === 1 && passphrase.length > 0 && confirmPp.length > 0) || (step === 3 && allPicked);
 
-  if (kitPhrase) return <RecoveryKitScreen phrase={kitPhrase} onDone={finishV2} />;
+  if (kitPhrase) return <RecoveryKitScreen phrase={kitPhrase} onDone={finishV2} firstRun />;
 
   const ring = height < 700 ? 72 : 96;
   const kbd = isDark ? "dark" : "light";
@@ -193,7 +194,7 @@ export default function CreateVaultScreen() {
         <SafeAreaView style={{ flex: 1 }}>
           {/* Progress, then the back chevron (its row is always reserved so nothing jumps) */}
           <View style={{ paddingTop: 16, paddingHorizontal: gutter }}>
-            <StepBar step={step} total={4} />
+            <StepBar step={step} total={keysV2Enabled() ? choiceProgress(true).total : LEGACY_ORDER.length} />
             <View style={{ height: 52, justifyContent: "center" }}>
               {step > 0 ? <BackButton onPress={() => { tap(); setError(""); setPpError(""); setStep((x) => (x - 1) as Step); }} /> : null}
             </View>

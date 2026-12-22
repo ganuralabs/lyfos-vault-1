@@ -5,6 +5,7 @@ import React, { useRef, useState } from "react";
 import { View, Text, Pressable, Image, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
@@ -173,7 +174,7 @@ export default function AddDocument() {
               <View style={[st.preview, { backgroundColor: c.surface, borderColor: c.hairline }]}>
                 {picked?.isImage ? <Image source={{ uri: picked.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <Icon name="documents" size={40} color={c.text3} />}
               </View>
-              {picked ? <Txt variant="caption" numberOfLines={2} style={{ marginTop: 8, paddingBottom: 2 }}>{picked.name}</Txt> : null}
+              {picked ? <Txt key={`n${fontScale}`} variant="caption" numberOfLines={2} style={{ marginTop: 8, paddingBottom: 4 }}>{picked.name}</Txt> : null}
               <View style={{ marginTop: 24 }}>
                 <Field label={add.nameLabel}>
                   <Input value={title} onChangeText={setTitle} placeholder={add.namePlaceholder} returnKeyType="done" accessibilityLabel={add.namePlaceholder} />
@@ -194,6 +195,13 @@ export default function AddDocument() {
           </View>
         ) : null}
       </KeyboardAvoidingView>
+      {/* Content scrolls under the clock: a scrim in the page colour, as tall as the safe area, fading out over 16 pt. */}
+      <LinearGradient
+        pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        colors={[c.bg, c.bg, c.scrimClear]}
+        locations={[0, insets.top / (insets.top + 16), 1]}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top + 16 }}
+      />
       {picking ? (
         <View style={[StyleSheet.absoluteFill, st.picking, { backgroundColor: c.bg }]} accessibilityLiveRegion="polite" accessibilityLabel={add.opening}>
           <Spinner size={56} />

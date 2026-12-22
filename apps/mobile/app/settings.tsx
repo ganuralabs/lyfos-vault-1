@@ -7,7 +7,7 @@ import { View, Alert, Pressable, StyleSheet } from "react-native";
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, interpolate, withTiming } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import * as Linking from "expo-linking";
 
 import { Screen, Txt, Field, Input, Button, LinkText, Group } from "../src/ui";
@@ -88,7 +88,13 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const v2 = keysV2Enabled();
   const [kitSaved, setKitSaved] = useState<boolean | null>(null);
-  useEffect(() => { if (v2) getKitState().then((k) => setKitSaved(k.kitConfirmed)).catch(() => setKitSaved(null)); }, [v2]);
+  // Reload on every focus: after saving the recovery page and coming back, the row must not still say "Not saved yet".
+  useFocusEffect(React.useCallback(() => {
+    if (!v2) return;
+    let live = true;
+    getKitState().then((k) => { if (live) setKitSaved(k.kitConfirmed); }).catch(() => { if (live) setKitSaved(null); });
+    return () => { live = false; };
+  }, [v2]));
 
   return (
     <Screen>
@@ -302,13 +308,14 @@ function SecuritySection({ autoLockMs, setAutoLockMs, biometricEnabled, setBiome
       <Caption>Security</Caption>
       <Group>
         <SwitchRow
+          icon="faceid"
           title="Face ID"
           subtitle={bioAvail ? undefined : "Not available on this device"}
           value={biometricEnabled && bioConfigured}
           disabled={!bioAvail}
           onValueChange={onToggleBio}
         />
-        <ListRow title="Lock after" value={currentLabel} onPress={() => setLockOpen((o) => !o)} expanded={lockOpen}>
+        <ListRow icon="access" title="Lock after" value={currentLabel} onPress={() => setLockOpen((o) => !o)} expanded={lockOpen}>
           {lockOpen ? (
             <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
               <SegmentedControl label="Lock after" options={LOCK_OPTIONS} value={autoLockMs} onChange={(ms) => { setAutoLockMs(ms); }} />
@@ -321,7 +328,7 @@ function SecuritySection({ autoLockMs, setAutoLockMs, biometricEnabled, setBiome
             icon="key"
             title="Recovery page"
             value={recovery.saved === null ? undefined : recovery.saved ? "Saved" : "Not saved yet"}
-            onPress={() => router.push("/kit-gate" as any)}
+            onPress={() => router.push({ pathname: "/kit-gate", params: { from: "settings" } } as any)}
             accessibilityHint="Show the page that opens your vault on a new phone"
           />
         ) : null}

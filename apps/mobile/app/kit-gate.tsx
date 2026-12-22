@@ -4,13 +4,15 @@
 // kit yet, so we say so plainly instead of showing a made-up phrase.
 import React, { useEffect, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import RecoveryKitScreen from "./recovery-kit";
+import { Seal } from "../src/components/Seal";
+import { BackButton } from "../src/components/StepBar";
 import { peekKitPhrase, clearKitPhrase, holdKitPhrase, holdRotation, takeRotation } from "../src/lib/keys/kitSession";
 import { getKitState, markKitConfirmed, rotateKit } from "../src/lib/keys/keyService";
 import { rotateKitUpload } from "../src/lib/keys/kitStore";
-import { Button, Txt } from "../src/ui";
+import { Button, Txt, tap } from "../src/ui";
 import { useTheme } from "../src/ThemeContext";
 import { gutterFor } from "../src/theme";
 import { kitGateCopy } from "../src/lib/keys/kitGateCopy";
@@ -18,7 +20,11 @@ import { kitGateCopy } from "../src/lib/keys/kitGateCopy";
 export default function KitGate() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();   // fontScale in keys: re-lay out on a live text-size change
+  // Opened from Settings it sits inside the sheet, which already clears the status bar.
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const inSheet = from === "settings";
+  const top = (inSheet ? 0 : insets.top) + 16;
   const gutter = gutterFor(width);
   const [phrase, setPhrase] = useState<string | null>(() => peekKitPhrase());
   const [busy, setBusy] = useState(false);
@@ -45,6 +51,7 @@ export default function KitGate() {
     return (
       <RecoveryKitScreen
         phrase={phrase}
+        inSheet={inSheet}
         onDone={async () => {
           const rot = takeRotation();
           if (rot) {
@@ -66,15 +73,18 @@ export default function KitGate() {
       />
     );
   }
+  const goBack = () => { tap(); if (router.canGoBack()) router.back(); else router.replace("/(tabs)/home"); };
+  // Same shape as the recovery intro: back chevron at the top left, 112 pt ring, centred title and body.
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingHorizontal: gutter, paddingTop: insets.top + 48, paddingBottom: insets.bottom + 16 }}>
-      <View style={{ flex: 1, justifyContent: "center" }}>
-        <Txt variant="heading" accessibilityRole="header">{copy.title}</Txt>
-        <Txt variant="body" style={{ color: c.text2, marginTop: 12 }}>{copy.body}</Txt>
-        {err ? <Txt variant="body" style={{ color: c.danger, marginTop: 12 }} accessibilityLiveRegion="polite">{err}</Txt> : null}
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingHorizontal: gutter, paddingTop: top, paddingBottom: insets.bottom + 16 }}>
+      <BackButton onPress={goBack} />
+      <View key={fontScale} style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+        <Seal state="idle" size={112} />
+        <Txt variant="title" accessibilityRole="header" style={{ marginTop: 32, textAlign: "center", alignSelf: "stretch" }}>{copy.title}</Txt>
+        <Txt variant="body" style={{ color: c.text2, marginTop: 12, textAlign: "center", maxWidth: 320 }}>{copy.body}</Txt>
+        {err ? <Txt variant="body" style={{ color: c.danger, marginTop: 12, textAlign: "center", maxWidth: 320 }} accessibilityLiveRegion="polite">{err}</Txt> : null}
       </View>
       <Button label={copy.cta} busy={busy} onPress={makeNew} />
-      <Button variant="text" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"))} style={{ alignSelf: "center", marginTop: 4 }} />
     </View>
   );
 }

@@ -59,7 +59,7 @@ function EmailView() {
     try {
       if (mode === "sign-in")  await signInWithPassword({ email: email.trim(), password });
       else if (mode === "sign-up") {
-        if (password.length < 12) throw new Error("Account password must be at least 12 characters. (This is separate from your vault passphrase.)");
+        if (password.length < 12) throw new Error("Use at least 12 characters.");
         const data = await signUpWithPassword({ email: email.trim(), password });
         if (!data?.session) setInfo(`We sent a confirmation link to ${email}. Open it on this device to finish setting up.`);
       } else {
@@ -95,7 +95,7 @@ function EmailView() {
                 <Seal state={busy ? "loading" : error ? "error" : "idle"} size={ring} intro />
               </Animated.View>
               <Txt variant="heading" accessibilityRole="header" style={{ textAlign: "center", marginTop: kb ? 4 : 24, alignSelf: "stretch" }}>{emailTitle(mode)}</Txt>
-              {!kb ? <Txt variant="body" style={{ color: c.text2, textAlign: "center", marginTop: 8, maxWidth: 320 }}>{sub}</Txt> : null}
+              {!kb ? <Txt variant="body" style={{ color: c.text2, textAlign: "center", marginTop: 8, maxWidth: 300 }} {...(Platform.OS === "android" ? { textBreakStrategy: "balanced" as const } : {})}>{sub}</Txt> : null}
             </View>
 
             <View style={{ paddingBottom: 16 }}>
@@ -113,7 +113,7 @@ function EmailView() {
                 {info ? <Txt variant="caption" style={{ color: c.text2, textAlign: "center" }}>{info}</Txt> : null}
               </View>
 
-              <Button onPress={submit} busy={busy} disabled={!email} label={primary} style={{ marginTop: 12 }} />
+              <Button onPress={submit} busy={busy} disabled={!email || (mode !== "magic" && !password)} label={primary} style={{ marginTop: 12 }} />
 
               <View style={{ alignItems: "center" }}>
                 <Button variant="text" label={mode === "sign-up" ? emailAuth.toSignIn : emailAuth.toSignUp} onPress={() => switchMode(mode === "sign-up" ? "sign-in" : "sign-up")} />

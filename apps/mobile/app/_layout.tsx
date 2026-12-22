@@ -145,6 +145,8 @@ function Routing() {
         }}
       >
         <Stack.Screen name="(entry)" options={{ animation: "fade", contentStyle: { backgroundColor: c.night } }} />
+        {/* Welcome: fade only, on the night surface, so launch to welcome is one dark surface (no slide, no light frame). */}
+        <Stack.Screen name="(auth)" options={{ animation: "fade", contentStyle: { backgroundColor: c.night } }} />
         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
         <Stack.Screen name="record/edit" options={{ presentation: "modal" }} />
         <Stack.Screen name="add-document" options={{ presentation: "fullScreenModal", animation: "fade" }} />

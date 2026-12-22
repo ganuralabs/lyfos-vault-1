@@ -169,9 +169,12 @@ export function Button({ onPress, label, variant = "ink", disabled, busy, busyLa
   style?: ViewStyle;
 }) {
   const s = useStyles(uiStyles);
-  const { c } = useTheme();
+  const { c, isDark } = useTheme();
   const off = !!disabled && !busy;
-  const fill = off ? (variant === "text" ? "transparent" : c.raised)
+  // Disabled on dark: the raised fill is the same as a field's, so the button read as a second field. There it is
+  // transparent with a 1 pt hairline instead. Light keeps the raised fill (a field there has a border and this does not).
+  const hollow = off && isDark && variant !== "text";
+  const fill = off ? (variant === "text" || hollow ? "transparent" : c.raised)
     : variant === "ink" ? (light ? c.nightText : c.ink)
     : variant === "seal" ? c.accent
     : variant === "raised" ? c.raised
@@ -186,7 +189,7 @@ export function Button({ onPress, label, variant = "ink", disabled, busy, busyLa
   const { fontScale } = useWindowDimensions();   // live text scale: re-measure the label without a relaunch
   return (
     <Press onPress={onPress} disabled={disabled || busy} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, busy: !!busy }}
-      style={[s.btn, isText && s.btnText, { backgroundColor: fill }, style]}>
+      style={[s.btn, isText && s.btnText, { backgroundColor: fill }, hollow && { borderWidth: 1, borderColor: c.hairline }, style]}>
       <View style={s.row}>
         {busy ? <Spinner color={fg} /> : icon ? <Icon name={icon} size={20} color={fg} /> : null}
         <Text key={fontScale} maxFontSizeMultiplier={fontCaps.body} style={[s.btnLabel, { color: fg, flexShrink: 1, textAlign: "center" }, (busy || icon) && { marginLeft: 8 }]}>{busy && busyLabel ? busyLabel : label}</Text>
@@ -260,9 +263,10 @@ export function NavBar({ title, back = true, onBack, trailing, backLabel }: { ti
 /** Label above, field below, hint or error under it. */
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
   const s = useStyles(uiStyles);
+  const { fontScale } = useWindowDimensions();   // live text scale: the label grows without a relaunch
   return (
     <View style={{ marginBottom: 16 }}>
-      <Text maxFontSizeMultiplier={fontCaps.body} style={s.fieldLabel}>{label}</Text>
+      <Text key={fontScale} maxFontSizeMultiplier={fontCaps.body} style={s.fieldLabel}>{label}</Text>
       {children}
       {error ? <Text maxFontSizeMultiplier={fontCaps.body} style={s.fieldError}>{error}</Text>
         : hint ? <Text maxFontSizeMultiplier={fontCaps.body} style={s.fieldHint}>{hint}</Text> : null}

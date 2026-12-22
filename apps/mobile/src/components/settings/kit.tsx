@@ -42,16 +42,18 @@ export function ListRow({ title, subtitle, value, icon, onPress, chevron, expand
   const showChevron = chevron ?? !!onPress;
   const titleColor = tone === "danger" ? c.danger : c.text;
   const body = (
-    <View style={{ minHeight: layout.rowSettings, paddingHorizontal: 16, paddingVertical: 8, flexDirection: large ? "column" : "row", alignItems: large ? "flex-start" : "center", justifyContent: "space-between" }}>
-      <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1, flexGrow: large ? 0 : 1 }}>
+    <View style={{ minHeight: layout.rowSettings, paddingHorizontal: 16, paddingVertical: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1, flexGrow: 1 }}>
         {icon ? <View style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center", marginRight: 12 }}><Icon name={icon} size={24} color={tone === "danger" ? c.danger : c.text2} /></View> : null}
         <View style={{ flexShrink: 1, paddingRight: large ? 0 : 12 }}>
           <Txt variant="bodyMedium" style={{ color: titleColor }}>{title}</Txt>
           {subtitle ? <Txt variant="caption" style={{ marginTop: 2 }}>{subtitle}</Txt> : null}
+          {/* Large text: the value sits under the title, so the chevron stays at the right edge of the row. */}
+          {large && value ? <Txt variant="caption" style={{ marginTop: 4 }} numberOfLines={3}>{value}</Txt> : null}
         </View>
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 1, marginTop: large && (value || trailing) ? 4 : 0 }}>
-        {value ? <Txt variant="caption" style={{ flexShrink: 1, textAlign: large ? "left" : "right" }} numberOfLines={large ? 3 : 1}>{value}</Txt> : null}
+      <View style={{ flexDirection: "row", alignItems: "center", flexShrink: large ? 0 : 1 }}>
+        {!large && value ? <Txt variant="caption" style={{ flexShrink: 1, textAlign: "right" }} numberOfLines={1}>{value}</Txt> : null}
         {trailing}
         {showChevron ? <Icon name={expanded ? "chevronDown" : "chevronRight"} size={20} color={c.faint} style={{ marginLeft: 8 }} /> : null}
       </View>
@@ -79,10 +81,11 @@ export function ListRow({ title, subtitle, value, icon, onPress, chevron, expand
 }
 
 /** Row with a switch. A disabled switch says why in the subtitle. */
-export function SwitchRow({ title, subtitle, value, onValueChange, disabled }: { title: string; subtitle?: string; value: boolean; onValueChange: (v: boolean) => void; disabled?: boolean }) {
+export function SwitchRow({ icon, title, subtitle, value, onValueChange, disabled }: { icon?: IconName; title: string; subtitle?: string; value: boolean; onValueChange: (v: boolean) => void; disabled?: boolean }) {
   const { c } = useTheme();
   return (
     <ListRow
+      icon={icon}
       title={title}
       subtitle={subtitle}
       chevron={false}

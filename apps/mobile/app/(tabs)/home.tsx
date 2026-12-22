@@ -130,6 +130,14 @@ export default function VaultHome() {
           </View>
         ) : ready ? (
           <>
+            {/* Recent first: the Add pill floats over the foot of the page, so the documents must not rest under it. */}
+            {recent.length > 0 ? (
+              <Reveal>
+                <SectionLabel style={{ marginTop: layout.sectionGap }}>Recent</SectionLabel>
+                <Group>{recent.map(docRow)}</Group>
+              </Reveal>
+            ) : null}
+
             <View style={{ marginTop: layout.sectionGap, gap: TILE_GAP }}>
               {rows.map((pair, r) => (
                 <View key={r} style={{ flexDirection: "row", gap: TILE_GAP }}>
@@ -141,13 +149,6 @@ export default function VaultHome() {
                 </View>
               ))}
             </View>
-
-            {recent.length > 0 ? (
-              <Reveal delay={reduced ? 0 : 360}>
-                <SectionLabel style={{ marginTop: layout.sectionGap }}>Recent</SectionLabel>
-                <Group>{recent.map(docRow)}</Group>
-              </Reveal>
-            ) : null}
 
             {/* Empty vault: nothing to hand over yet, and the row would sit under the Add pill at rest. Trusted people stays in Settings. */}
             {allItems.length > 0 ? (
